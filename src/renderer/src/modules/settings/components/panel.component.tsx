@@ -50,6 +50,12 @@ const PAGES = [
 
 type Page = (typeof PAGES)[number];
 
+/**
+ * As páginas que são da máquina em foco (as contas, o uso e os limites dela); as outras são deste
+ * aparelho, seja qual for a máquina em foco.
+ */
+const FOCUSED: readonly Page['id'][] = ['connections', 'usage', 'machine'];
+
 /** As páginas que se desenham sozinhas, sem nada do painel. */
 const PLAIN: Partial<Record<Page['id'], () => ReactElement>> = {
   usage: UsageComponent,
@@ -70,8 +76,12 @@ export interface PanelProps {
   readonly appearance: PreferencesState;
   /** A barra lateral está recolhida: só a janela da página aparece. */
   readonly collapsed: boolean;
-  /** As máquinas desta interface, para a página delas. */
-  readonly machines?: ListProps['machines'] | undefined;
+  /**
+   * As máquinas desta interface, para a página delas; com remotas ligadas e a em foco dita, as
+   * páginas que são dela dizem de qual máquina são.
+   */
+  readonly machines?:
+    (ListProps['machines'] & { readonly focused?: string | undefined }) | undefined;
   /**
    * Um pedido de fora para abrir uma página (a das máquinas, pelo toque numa aba de uma máquina sem
    * conexão): cada pedido novo (outro objeto) leva a ela, mesmo com o painel já aberto em outra.
@@ -147,6 +157,27 @@ function McpsHeading({
       <Spacer />
       <IconButton icon="close" label={text.close} onPress={onClose} shape="tiny" />
     </>
+  );
+}
+
+/**
+ * De qual máquina é a página aberta, no cabeçalho dela: só com máquinas remotas ligadas, e só nas
+ * páginas que são da máquina em foco (quem liga uma conta precisa saber em qual máquina a liga).
+ */
+function Where({
+  page,
+  machines,
+}: {
+  readonly page: Page;
+  readonly machines: NonNullable<PanelProps['machines']>;
+}): ReactElement | null {
+  const wording = useWording();
+  const focused = machines.list.find((machine) => machine.id === machines.focused);
+  if (!machines.several || focused === undefined || !FOCUSED.includes(page.id)) return null;
+  return (
+    <Text inline size="small" tone="faint">
+      {wording.onMachine(focused.name)}
+    </Text>
   );
 }
 
@@ -256,6 +287,7 @@ export function PanelComponent({
             <>
               <Icon name={page.icon} size="small" tone="faint" />
               <Text inline>{text[page.id]}</Text>
+              <Where machines={machines} page={page} />
             </>
           }
         >

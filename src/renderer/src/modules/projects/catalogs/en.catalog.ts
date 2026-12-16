@@ -53,7 +53,7 @@ export interface Wording {
   /**
    * O seletor de pastas do app, no lugar do diálogo do sistema quando a máquina em foco é remota: a
    * frase do topo, subir, o campo do caminho, ir até ele, abrir a pasta à mostra, a marca de um
-   * repositório git, a pasta sem pastas dentro e a espera.
+   * repositório git, a pasta sem pastas dentro, a espera e a lista cortada.
    */
   readonly picker: {
     readonly hint: string;
@@ -64,6 +64,8 @@ export interface Wording {
     readonly repository: string;
     readonly empty: string;
     readonly loading: string;
+    /** A pasta tem mais pastas do que as que vieram: dá para ir às outras digitando o caminho. */
+    readonly truncated: string;
   };
   readonly closeProject: (name: string) => string;
   /** O projeto sem `user.name` no git: a pessoa não tem arquivo em `.verbo/people/`. */
@@ -315,6 +317,8 @@ export const enCatalog: Wording = {
     repository: 'git repository',
     empty: 'No folders here.',
     loading: 'Reading the folders…',
+    truncated:
+      'Only the first folders of this one show. To go to one that is not on the list, type its path.',
   },
   closeProject: (name) => `Close ${name}`,
   noPerson: 'no git user.name',

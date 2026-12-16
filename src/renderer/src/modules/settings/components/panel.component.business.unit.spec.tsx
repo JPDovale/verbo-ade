@@ -372,4 +372,57 @@ describe('PanelComponent', () => {
     expect(view.getByRole('banner').textContent).toBe('Machines');
     await view.findByText('Machines can only be linked from the desktop app.');
   });
+
+  test('[STPANC-BUS-U13] with remote machines, the pages that belong to the machine in focus say which machine in the header; the ones of this device say nothing, and neither does any page with only the local machine', async () => {
+    mainAnswering(answers);
+    const here = {
+      id: 'local',
+      name: 'notebook',
+      local: true,
+      address: null,
+      state: 'connected',
+      error: null,
+      server: { id: 'srv-1', name: 'notebook', version: '0.0.6', build: 'abc' },
+    } as const;
+    const fleet: NonNullable<PanelProps['machines']> = {
+      status: 'ready',
+      list: [
+        here,
+        { ...here, id: 'fazenda', name: 'Fazenda', local: false, address: 'ana@fazenda' },
+      ],
+      several: true,
+      focused: 'fazenda',
+      reload: () => {},
+    };
+    const { container, rerender } = render(
+      <PanelComponent appearance={appearance([])} collapsed={false} machines={fleet} />,
+    );
+    const view = within(container);
+    await view.findByText('Codex');
+    expect(view.getByRole('banner').textContent).toBe('Connectionson Fazenda');
+    expect(view.getByText('on Fazenda').className).toBe('min-w-0 truncate text-xs text-faint');
+    fireEvent.click(view.getByText('Machine'));
+    expect(view.getByRole('banner').textContent).toBe('Machineon Fazenda');
+    fireEvent.click(view.getByText('Machines'));
+    expect(view.getByRole('banner').textContent).toBe('Machines');
+    fireEvent.click(view.getByText('Appearance'));
+    expect(view.getByRole('banner').textContent).toBe('Appearance');
+    fireEvent.click(view.getByText('Connections'));
+    rerender(
+      <PanelComponent
+        appearance={appearance([])}
+        collapsed={false}
+        machines={{ ...fleet, focused: 'local' }}
+      />,
+    );
+    expect(view.getByRole('banner').textContent).toBe('Connectionson notebook');
+    rerender(
+      <PanelComponent
+        appearance={appearance([])}
+        collapsed={false}
+        machines={{ ...fleet, list: [here], several: false, focused: 'local' }}
+      />,
+    );
+    expect(view.getByRole('banner').textContent).toBe('Connections');
+  });
 });

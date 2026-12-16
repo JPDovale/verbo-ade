@@ -13,8 +13,12 @@ import type { Place } from '../hooks/use-place.hook';
 import { useWording } from '../hooks/use-wording.hook';
 
 export interface ContextsProps {
-  readonly place: Place;
-  readonly contexts: Contexts;
+  /**
+   * O lugar e os contextos da máquina em foco. Sem eles (a máquina em foco está sem conexão, e nada
+   * dela é lido), o grupo dela fica só com o nome, e os das outras continuam levando a elas.
+   */
+  readonly place?: Place | undefined;
+  readonly contexts?: Contexts | undefined;
   /** O sinal do estado mais urgente dos chats de um contexto (pela chave), se algum. */
   readonly markOf?: ((key: string) => ReactNode) | undefined;
   /** Os contextos em que um agente mexeu no navegador desde a última vez que a pessoa os abriu. */
@@ -35,7 +39,10 @@ function Own({
   contexts,
   markOf,
   browsing = [],
-}: Pick<ContextsProps, 'place' | 'contexts' | 'markOf' | 'browsing'>): ReactElement {
+}: Pick<ContextsProps, 'markOf' | 'browsing'> & {
+  readonly place: Place;
+  readonly contexts: Contexts;
+}): ReactElement {
   const wording = useWording();
   if (place.loading) return <></>;
   return (
@@ -137,10 +144,15 @@ export function ContextsComponent({
   const signal = useSignal();
   const grouped = machines?.several === true;
   const others = grouped ? machines.list.filter((machine) => machine.id !== machines.focused) : [];
-  const elsewhere = useElsewhere(others.map((machine) => machine.id));
-  const own = <Own browsing={browsing} contexts={contexts} markOf={markOf} place={place} />;
+  const elsewhere = useElsewhere(
+    others.map((machine) => machine.id),
+    others.filter((machine) => machine.state === 'connected').map((machine) => machine.id),
+  );
+  const own = place !== undefined && contexts !== undefined && (
+    <Own browsing={browsing} contexts={contexts} markOf={markOf} place={place} />
+  );
   if (!grouped)
-    return place.loading ? (
+    return place === undefined || place.loading ? (
       <></>
     ) : (
       <Strip label={wording.contexts} variant="title">

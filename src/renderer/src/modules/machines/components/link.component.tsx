@@ -64,6 +64,30 @@ function Address({ link }: { readonly link: Link }): ReactElement {
   );
 }
 
+/**
+ * Conferindo a chave de uma máquina já ligada, não deu nem para testar: ela saiu da lista, ou o que
+ * o processo principal disse; e o botão de tentar de novo.
+ */
+function Unchecked({ link, gone }: { readonly link: Link; readonly gone: boolean }): ReactElement {
+  const wording = useWording();
+  const { checking } = link;
+  return (
+    <Stack align="stretch" gap="small">
+      <Text size="small" tone="danger">
+        {gone ? wording.checkGone : link.error}
+      </Text>
+      {checking !== undefined && !gone && (
+        <Stack direction="row" gap="small">
+          <Spacer />
+          <Button onPress={() => link.check(checking)} variant="primary">
+            {wording.testAgain}
+          </Button>
+        </Stack>
+      )}
+    </Stack>
+  );
+}
+
 /** O passo do fluxo à mostra: o endereço, a espera do teste ou o que ele achou. */
 function Step({ link }: { readonly link: Link }): ReactElement | null {
   const wording = useWording();
@@ -80,13 +104,16 @@ function Step({ link }: { readonly link: Link }): ReactElement | null {
     );
   if (flow.step === 'tested')
     return <OutcomeComponent busy={flow.busy} link={link} probe={flow.probe} />;
+  if (flow.step === 'failed') return <Unchecked gone={flow.gone} link={link} />;
   return null;
 }
 
 /**
  * Ligar uma máquina remota, numa janela própria aberta ao lado da lista, em passos curtos: o
  * endereço, o teste pelo `ssh` e, pelo que ele achou, o próximo passo (conferir a chave, pôr a sua
- * chave lá, instalar ou subir o servidor) até adicionar. Fechada, nada aparece.
+ * chave lá, instalar ou subir o servidor) até adicionar. A mesma janela confere a chave de uma
+ * máquina já ligada: aí o título diz de qual, e o fluxo começa no teste do endereço dela. Fechada,
+ * nada aparece.
  */
 export function LinkComponent({ link }: { readonly link: Link }): ReactElement | null {
   const text = useText();
@@ -97,7 +124,11 @@ export function LinkComponent({ link }: { readonly link: Link }): ReactElement |
       header={
         <>
           <Icon name="machines" size="small" tone="faint" />
-          <Text inline>{wording.linkTitle}</Text>
+          <Text inline>
+            {link.checking === undefined
+              ? wording.linkTitle
+              : wording.checkTitle(link.checking.name)}
+          </Text>
           <Spacer />
           <IconButton icon="close" label={text.close} onPress={link.close} shape="tiny" />
         </>

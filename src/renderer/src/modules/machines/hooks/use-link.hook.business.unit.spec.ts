@@ -168,4 +168,120 @@ describe('useLink', () => {
     act(() => result.current.start());
     expect(result.current.draft).toStrictEqual({ name: '', host: '', user: '', port: '' });
   });
+
+  test('[USEL1-BUS-U07] trusting sends only the fingerprint shown, the first one, even when the test came with more than one key', async () => {
+    const OTHER = `SHA256:${'B'.repeat(43)}`;
+    const two: RemoteProbe = {
+      ...untrusted,
+      keys: [
+        { type: 'ssh-ed25519', fingerprint: FINGERPRINT },
+        { type: 'ssh-rsa', fingerprint: OTHER },
+      ],
+    };
+    const calls = mainAnswering({
+      'remotes:probe': ok(two),
+      'remotes:trust': ok({ trusted: false }),
+    });
+    const { result } = typed();
+    act(() => result.current.test());
+    await waitFor(() => expect(result.current.flow.step).toBe('tested'));
+    act(() => result.current.trust());
+    await waitFor(() => expect(result.current.refused).toBe(true));
+    expect(calls.at(-1)).toStrictEqual({
+      channel: 'remotes:trust',
+      input: { host: 'fazenda.local', user: null, port: null, fingerprints: [FINGERPRINT] },
+    });
+  });
+
+  test('[USEL1-BUS-U08] checking the key of a machine already linked reads its address from the list, tests it, and after trusting asks to reconnect it, closes and tells who lists; it never adds', async () => {
+    const calls = mainAnswering({
+      'remotes:list': ok({
+        remotes: [
+          { id: 'fazenda', name: 'Fazenda', host: 'fazenda.local', user: 'ana', port: 2222 },
+        ],
+      }),
+      'remotes:probe': ok(untrusted),
+      'remotes:trust': ok({ trusted: true }),
+      'remotes:reconnect': ok({ machine: 'fazenda' }),
+    });
+    const done: string[] = [];
+    const { result } = renderHook(() => useLink(() => done.push('done')));
+    act(() => result.current.check({ id: 'fazenda', name: 'Fazenda' }));
+    expect(result.current.flow).toStrictEqual({ step: 'testing' });
+    expect(result.current.checking).toStrictEqual({ id: 'fazenda', name: 'Fazenda' });
+    await waitFor(() =>
+      expect(result.current.flow).toStrictEqual({ step: 'tested', probe: untrusted, busy: false }),
+    );
+    expect(result.current.address).toBe('-p 2222 ana@fazenda.local');
+    act(() => result.current.add());
+    act(() => result.current.trust());
+    await waitFor(() => expect(result.current.flow).toStrictEqual({ step: 'closed' }));
+    expect(result.current.checking).toBe(undefined);
+    expect(done).toStrictEqual(['done']);
+    const address = { host: 'fazenda.local', user: 'ana', port: 2222 };
+    expect(calls).toStrictEqual([
+      { channel: 'remotes:list', input: {} },
+      { channel: 'remotes:probe', input: address },
+      { channel: 'remotes:trust', input: { ...address, fingerprints: [FINGERPRINT] } },
+      { channel: 'remotes:reconnect', input: { machine: 'fazenda' } },
+    ]);
+  });
+
+  test('[USEL1-BUS-U09] checking a machine whose key is already known only asks to reconnect it; one that left the list, or a list that does not read, stops with the reason', async () => {
+    const answers: Record<string, unknown> = {
+      'remotes:list': ok({
+        remotes: [
+          { id: 'fazenda', name: 'Fazenda', host: 'fazenda.local', user: null, port: null },
+        ],
+      }),
+      'remotes:probe': ok(ready),
+      'remotes:reconnect': fail({ code: 'io-failed', message: 'Não deu para reconectar.' }),
+    };
+    const calls = mainAnswering(answers);
+    const { result } = renderHook(() => useLink(() => {}));
+    act(() => result.current.check({ id: 'fazenda', name: 'Fazenda' }));
+    await waitFor(() => expect(result.current.flow.step).toBe('tested'));
+    act(() => result.current.reconnect());
+    await waitFor(() => expect(result.current.error).toBe('Não deu para reconectar.'));
+    expect(result.current.flow).toStrictEqual({ step: 'tested', probe: ready, busy: false });
+    answers['remotes:reconnect'] = ok({ machine: 'fazenda' });
+    act(() => result.current.reconnect());
+    await waitFor(() => expect(result.current.flow).toStrictEqual({ step: 'closed' }));
+    act(() => result.current.check({ id: 'nuvem', name: 'Nuvem' }));
+    await waitFor(() => expect(result.current.flow).toStrictEqual({ step: 'failed', gone: true }));
+    expect(result.current.error).toBe(undefined);
+    answers['remotes:list'] = fail({ code: 'io-failed', message: 'A lista não se leu.' });
+    act(() => result.current.check({ id: 'fazenda', name: 'Fazenda' }));
+    await waitFor(() => expect(result.current.flow).toStrictEqual({ step: 'failed', gone: false }));
+    expect(result.current.error).toBe('A lista não se leu.');
+    expect(calls.map((call) => call.channel)).toStrictEqual([
+      'remotes:list',
+      'remotes:probe',
+      'remotes:reconnect',
+      'remotes:reconnect',
+      'remotes:list',
+      'remotes:list',
+    ]);
+  });
+
+  test('[USEL1-BUS-U10] a trust that fails keeps the code of the error beside what the main process said, and the next try clears both', async () => {
+    const answers: Record<string, unknown> = {
+      'remotes:probe': ok(untrusted),
+      'remotes:trust': fail({ code: 'host-key-changed', message: 'A chave lida agora é outra.' }),
+    };
+    mainAnswering(answers);
+    const { result } = typed();
+    act(() => result.current.test());
+    await waitFor(() => expect(result.current.flow.step).toBe('tested'));
+    expect(result.current.trustFailure).toBe(undefined);
+    act(() => result.current.trust());
+    await waitFor(() => expect(result.current.trustFailure).toBe('host-key-changed'));
+    expect(result.current.error).toBe('A chave lida agora é outra.');
+    expect(result.current.refused).toBe(false);
+    answers['remotes:trust'] = ok({ trusted: false });
+    act(() => result.current.trust());
+    expect(result.current.trustFailure).toBe(undefined);
+    expect(result.current.error).toBe(undefined);
+    await waitFor(() => expect(result.current.refused).toBe(true));
+  });
 });

@@ -144,4 +144,75 @@ describe('RemoteComponent', () => {
       within(container).getByRole('button', { name: 'Remove Fazenda' }).hasAttribute('disabled'),
     ).toBe(true);
   });
+
+  test('[REMO5-BUS-U06] a remote one whose key is to check has the button for it before the others, which waits with them while an action goes on; connected, or with no way to check given, there is no such button', () => {
+    document.documentElement.lang = 'pt';
+    const untrusted: Machine = { ...farm, state: 'untrusted', server: null };
+    const checked: string[] = [];
+    const { container, rerender } = render(
+      <RemoteComponent
+        machine={untrusted}
+        onCheck={(machine) => checked.push(machine.id)}
+        remotes={remotesOf().remotes}
+      />,
+    );
+    expect(buttonsOf(container)).toStrictEqual([
+      'Conferir a chave',
+      'Reconectar',
+      'Remover Fazenda',
+    ]);
+    fireEvent.click(within(container).getByText('Conferir a chave'));
+    expect(checked).toStrictEqual(['fazenda']);
+    rerender(
+      <RemoteComponent
+        machine={untrusted}
+        onCheck={(machine) => checked.push(machine.id)}
+        remotes={remotesOf({ busy: 'fazenda' }).remotes}
+      />,
+    );
+    expect(within(container).getByText('Conferir a chave').hasAttribute('disabled')).toBe(true);
+    rerender(<RemoteComponent machine={untrusted} remotes={remotesOf().remotes} />);
+    expect(buttonsOf(container)).toStrictEqual(['Reconectar', 'Remover Fazenda']);
+    rerender(
+      <RemoteComponent
+        machine={farm}
+        onCheck={(machine) => checked.push(machine.id)}
+        remotes={remotesOf().remotes}
+      />,
+    );
+    expect(buttonsOf(container)).toStrictEqual(['Reconectar', 'Remover Fazenda']);
+    document.documentElement.lang = 'en';
+  });
+
+  test('[REMO5-BUS-U07] connected with a server of another version than the one of this machine, a line below says the two versions and the commands that update the one there; this machine and a remote of the same version say nothing', () => {
+    document.documentElement.lang = 'pt';
+    const behind = render(
+      <RemoteComponent machine={farm} remotes={remotesOf().remotes} version="0.0.6" />,
+    );
+    expect(
+      within(behind.container).getByText(
+        'O servidor de lá é da versão 0.0.7; o desta máquina, da 0.0.6. Para atualizar o de lá, instale o pacote novo nela:',
+      ).className,
+    ).toBe('text-xs text-muted');
+    expect(behind.container.querySelector('pre')?.textContent).toBe(
+      'tar -xzf verbo-ade-server-<versão>-linux-x64.tar.gz\ncd verbo-ade-server\n./install.sh',
+    );
+    const same = render(
+      <RemoteComponent machine={farm} remotes={remotesOf().remotes} version="0.0.7" />,
+    );
+    expect(same.container.querySelector('pre')).toBe(null);
+    const here = render(
+      <RemoteComponent machine={local} remotes={remotesOf().remotes} version="0.0.9" />,
+    );
+    expect(here.container.querySelector('pre')).toBe(null);
+    const down = render(
+      <RemoteComponent
+        machine={{ ...farm, state: 'offline' }}
+        remotes={remotesOf().remotes}
+        version="0.0.6"
+      />,
+    );
+    expect(down.container.querySelector('pre')).toBe(null);
+    document.documentElement.lang = 'en';
+  });
 });

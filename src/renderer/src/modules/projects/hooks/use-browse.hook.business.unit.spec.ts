@@ -18,8 +18,14 @@ const home: Browsed = {
     { name: 'loja', path: '/home/ana/loja', repository: true },
     { name: 'notas', path: '/home/ana/notas', repository: false },
   ],
+  truncated: false,
 };
-const shop: Browsed = { path: '/home/ana/loja', parent: '/home/ana', folders: [] };
+const shop: Browsed = {
+  path: '/home/ana/loja',
+  parent: '/home/ana',
+  folders: [],
+  truncated: false,
+};
 
 /** A ponte de verdade: cada pasta pedida responde o que a tabela diz (sem caminho, a pessoal). */
 function mainAnswering(folders: Record<string, unknown>): Call[] {
@@ -65,10 +71,15 @@ describe('useBrowse', () => {
     await waitFor(() => expect(result.current.error).toBe('Sem permissão para ler /root.'));
     expect(result.current.browsed).toStrictEqual(home);
     expect(result.current.loading).toBe(false);
-    folders['{"path":"/root"}'] = ok({ path: '/root', parent: '/', folders: [] });
+    folders['{"path":"/root"}'] = ok({ path: '/root', parent: '/', folders: [], truncated: false });
     act(() => result.current.go('/root'));
     await waitFor(() => expect(result.current.error).toBe(undefined));
-    expect(result.current.browsed).toStrictEqual({ path: '/root', parent: '/', folders: [] });
+    expect(result.current.browsed).toStrictEqual({
+      path: '/root',
+      parent: '/',
+      folders: [],
+      truncated: false,
+    });
     expect(calls.map((call) => JSON.stringify(call.input))).toStrictEqual([
       '{"path":null}',
       '{"path":"/root"}',

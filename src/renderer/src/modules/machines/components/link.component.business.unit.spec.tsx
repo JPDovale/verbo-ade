@@ -12,7 +12,9 @@ function linkOf(extra: Partial<Link> = {}) {
     invalid: ['name', 'host'],
     address: '',
     error: undefined,
+    trustFailure: undefined,
     refused: false,
+    checking: undefined,
     start: () => done.push('start'),
     close: () => done.push('close'),
     edit: (field, value) => done.push(`${field}=${value}`),
@@ -20,6 +22,8 @@ function linkOf(extra: Partial<Link> = {}) {
     test: () => done.push('test'),
     trust: () => done.push('trust'),
     add: () => done.push('add'),
+    check: (machine) => done.push(`check ${machine.id}`),
+    reconnect: () => done.push('reconnect'),
     ...extra,
   };
   return { link, done };
@@ -115,5 +119,59 @@ describe('LinkComponent', () => {
     expect(view.getByText('The server is installed, but not running').tagName).toBe('P');
     fireEvent.click(view.getByText('Test again'));
     expect(tested.done).toStrictEqual(['test']);
+  });
+
+  test('[LINK0-BUS-U05] checking the key of a machine already linked, the window says of which machine, starts on the test of its address and shows its key with no address to change', () => {
+    document.documentElement.lang = 'en';
+    const checking = { id: 'fazenda', name: 'Fazenda' };
+    const testing = linkOf({ flow: { step: 'testing' }, address: 'ana@fazenda.local', checking });
+    const { container, rerender } = render(<LinkComponent link={testing.link} />);
+    const view = within(container);
+    expect(container.querySelector('header')?.textContent).toBe('Check the key of Fazenda');
+    expect(view.getByText('Testing ana@fazenda.local over ssh…').tagName).toBe('P');
+    const tested = linkOf({
+      checking,
+      flow: {
+        step: 'tested',
+        busy: false,
+        probe: {
+          outcome: 'untrusted',
+          detail: '',
+          keys: [{ type: 'ssh-rsa', fingerprint: `SHA256:${'A'.repeat(43)}` }],
+          changed: false,
+          server: null,
+        },
+      },
+    });
+    rerender(<LinkComponent link={tested.link} />);
+    expect(container.querySelector('pre')?.textContent).toBe(
+      'ssh-keygen -lf /etc/ssh/ssh_host_rsa_key.pub',
+    );
+    expect(view.queryByText('Change the address')).toBe(null);
+    fireEvent.click(view.getByText('Trust this machine'));
+    expect(tested.done).toStrictEqual(['trust']);
+  });
+
+  test('[LINK0-BUS-U06] when the check cannot even test, the window says why: the machine left the list, or what the main process said, with a way to try again', () => {
+    document.documentElement.lang = 'pt';
+    const checking = { id: 'fazenda', name: 'Fazenda' };
+    const gone = linkOf({ flow: { step: 'failed', gone: true }, checking });
+    const { container, rerender } = render(<LinkComponent link={gone.link} />);
+    const view = within(container);
+    expect(container.querySelector('header')?.textContent).toBe('Conferir a chave de Fazenda');
+    expect(view.getByText('Esta máquina não está mais na lista.').className).toBe(
+      'text-xs text-danger',
+    );
+    expect(view.queryByText('Testar de novo')).toBe(null);
+    const unread = linkOf({
+      flow: { step: 'failed', gone: false },
+      checking,
+      error: 'A lista não se leu.',
+    });
+    rerender(<LinkComponent link={unread.link} />);
+    expect(view.getByText('A lista não se leu.').className).toBe('text-xs text-danger');
+    fireEvent.click(view.getByText('Testar de novo'));
+    expect(unread.done).toStrictEqual(['check fazenda']);
+    document.documentElement.lang = 'en';
   });
 });

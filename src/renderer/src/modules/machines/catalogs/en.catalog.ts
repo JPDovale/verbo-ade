@@ -47,14 +47,28 @@ export interface Wording {
   readonly add: string;
   /** O título de cada resultado que não é o de pronto, e o que fazer. */
   readonly outcomes: Readonly<Record<Unready, { readonly title: string; readonly hint: string }>>;
-  /** A chave ainda não conferida: o pedido de conferir, o comando para ver a de lá e o botão. */
-  readonly keysHint: string;
-  readonly keysCommand: string;
+  /**
+   * A chave ainda não conferida: o pedido de conferir, o comando para ver a de lá (o do arquivo da
+   * chave daquele tipo; sem saber o arquivo, o que mostra todas) e o botão.
+   */
+  readonly keyHint: string;
+  readonly keysCommand: (file: string) => string;
+  readonly keysCommandAny: string;
   readonly trust: string;
   /** A máquina apresentou outra chave na hora de confiar: nada foi guardado. */
   readonly trustRefused: string;
-  /** A chave mudou desde a última vez: nada é aceito por aqui. */
+  /** Por que confiar na chave não deu, pelo código do erro. */
+  readonly trustErrors: Readonly<
+    Record<'host-key-changed' | 'unreachable' | 'unreadable-keys' | 'trust-failed', string>
+  >;
+  /** A chave mudou desde a última vez: o título, e o aviso de que nada é aceito por aqui e onde a antiga pode estar. */
+  readonly keyChangedTitle: string;
   readonly keyChanged: string;
+  /** Uma máquina já ligada cuja chave precisa ser conferida: a ação na linha dela e o título da janela. */
+  readonly checkKey: string;
+  readonly checkTitle: (name: string) => string;
+  /** A máquina a conferir não está mais na lista. */
+  readonly checkGone: string;
   /** Não deu para ler as chaves daqui (atrás de um salto): conectar uma vez pelo terminal. */
   readonly keysUnread: string;
   readonly connectOnce: (address: string) => string;
@@ -64,8 +78,15 @@ export interface Wording {
   readonly releases: string;
   readonly releasesPage: string;
   readonly install: string;
-  /** Como subir o servidor que está instalado e parado. */
+  /** Como subir o servidor que está instalado e parado; e que, com o app instalado lá, basta abri-lo. */
   readonly startServer: string;
+  readonly startByApp: string;
+  /** Uma remota com o servidor de outra versão que o desta máquina: as duas, e como atualizar o de lá. */
+  readonly outdated: (there: string, here: string) => string;
+  /** A máquina em foco sem conexão, no lugar das janelas: o título e as duas saídas. */
+  readonly downTitle: (name: string) => string;
+  readonly backHome: string;
+  readonly openMachines: string;
   /** O nome do botão de copiar um comando. */
   readonly copyCommand: string;
 }
@@ -88,7 +109,7 @@ export const enCatalog: Wording = {
     offline:
       'The machine did not answer. It is tried again on its own; check the network and the address.',
     untrusted:
-      'The key of this machine is not known, or changed. Remove it and add it again to check the key.',
+      'The key of this machine is not known to this app, or it changed. Check the key to connect again.',
     unauthorized:
       'ssh accepted no key of this device. Put your public key there (ssh-copy-id) and reconnect.',
     missing: 'The Verbo server is not installed there. Install it and reconnect.',
@@ -127,7 +148,7 @@ export const enCatalog: Wording = {
     },
     untrusted: {
       title: 'Check the key of this machine',
-      hint: 'This device has never connected to it.',
+      hint: 'This app does not know its key yet.',
     },
     unauthorized: {
       title: 'ssh accepted no key of this device',
@@ -146,13 +167,26 @@ export const enCatalog: Wording = {
       hint: 'Update the server on the machine, or this app, so the two speak the same version.',
     },
   },
-  keysHint:
-    'Compare these fingerprints with the ones of the machine. To see them there, run this on it:',
-  keysCommand: 'ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub',
+  keyHint: 'Compare this fingerprint with the one of the machine. To see it there, run this on it:',
+  keysCommand: (file) => `ssh-keygen -lf ${file}`,
+  keysCommandAny: 'for f in /etc/ssh/ssh_host_*_key.pub; do ssh-keygen -lf "$f"; done',
   trust: 'Trust this machine',
   trustRefused: 'The machine showed another key just now, so nothing was saved. Test again.',
+  trustErrors: {
+    'host-key-changed':
+      'The key of the machine changed between the test and now, so nothing was saved. Test again.',
+    unreachable:
+      'The machine did not answer when its key was read again. Check the network and try again.',
+    'unreadable-keys':
+      'The key of the machine could not be read from here. Connect once from the terminal and test again.',
+    'trust-failed': 'The key could not be saved on this device.',
+  },
+  keyChangedTitle: 'The key of this machine changed',
   keyChanged:
-    'The key of this machine CHANGED since the last time. It may have been reinstalled, or someone may be in the middle. Nothing is accepted from here: confirm what happened and fix the known_hosts by hand.',
+    'The key of this machine CHANGED since the last time. It may have been reinstalled, or someone may be in the middle. Nothing is accepted from here: confirm what happened and, if the new key really is its own, take the old one out of where it is kept: the known_hosts of the app (in the private folder of Verbo) or your ~/.ssh/known_hosts. Then test again.',
+  checkKey: 'Check the key',
+  checkTitle: (name) => `Check the key of ${name}`,
+  checkGone: 'This machine is no longer on the list.',
   keysUnread:
     'The keys could not be read from here. Connect once from the terminal, check the key there, and test again:',
   connectOnce: (address) => `ssh ${address}`,
@@ -162,5 +196,11 @@ export const enCatalog: Wording = {
   install:
     'tar -xzf verbo-ade-server-<version>-linux-x64.tar.gz\ncd verbo-ade-server\n./install.sh',
   startServer: 'systemctl --user start verbo-ade',
+  startByApp: 'If the machine has the Verbo app installed, opening the app there is enough.',
+  outdated: (there, here) =>
+    `The server there is version ${there}; the one of this machine, ${here}. To update the one there, install the new package on it:`,
+  downTitle: (name) => `No connection to ${name}`,
+  backHome: 'Back to this machine',
+  openMachines: 'Open Settings → Machines',
   copyCommand: 'Copy the command',
 };

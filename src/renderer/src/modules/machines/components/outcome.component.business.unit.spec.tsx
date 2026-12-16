@@ -21,7 +21,9 @@ function linkOf(extra: Partial<Link> = {}) {
     invalid: [],
     address: 'ana@fazenda.local',
     error: undefined,
+    trustFailure: undefined,
     refused: false,
+    checking: undefined,
     start: () => done.push('start'),
     close: () => done.push('close'),
     edit: () => done.push('edit'),
@@ -29,6 +31,8 @@ function linkOf(extra: Partial<Link> = {}) {
     test: () => done.push('test'),
     trust: () => done.push('trust'),
     add: () => done.push('add'),
+    check: () => done.push('check'),
+    reconnect: () => done.push('reconnect'),
     ...extra,
   };
   return { link, done };
@@ -206,5 +210,219 @@ describe('OutcomeComponent', () => {
     );
     expect(within(container).getByText('The server answered.').tagName).toBe('P');
     expect(within(container).getByText('Add').hasAttribute('disabled')).toBe(true);
+  });
+
+  test('[OUTCOM-BUS-U08] the one key shown comes with its type, and the command to see it on the machine reads the file of that same type; a type with no known file gets the command that shows every key', () => {
+    document.documentElement.lang = 'en';
+    const link = linkOf().link;
+    const ecdsa = render(
+      <OutcomeComponent
+        busy={false}
+        link={link}
+        probe={probeOf('untrusted', {
+          keys: [{ type: 'ecdsa-sha2-nistp256', fingerprint: FINGERPRINT }],
+        })}
+      />,
+    );
+    expect(commandsOf(ecdsa.container)).toStrictEqual([
+      'ssh-keygen -lf /etc/ssh/ssh_host_ecdsa_key.pub',
+    ]);
+    expect(within(ecdsa.container).getByText('ecdsa-sha2-nistp256').className).toBe(
+      'min-w-0 truncate text-xs text-faint',
+    );
+    expect(
+      within(ecdsa.container).getByText(
+        'Compare this fingerprint with the one of the machine. To see it there, run this on it:',
+      ).className,
+    ).toBe('text-xs text-muted');
+    const rsa = render(
+      <OutcomeComponent
+        busy={false}
+        link={link}
+        probe={probeOf('untrusted', { keys: [{ type: 'ssh-rsa', fingerprint: FINGERPRINT }] })}
+      />,
+    );
+    expect(commandsOf(rsa.container)).toStrictEqual([
+      'ssh-keygen -lf /etc/ssh/ssh_host_rsa_key.pub',
+    ]);
+    const other = render(
+      <OutcomeComponent
+        busy={false}
+        link={link}
+        probe={probeOf('untrusted', {
+          keys: [{ type: 'sk-ssh-ed25519@openssh.com', fingerprint: FINGERPRINT }],
+        })}
+      />,
+    );
+    expect(commandsOf(other.container)).toStrictEqual([
+      'for f in /etc/ssh/ssh_host_*_key.pub; do ssh-keygen -lf "$f"; done',
+    ]);
+    expect(buttonsOf(other.container).at(-1)).toBe('Trust this machine');
+  });
+
+  test('[OUTCOM-BUS-U09] only the first key shows, whatever the test brought: the one the trust will send', () => {
+    document.documentElement.lang = 'en';
+    const OTHER = `SHA256:${'B'.repeat(43)}`;
+    const { container } = render(
+      <OutcomeComponent
+        busy={false}
+        link={linkOf().link}
+        probe={probeOf('untrusted', {
+          keys: [
+            { type: 'ssh-ed25519', fingerprint: FINGERPRINT },
+            { type: 'ssh-rsa', fingerprint: OTHER },
+          ],
+        })}
+      />,
+    );
+    expect(within(container).getByText(FINGERPRINT).tagName).toBe('SPAN');
+    expect(within(container).queryByText(OTHER)).toBe(null);
+    expect(commandsOf(container)).toStrictEqual([
+      'ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub',
+    ]);
+  });
+
+  test('[OUTCOM-BUS-U10] a key that changed has its own title, not the one of a key never seen, and the warning says where the old one may be kept, in both languages', () => {
+    const probe = probeOf('untrusted', {
+      keys: [{ type: 'ssh-ed25519', fingerprint: FINGERPRINT }],
+      changed: true,
+    });
+    document.documentElement.lang = 'en';
+    const en = within(
+      render(<OutcomeComponent busy={false} link={linkOf().link} probe={probe} />).container,
+    );
+    expect(en.getByText('The key of this machine changed').className).toBe('text-sm text-text');
+    expect(en.queryByText('Check the key of this machine')).toBe(null);
+    expect(en.queryByText('This app does not know its key yet.')).toBe(null);
+    expect(en.getByText(/^The key of this machine CHANGED/).textContent).toBe(
+      'The key of this machine CHANGED since the last time. It may have been reinstalled, or someone may be in the middle. Nothing is accepted from here: confirm what happened and, if the new key really is its own, take the old one out of where it is kept: the known_hosts of the app (in the private folder of Verbo) or your ~/.ssh/known_hosts. Then test again.',
+    );
+    document.documentElement.lang = 'pt';
+    const pt = within(
+      render(<OutcomeComponent busy={false} link={linkOf().link} probe={probe} />).container,
+    );
+    expect(pt.getByText('A chave desta máquina mudou').tagName).toBe('P');
+    expect(pt.getByText(/^A chave desta máquina MUDOU/).textContent).toBe(
+      'A chave desta máquina MUDOU desde a última vez. Ela pode ter sido reinstalada, ou alguém pode estar no meio do caminho. Nada é aceito por aqui: confirme o que houve e, se a chave nova é mesmo a dela, tire a antiga de onde ela está guardada: o known_hosts do app (na pasta privada do Verbo) ou o seu ~/.ssh/known_hosts. Depois teste de novo.',
+    );
+    expect(pt.queryByText('Confiar nesta máquina')).toBe(null);
+    document.documentElement.lang = 'en';
+  });
+
+  test('[OUTCOM-BUS-U11] a trust that failed speaks by the code of the error, in the language of the interface, with what the main process said discreet below; an unknown code shows what it said', () => {
+    const probe = probeOf('untrusted', {
+      keys: [{ type: 'ssh-ed25519', fingerprint: FINGERPRINT }],
+    });
+    const failed = linkOf({
+      trustFailure: 'unreachable',
+      error: 'ssh-keyscan: tempo esgotado',
+    }).link;
+    document.documentElement.lang = 'pt';
+    const pt = within(
+      render(<OutcomeComponent busy={false} link={failed} probe={probe} />).container,
+    );
+    expect(
+      pt.getByText(
+        'A máquina não respondeu quando a chave foi lida de novo. Confira a rede e tente de novo.',
+      ).className,
+    ).toBe('text-xs text-danger');
+    expect(pt.getByText('ssh-keyscan: tempo esgotado').className).toBe(
+      'text-xs text-faint font-mono',
+    );
+    document.documentElement.lang = 'en';
+    const en = within(
+      render(<OutcomeComponent busy={false} link={failed} probe={probe} />).container,
+    );
+    expect(
+      en.getByText(
+        'The machine did not answer when its key was read again. Check the network and try again.',
+      ).className,
+    ).toBe('text-xs text-danger');
+    const changed = linkOf({ trustFailure: 'host-key-changed', error: 'outra chave' }).link;
+    expect(
+      within(
+        render(<OutcomeComponent busy={false} link={changed} probe={probe} />).container,
+      ).getByText(
+        'The key of the machine changed between the test and now, so nothing was saved. Test again.',
+      ).className,
+    ).toBe('text-xs text-danger');
+    const unread = linkOf({ trustFailure: 'unreadable-keys', error: 'sem chave' }).link;
+    expect(
+      within(
+        render(<OutcomeComponent busy={false} link={unread} probe={probe} />).container,
+      ).getByText(
+        'The key of the machine could not be read from here. Connect once from the terminal and test again.',
+      ).className,
+    ).toBe('text-xs text-danger');
+    const unsaved = linkOf({ trustFailure: 'trust-failed', error: 'disco cheio' }).link;
+    expect(
+      within(
+        render(<OutcomeComponent busy={false} link={unsaved} probe={probe} />).container,
+      ).getByText('The key could not be saved on this device.').className,
+    ).toBe('text-xs text-danger');
+    const odd = linkOf({ trustFailure: 'something-new', error: 'Algo que ninguém previu.' }).link;
+    expect(
+      within(
+        render(<OutcomeComponent busy={false} link={odd} probe={probe} />).container,
+      ).getByText('Algo que ninguém previu.').className,
+    ).toBe('text-xs text-danger');
+  });
+
+  test('[OUTCOM-BUS-U12] a stopped server shows the command that starts it and, discreet, that with the Verbo app installed there opening it is enough', () => {
+    document.documentElement.lang = 'pt';
+    const pt = render(
+      <OutcomeComponent busy={false} link={linkOf().link} probe={probeOf('stopped')} />,
+    );
+    expect(commandsOf(pt.container)).toStrictEqual(['systemctl --user start verbo-ade']);
+    expect(
+      within(pt.container).getByText(
+        'Se a máquina tem o app do Verbo instalado, basta abrir o app nela.',
+      ).className,
+    ).toBe('text-xs text-faint');
+    document.documentElement.lang = 'en';
+    const en = render(
+      <OutcomeComponent busy={false} link={linkOf().link} probe={probeOf('stopped')} />,
+    );
+    expect(
+      within(en.container).getByText(
+        'If the machine has the Verbo app installed, opening the app there is enough.',
+      ).className,
+    ).toBe('text-xs text-faint');
+  });
+
+  test('[OUTCOM-BUS-U13] checking the key of a machine already linked, the address is not to change: trusting is the step, and with the key already known the step is reconnecting', () => {
+    document.documentElement.lang = 'en';
+    const checking = { id: 'fazenda', name: 'Fazenda' };
+    const asked = linkOf({ checking });
+    const untrusted = render(
+      <OutcomeComponent
+        busy={false}
+        link={asked.link}
+        probe={probeOf('untrusted', { keys: [{ type: 'ssh-ed25519', fingerprint: FINGERPRINT }] })}
+      />,
+    );
+    expect(buttonsOf(untrusted.container)).toStrictEqual([
+      'Copy the command',
+      'Test again',
+      'Trust this machine',
+    ]);
+    fireEvent.click(within(untrusted.container).getByText('Trust this machine'));
+    const known = render(
+      <OutcomeComponent busy={false} link={asked.link} probe={probeOf('ready', { server })} />,
+    );
+    expect(buttonsOf(known.container)).toStrictEqual(['Reconnect']);
+    fireEvent.click(within(known.container).getByText('Reconnect'));
+    expect(asked.done).toStrictEqual(['trust', 'reconnect']);
+    const changed = render(
+      <OutcomeComponent
+        busy={false}
+        link={asked.link}
+        probe={probeOf('untrusted', {
+          keys: [{ type: 'ssh-ed25519', fingerprint: FINGERPRINT }],
+          changed: true,
+        })}
+      />,
+    );
+    expect(buttonsOf(changed.container)).toStrictEqual(['Test again']);
   });
 });

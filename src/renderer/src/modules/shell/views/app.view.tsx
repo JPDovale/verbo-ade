@@ -22,6 +22,7 @@ import { useOpener, type Target } from '../../chats/hooks/use-opener.hook';
 import { useStatus, type Status } from '../../chats/hooks/use-status.hook';
 import { useTask } from '../../chats/hooks/use-task.hook';
 import type { Chat } from '../../../../../shared/schemas/chat.schema';
+import { DownComponent } from '../../machines/components/down.component';
 import { useFleet, type Fleet } from '../../machines/hooks/use-fleet.hook';
 import { ContextsComponent } from '../../projects/components/contexts.component';
 import { PickerComponent } from '../../projects/components/picker.component';
@@ -182,7 +183,9 @@ function useWorkplace(
   readonly strip: ReactNode;
 } {
   const machine = machines.focused ?? LOCAL_MACHINE;
-  const place = usePlace({ machine, entry: machines.entry });
+  const { entry } = machines;
+  // Chegar pedindo as Configurações não é assunto do lugar: ele começa no contexto guardado.
+  const place = usePlace({ machine, entry: entry?.kind === 'manage' ? undefined : entry });
   const contexts = useContexts(place);
   const library = useChats();
   const desk = useDesk(
@@ -211,15 +214,25 @@ function useWorkplace(
   };
 }
 
-/** A seção à mostra e, nas Configurações, a página pedida de fora (a das máquinas). */
-function useSection(): {
+/** O pedido de abrir as Configurações na página das máquinas. */
+interface Asked {
+  readonly page: 'machines';
+}
+
+/**
+ * A seção à mostra e, nas Configurações, a página pedida de fora (a das máquinas). Quem chega pedindo
+ * as máquinas (`managing`: o atalho do aviso de uma máquina sem conexão) já começa nelas.
+ */
+function useSection(managing: boolean): {
   readonly section: Section;
-  readonly asked: { readonly page: 'machines' } | undefined;
+  readonly asked: Asked | undefined;
   readonly setSection: (section: Section) => void;
   readonly manage: () => void;
 } {
-  const [section, setSection] = useState<Section>('agents');
-  const [asked, setAsked] = useState<{ readonly page: 'machines' } | undefined>();
+  const [section, setSection] = useState<Section>(managing ? 'settings' : 'agents');
+  const [asked, setAsked] = useState<Asked | undefined>(() =>
+    managing ? { page: 'machines' } : undefined,
+  );
   return {
     section,
     asked,
@@ -249,7 +262,7 @@ function Frame({
   onToggle,
   picking,
 }: WorkProps & { readonly picking: Picking }): ReactElement {
-  const { section, asked, setSection, manage } = useSection();
+  const { section, asked, setSection, manage } = useSection(machines.entry?.kind === 'manage');
   const { place, desk, strip } = useWorkplace(machines, manage);
   // Sair da seção desfaz as criações abertas: o rascunho delas não sobrevive a ela.
   const select = (next: Section): void => {
@@ -344,14 +357,81 @@ function Work(props: WorkProps): ReactElement {
 }
 
 /**
+ * A moldura sem o trabalho de nenhuma máquina: a barra de título (com a faixa dada, se há uma), o
+ * lugar da barra de atividades, o que vai no palco e, na barra de status, só o uso das máquinas (os
+ * limites e as contas são da máquina em foco, que não está sendo lida).
+ */
+function Bare({
+  machines,
+  strip,
+  children,
+}: {
+  readonly machines: Fleet;
+  readonly strip?: ReactNode;
+  readonly children: ReactNode;
+}): ReactElement {
+  return (
+    <>
+      <TitleBarComponent contexts={strip} />
+      <Layout variant="workspace">
+        {/* O lugar da barra de atividades: o que vai no palco fica onde a seção vai estar. */}
+        <Bar orientation="vertical">{null}</Bar>
+        <Layout variant="stage">{children}</Layout>
+      </Layout>
+      <Bar orientation="status">
+        <Spacer />
+        <MachinesComponent machines={machines} />
+      </Bar>
+    </>
+  );
+}
+
+/**
+ * O que o app mostra dentro da casca. Enquanto o foco troca, só a moldura com o esboço da seção. Com
+ * a máquina em foco sem conexão, a moldura com a faixa (as abas das outras máquinas levam a elas) e,
+ * no lugar das janelas, o aviso com as saídas: nada dela é lido, e ninguém fica vendo a árvore
+ * carregar e falhar. Senão, o trabalho na máquina em foco, com `key` nela.
+ */
+function Stage({ machines, appearance, collapsed, onToggle }: WorkProps): ReactElement {
+  const { focused } = machines;
+  const manage = (): void => machines.focus(LOCAL_MACHINE, { kind: 'manage' });
+  if (focused === undefined)
+    return (
+      <Bare machines={machines}>
+        <BootComponent collapsed={collapsed} />
+      </Bare>
+    );
+  const machine = machines.list.find((one) => one.id === focused);
+  if (machine !== undefined && !machine.local && machine.state !== 'connected')
+    return (
+      <Bare machines={machines} strip={<ContextsComponent machines={machines} onManage={manage} />}>
+        <DownComponent
+          machine={machine}
+          onChanged={machines.reload}
+          onHome={() => machines.focus(LOCAL_MACHINE)}
+          onManage={manage}
+        />
+      </Bare>
+    );
+  return (
+    <Work
+      appearance={appearance}
+      collapsed={collapsed}
+      key={focused}
+      machines={machines}
+      onToggle={onToggle}
+    />
+  );
+}
+
+/**
  * O app: a casca e, dentro dela, o trabalho na máquina em foco. A casca é o que é deste aparelho: a
  * aparência (com o fundo atrás de tudo, que o vidro das janelas deixa ver), a barra lateral recolhida
  * ou não, e as máquinas (a local e as remotas) com a em foco. O trabalho (`Work`: a barra de
  * título com a faixa de contextos, a barra de atividades, a seção escolhida e a barra de status) é de
  * uma máquina só, e monta com `key` nela: ao trocar de máquina, tudo desmonta e nasce de novo, para o
  * que é de uma nunca aparecer na outra. Entre uma e outra (o processo principal ainda trocando o
- * foco), fica só a moldura: a barra de título sem contextos, o esboço da seção e, na barra de status,
- * o uso das máquinas.
+ * foco), e enquanto a máquina em foco está sem conexão, fica só a moldura (`Stage`).
  */
 export function AppView(): ReactElement {
   const [collapsed, setCollapsed] = useState(false);
@@ -359,31 +439,12 @@ export function AppView(): ReactElement {
   const machines = useFleet();
   return (
     <Layout variant="window">
-      {machines.focused === undefined ? (
-        <>
-          <TitleBarComponent />
-          <Layout variant="workspace">
-            {/* O lugar da barra de atividades: o esboço fica onde a seção vai estar. */}
-            <Bar orientation="vertical">{null}</Bar>
-            <Layout variant="stage">
-              <BootComponent collapsed={collapsed} />
-            </Layout>
-          </Layout>
-          {/* Só o uso das máquinas: os limites e as contas são da máquina em foco, que ainda troca. */}
-          <Bar orientation="status">
-            <Spacer />
-            <MachinesComponent machines={machines} />
-          </Bar>
-        </>
-      ) : (
-        <Work
-          appearance={appearance}
-          collapsed={collapsed}
-          key={machines.focused}
-          machines={machines}
-          onToggle={() => setCollapsed(!collapsed)}
-        />
-      )}
+      <Stage
+        appearance={appearance}
+        collapsed={collapsed}
+        machines={machines}
+        onToggle={() => setCollapsed(!collapsed)}
+      />
       {appearance.backdrop === 'ascii' && <AsciiArt />}
       {appearance.wallpaper !== undefined && <Wallpaper source={appearance.wallpaper} />}
     </Layout>

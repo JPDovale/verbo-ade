@@ -13,9 +13,15 @@ const home: Browsed = {
     { name: 'loja', path: '/home/ana/loja', repository: true },
     { name: 'notas', path: '/home/ana/notas', repository: false },
   ],
+  truncated: false,
 };
-const shop: Browsed = { path: '/home/ana/loja', parent: '/home/ana', folders: [] };
-const root: Browsed = { path: '/', parent: null, folders: [] };
+const shop: Browsed = {
+  path: '/home/ana/loja',
+  parent: '/home/ana',
+  folders: [],
+  truncated: false,
+};
+const root: Browsed = { path: '/', parent: null, folders: [], truncated: false };
 
 /** A ponte de verdade: cada pasta pedida responde o que a tabela diz, e os caminhos pedidos ficam anotados. */
 function mainAnswering(folders: Record<string, unknown>): string[] {
@@ -85,7 +91,12 @@ describe('PickerComponent', () => {
   test('[PICKER-BUS-U03] a path typed in the field is visited with Enter or Go; one that does not read says why and keeps the folders of before', async () => {
     const asked = mainAnswering({
       '{"path":null}': ok(home),
-      '{"path":"/srv/loja"}': ok({ path: '/srv/loja', parent: '/srv', folders: [] }),
+      '{"path":"/srv/loja"}': ok({
+        path: '/srv/loja',
+        parent: '/srv',
+        folders: [],
+        truncated: false,
+      }),
       '{"path":"/root"}': fail({ code: 'io-failed', message: 'Sem permissão para ler /root.' }),
     });
     const { view } = opened();
@@ -118,5 +129,88 @@ describe('PickerComponent', () => {
     fireEvent.click(view.getByText('Cancel'));
     fireEvent.click(view.getByRole('button', { name: 'Close' }));
     expect(answers).toStrictEqual(['/home/ana', '/srv/api', 'cancel', 'cancel']);
+  });
+
+  test('[PICKER-BUS-U05] a path typed that does not read stays in the field with the reason above, for the person to fix it; only a folder that reads takes the field back to itself', async () => {
+    mainAnswering({
+      '{"path":null}': ok(home),
+      '{"path":"/srv/lja"}': fail({ code: 'io-failed', message: 'A pasta /srv/lja não existe.' }),
+      '{"path":"/srv/loja"}': ok({
+        path: '/srv/loja',
+        parent: '/srv',
+        folders: [],
+        truncated: false,
+      }),
+    });
+    const { view } = opened();
+    await view.findByRole('button', { name: 'loja' });
+    const field = view.getByRole('textbox', { name: 'Folder path' });
+    fireEvent.change(field, { target: { value: '/srv/lja' } });
+    fireEvent.keyDown(field, { key: 'Enter' });
+    await view.findByText('A pasta /srv/lja não existe.');
+    expect(field.getAttribute('value')).toBe('/srv/lja');
+    fireEvent.change(field, { target: { value: '/srv/loja' } });
+    fireEvent.click(view.getByText('Go'));
+    await view.findByText('No folders here.');
+    expect(field.getAttribute('value')).toBe('/srv/loja');
+    expect(view.queryByText('A pasta /srv/lja não existe.')).toBe(null);
+  });
+
+  test('[PICKER-BUS-U06] every folder asked shows the wait while it is read, not only the first, with the folders of before still there', async () => {
+    const waiting: (() => void)[] = [];
+    document.documentElement.lang = 'en';
+    window.verbo = bridgeOf(
+      verboContracts,
+      (_channel, input) =>
+        new Promise((resolve) => {
+          waiting.push(() =>
+            resolve(
+              { '{"path":null}': ok(home), '{"path":"/home/ana/loja"}': ok(shop) }[
+                JSON.stringify(input)
+              ],
+            ),
+          );
+        }),
+    );
+    const release = (): void => waiting.splice(0).forEach((answer) => answer());
+    const { view } = opened();
+    expect(view.getByText('Reading the folders…').className).toBe('text-xs text-faint');
+    release();
+    const loja = await view.findByRole('button', { name: 'loja' });
+    expect(view.queryByText('Reading the folders…')).toBe(null);
+    fireEvent.click(loja);
+    expect(view.getByText('Reading the folders…').tagName).toBe('P');
+    expect(view.getByRole('button', { name: 'notas' }).tagName).toBe('BUTTON');
+    expect(
+      view.getByText('Reading the folders…').previousElementSibling?.getAttribute('data-icon'),
+    ).toBe('loading');
+    release();
+    await view.findByText('No folders here.');
+    expect(view.queryByText('Reading the folders…')).toBe(null);
+  });
+
+  test('[PICKER-BUS-U07] a folder with more folders than the ones that came says the list is cut and that the path can be typed, in both languages; a whole one says nothing', async () => {
+    const cut = { ...home, truncated: true };
+    mainAnswering({ '{"path":null}': ok(cut), '{"path":"/home/ana/loja"}': ok(shop) });
+    const { view } = opened();
+    await view.findByRole('button', { name: 'loja' });
+    expect(
+      view.getByText(
+        'Only the first folders of this one show. To go to one that is not on the list, type its path.',
+      ).className,
+    ).toBe('text-xs text-faint');
+    fireEvent.click(view.getByRole('button', { name: 'loja' }));
+    await view.findByText('No folders here.');
+    expect(view.queryByText(/^Only the first folders/)).toBe(null);
+    mainAnswering({ '{"path":null}': ok(cut) });
+    document.documentElement.lang = 'pt';
+    const pt = opened();
+    await pt.view.findByRole('button', { name: 'loja' });
+    expect(
+      pt.view.getByText(
+        'Só as primeiras pastas desta aparecem. Para ir a uma que não está na lista, digite o caminho dela.',
+      ).className,
+    ).toBe('text-xs text-faint');
+    document.documentElement.lang = 'en';
   });
 });

@@ -1,6 +1,7 @@
 import { act, cleanup, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { verboContracts } from '../../../../../shared/bridge/verbo.bridge';
+import { hostEvents } from '../../../../../shared/contracts/host.contract';
 import { remotesEvents } from '../../../../../shared/contracts/remotes.contract';
 import { bridgeOf } from '../../../../../shared/kernel/bridge';
 import { Bus } from '../../../../../shared/kernel/bus';
@@ -70,6 +71,13 @@ function mainAnswering(answers: Record<string, unknown>): Call[] {
   return calls;
 }
 
+/** Deixa as respostas pendentes da ponte chegarem e o estado se acertar. */
+async function settle(): Promise<void> {
+  await act(() => Promise.resolve());
+  await act(() => Promise.resolve());
+  await act(() => Promise.resolve());
+}
+
 /** As máquinas que o processo principal diz, e o foco que ele aceita. */
 function overview(machines: readonly MachineView[]): Record<string, unknown> {
   return {
@@ -104,7 +112,10 @@ describe('useFleet', () => {
     expect(result.current.focused).toBe(undefined);
     await waitFor(() => expect(result.current.focused).toBe('fazenda'));
     expect(result.current.several).toBe(true);
-    expect(calls[0]).toStrictEqual({ channel: 'remotes:focus', input: { machine: 'fazenda' } });
+    expect(calls.filter((call) => call.channel === 'remotes:focus').at(-1)).toStrictEqual({
+      channel: 'remotes:focus',
+      input: { machine: 'fazenda' },
+    });
     expect(localStorage.getItem('verbo-ade.machine')).toBe('fazenda');
   });
 
@@ -161,19 +172,23 @@ describe('useFleet', () => {
   });
 
   test('[USEFLE-BUS-U06] a remembered machine the main process does not know yet waits on the local one, is not forgotten, and gets the focus when it shows up', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
     const answers: Record<string, unknown> = {
       'remotes:overview': ok({ machines: [local] }),
-      'remotes:focus': fail({ code: 'not-found', message: 'Não existe.' }),
+      'remotes:focus': ok({ machine: 'any' }),
     };
     mainAnswering(answers);
     localStorage.setItem('verbo-ade.machine', 'fazenda');
     const { result } = renderHook(() => useFleet());
-    await waitFor(() => expect(result.current.focused).toBe('local'));
+    await settle();
+    act(() => vi.advanceTimersByTime(2000));
+    await settle();
+    expect(result.current.focused).toBe('local');
     expect(localStorage.getItem('verbo-ade.machine')).toBe('fazenda');
     answers['remotes:overview'] = ok({ machines: [local, farm] });
-    answers['remotes:focus'] = ok({ machine: 'fazenda' });
     act(() => bus.emit(remotesEvents.changed.channel, {}));
-    await waitFor(() => expect(result.current.focused).toBe('fazenda'));
+    await settle();
+    expect(result.current.focused).toBe('fazenda');
     expect(localStorage.getItem('verbo-ade.machine')).toBe('fazenda');
   });
 
@@ -236,5 +251,144 @@ describe('useFleet', () => {
     await act(() => Promise.resolve());
     expect(result.current.status).toBe('ready');
     expect(result.current.list).toStrictEqual([plain(local), plain(farm)]);
+  });
+
+  test('[USEFLE-BUS-U10] a remembered remote that is out of reach on opening leaves the app on the local machine at once, is not forgotten, and gets the focus when it connects, if the person chose nothing meanwhile', async () => {
+    const down: MachineView = { ...farm, state: 'offline', error: 'ssh: timed out', usage: null };
+    const answers = overview([local, down]);
+    const calls = mainAnswering(answers);
+    localStorage.setItem('verbo-ade.machine', 'fazenda');
+    const { result } = renderHook(() => useFleet());
+    expect(result.current.focused).toBe(undefined);
+    await settle();
+    expect(result.current.focused).toBe('local');
+    expect(localStorage.getItem('verbo-ade.machine')).toBe('fazenda');
+    expect(calls.filter((call) => call.channel === 'remotes:focus')).toStrictEqual([
+      { channel: 'remotes:focus', input: { machine: 'local' } },
+    ]);
+    answers['remotes:overview'] = ok({ machines: [local, farm] });
+    act(() => bus.emit(remotesEvents.changed.channel, {}));
+    await settle();
+    expect(result.current.focused).toBe('fazenda');
+    expect(localStorage.getItem('verbo-ade.machine')).toBe('fazenda');
+  });
+
+  test('[USEFLE-BUS-U11] any choice of the person (a press, a key, or picking the machine where they are) gives up on the pending switch: the remote connecting later does not pull them out of the local one', async () => {
+    const down: MachineView = { ...farm, state: 'stopped', usage: null };
+    const answers = overview([local, down]);
+    const calls = mainAnswering(answers);
+    localStorage.setItem('verbo-ade.machine', 'fazenda');
+    const pressed = renderHook(() => useFleet());
+    await settle();
+    expect(pressed.result.current.focused).toBe('local');
+    act(() => {
+      window.dispatchEvent(new Event('pointerdown'));
+    });
+    await settle();
+    expect(localStorage.getItem('verbo-ade.machine')).toBe('local');
+    answers['remotes:overview'] = ok({ machines: [local, farm] });
+    act(() => bus.emit(remotesEvents.changed.channel, {}));
+    await settle();
+    expect(pressed.result.current.focused).toBe('local');
+    pressed.unmount();
+    answers['remotes:overview'] = ok({ machines: [local, down] });
+    localStorage.setItem('verbo-ade.machine', 'fazenda');
+    const typed = renderHook(() => useFleet());
+    await settle();
+    act(() => {
+      window.dispatchEvent(new Event('keydown'));
+    });
+    typed.unmount();
+    localStorage.setItem('verbo-ade.machine', 'fazenda');
+    const picked = renderHook(() => useFleet());
+    await settle();
+    act(() => picked.result.current.focus('local'));
+    answers['remotes:overview'] = ok({ machines: [local, farm] });
+    act(() => bus.emit(remotesEvents.changed.channel, {}));
+    await settle();
+    expect(picked.result.current.focused).toBe('local');
+    expect(localStorage.getItem('verbo-ade.machine')).toBe('local');
+    expect(
+      calls.filter((call) => call.channel === 'remotes:focus').map((call) => call.input),
+    ).toStrictEqual([{ machine: 'local' }, { machine: 'local' }, { machine: 'local' }]);
+  });
+
+  test('[USEFLE-BUS-U12] on opening, a remembered remote still connecting is waited for a moment with nothing mounted: it connecting in time opens the app on it; past two samples, the app opens on the local one', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+    const trying: MachineView = { ...farm, state: 'connecting', usage: null };
+    const answers = overview([local, trying]);
+    mainAnswering(answers);
+    localStorage.setItem('verbo-ade.machine', 'fazenda');
+    const slow = renderHook(() => useFleet());
+    await settle();
+    expect(slow.result.current.focused).toBe(undefined);
+    act(() => bus.emit(remotesEvents.changed.channel, {}));
+    await settle();
+    expect(slow.result.current.focused).toBe(undefined);
+    act(() => vi.advanceTimersByTime(2000));
+    await settle();
+    expect(slow.result.current.focused).toBe('local');
+    expect(localStorage.getItem('verbo-ade.machine')).toBe('fazenda');
+    slow.unmount();
+    const quick = renderHook(() => useFleet());
+    await settle();
+    expect(quick.result.current.focused).toBe(undefined);
+    answers['remotes:overview'] = ok({ machines: [local, farm] });
+    act(() => bus.emit(remotesEvents.changed.channel, {}));
+    await settle();
+    expect(quick.result.current.focused).toBe('fazenda');
+    quick.unmount();
+  });
+
+  test('[USEFLE-BUS-U13] when the main process says the focus is on another machine than the one shown, the interface goes by it; a reading asked before the last focus request does not count', async () => {
+    const waiting: (() => void)[] = [];
+    const told: { machines: readonly MachineView[] } = { machines: [local, farm] };
+    const calls: Call[] = [];
+    localStorage.clear();
+    const own: Record<string, () => Promise<unknown>> = {
+      'remotes:overview': () => {
+        const { machines } = told;
+        return new Promise((resolve) => {
+          waiting.push(() => resolve(ok({ machines })));
+        });
+      },
+      'remotes:focus': () => Promise.resolve(ok({ machine: 'any' })),
+    };
+    window.verbo = bridgeOf(
+      verboContracts,
+      (channel, input) => {
+        calls.push({ channel, input });
+        return own[channel]?.() ?? Promise.resolve();
+      },
+      bus.subscribe,
+    );
+    const release = (): void => waiting.splice(0).forEach((answer) => answer());
+    const { result } = renderHook(() => useFleet());
+    release();
+    await settle();
+    act(() => result.current.reload());
+    act(() => result.current.focus('fazenda'));
+    await settle();
+    expect(result.current.focused).toBe('fazenda');
+    release();
+    await settle();
+    expect(result.current.focused).toBe('fazenda');
+    told.machines = [
+      { ...local, focused: false },
+      { ...farm, focused: true },
+    ];
+    act(() => result.current.reload());
+    release();
+    await settle();
+    expect(result.current.focused).toBe('fazenda');
+    told.machines = [local, farm];
+    act(() => bus.emit(hostEvents.restored.channel, {}));
+    release();
+    await settle();
+    expect(result.current.focused).toBe('local');
+    expect(localStorage.getItem('verbo-ade.machine')).toBe('local');
+    expect(
+      calls.filter((call) => call.channel === 'remotes:focus').map((call) => call.input),
+    ).toStrictEqual([{ machine: 'local' }, { machine: 'fazenda' }, { machine: 'local' }]);
   });
 });

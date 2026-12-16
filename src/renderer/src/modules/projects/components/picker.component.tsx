@@ -98,7 +98,11 @@ function Path({
   );
 }
 
-/** O que a janela do seletor mostra embaixo do caminho: o erro, a espera ou as pastas. */
+/**
+ * O que a janela do seletor mostra embaixo do caminho: a espera (a cada pasta pedida: pelo `ssh` ela
+ * se sente), o erro, as pastas e, quando a pasta tem mais do que as que vieram, o aviso de que a
+ * lista está cortada.
+ */
 function Listing({
   browse,
   onVisit,
@@ -107,19 +111,28 @@ function Listing({
   readonly onVisit: (path: string) => void;
 }): ReactElement {
   const { picker } = useWording();
+  const { browsed } = browse;
   return (
     <>
+      {browse.loading && (
+        <Stack direction="row" gap="small">
+          <Icon name="loading" size="small" tone="accent" />
+          <Text size="small" tone="faint">
+            {picker.loading}
+          </Text>
+        </Stack>
+      )}
       {browse.error !== undefined && (
         <Text size="small" tone="danger">
           {browse.error}
         </Text>
       )}
-      {browse.browsed === undefined && browse.loading && (
+      {browsed !== undefined && <Folders browsed={browsed} onVisit={onVisit} />}
+      {browsed?.truncated === true && (
         <Text size="small" tone="faint">
-          {picker.loading}
+          {picker.truncated}
         </Text>
       )}
-      {browse.browsed !== undefined && <Folders browsed={browse.browsed} onVisit={onVisit} />}
     </>
   );
 }
@@ -129,18 +142,22 @@ function Listing({
  * sistema só enxerga o disco deste aparelho, então a pessoa navega as pastas de lá por aqui. Começa
  * na pasta pessoal da máquina; o campo mostra o caminho da pasta à mostra e aceita um digitado (Enter
  * ou Ir vai até ele); o botão de subir vai para a pasta de cima; tocar numa pasta entra nela. Abrir
- * escolhe o caminho do campo: a pasta à mostra, ou o que a pessoa digitou.
+ * escolhe o caminho do campo: a pasta à mostra, ou o que a pessoa digitou. O que foi digitado fica no
+ * campo até uma pasta ser lida: um caminho que não se lê não some, para a pessoa corrigir.
  */
 export function PickerComponent({ title, onChoose, onCancel }: PickerProps): ReactElement {
   const text = useText();
   const wording = useWording();
   const browse = useBrowse();
   const [typed, setTyped] = useState<string | undefined>();
-  const path = (typed ?? browse.browsed?.path ?? '').trim();
-  const visit = (next: string): void => {
+  // Só uma pasta lida de novo devolve o campo a ela: depois de um erro, o digitado continua lá.
+  const [shown, setShown] = useState(browse.browsed);
+  if (browse.browsed !== shown) {
+    setShown(browse.browsed);
     setTyped(undefined);
-    browse.go(next);
-  };
+  }
+  const path = (typed ?? browse.browsed?.path ?? '').trim();
+  const visit = (next: string): void => browse.go(next);
   return (
     <Window
       header={

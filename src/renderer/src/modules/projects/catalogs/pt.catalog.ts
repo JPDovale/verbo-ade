@@ -23,6 +23,8 @@ export const ptCatalog: Wording = {
     repository: 'repositório git',
     empty: 'Nenhuma pasta aqui.',
     loading: 'Lendo as pastas…',
+    truncated:
+      'Só as primeiras pastas desta aparecem. Para ir a uma que não está na lista, digite o caminho dela.',
   },
   closeProject: (name) => `Fechar ${name}`,
   noPerson: 'sem user.name no git',

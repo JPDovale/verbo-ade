@@ -305,4 +305,56 @@ describe('ContextsComponent', () => {
       'BUTTON:New context on Fazenda',
     ]);
   });
+
+  test('[CONT1-BUS-U11] with the machine in focus out of reach nothing of it is read: its group keeps only the name with the dot of the state, and the tabs of the others still lead to them', async () => {
+    asked.length = 0;
+    const channels: string[] = [];
+    localStorage.clear();
+    document.documentElement.lang = 'en';
+    window.verbo = bridgeOf(verboContracts, (channel) => {
+      channels.push(channel);
+      return Promise.resolve(
+        { 'remotes:projects': ok({ projects: [shop], invalid: [] }) }[channel],
+      );
+    });
+    const { container } = render(
+      <ContextsComponent
+        machines={{
+          list: [here, cloud],
+          several: true,
+          focused: 'nuvem',
+          focus: (machine, entry) => asked.push(`${machine} ${JSON.stringify(entry)}`),
+        }}
+        onManage={() => asked.push('manage')}
+      />,
+    );
+    const view = within(container);
+    await view.findByTitle('Loja');
+    expect(partsOf(container)).toStrictEqual([
+      'SPAN:notebook',
+      'DIV:Personal',
+      'DIV:Loja',
+      'BUTTON:New context on notebook',
+      'SPAN:Nuvem',
+    ]);
+    expect(
+      view
+        .getByText('Nuvem')
+        .parentElement?.querySelector('svg[role="img"]')
+        ?.getAttribute('aria-label'),
+    ).toBe('No answer');
+    fireEvent.click(view.getByTitle('Loja'));
+    expect(asked).toStrictEqual(['local {"kind":"context","key":"/home/ana/loja"}']);
+    expect(channels).toStrictEqual(['remotes:projects']);
+  });
+
+  test('[CONT1-BUS-U12] with no place and no remote machine, there is no strip at all', () => {
+    window.verbo = bridgeOf(verboContracts, () => new Promise(() => {}));
+    const { container } = render(
+      <ContextsComponent
+        machines={{ list: [here], several: false, focused: 'local', focus: () => {} }}
+      />,
+    );
+    expect(container.innerHTML).toBe('');
+  });
 });

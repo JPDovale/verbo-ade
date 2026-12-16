@@ -10,10 +10,41 @@ import type { Machine } from '../hooks/use-fleet.hook';
 import type { Remotes } from '../hooks/use-remotes.hook';
 import { useSignal } from '../hooks/use-signal.hook';
 import { useWording } from '../hooks/use-wording.hook';
+import { CommandComponent } from './command.component';
 
 export interface RemoteProps {
   readonly machine: Machine;
   readonly remotes: Remotes;
+  /** A versão do servidor desta máquina (a local), para dizer quando o de uma remota é de outra. */
+  readonly version?: string | undefined;
+  /** Confere a chave desta máquina (numa remota cuja chave não é conhecida, ou mudou). */
+  readonly onCheck?: ((machine: Machine) => void) | undefined;
+}
+
+/**
+ * O aviso de uma remota conectada cujo servidor é de outra versão que o desta máquina: as duas
+ * versões e como atualizar o de lá (os mesmos comandos da instalação). O app se atualiza sozinho; o
+ * servidor de uma máquina remota, não.
+ */
+function Outdated({
+  machine,
+  version,
+}: Pick<RemoteProps, 'machine' | 'version'>): ReactElement | null {
+  const wording = useWording();
+  const there = machine.server?.version;
+  const behind =
+    !machine.local && machine.state === 'connected' && there !== undefined && version !== undefined;
+  if (!behind || there === version) return null;
+  return (
+    <Row>
+      <Stack align="stretch" fill gap="tiny">
+        <Text size="small" tone="muted">
+          {wording.outdated(there, version)}
+        </Text>
+        <CommandComponent text={wording.install} />
+      </Stack>
+    </Row>
+  );
 }
 
 /** O que se diz de uma máquina embaixo do nome: conectada, o servidor de lá; senão, o que fazer. */
@@ -51,9 +82,11 @@ function Detail({ machine }: Pick<RemoteProps, 'machine'>): ReactElement {
  * Uma máquina na lista das Configurações: o ponto do estado, o nome, o endereço (nas remotas) e,
  * embaixo, o estado em texto claro: conectada, a versão do servidor de lá; senão, o que fazer e o que
  * o `ssh` disse. Uma remota tem as ações à direita: reconectar e remover, este com a confirmação na
- * própria linha. Esta máquina não tem ação nenhuma.
+ * própria linha; com a chave por conferir, também o botão que abre a conferência. Conectada com o
+ * servidor de outra versão que o desta máquina, uma linha embaixo diz as duas e como atualizar. Esta
+ * máquina não tem ação nenhuma.
  */
-export function RemoteComponent({ machine, remotes }: RemoteProps): ReactElement {
+export function RemoteComponent({ machine, remotes, version, onCheck }: RemoteProps): ReactElement {
   const wording = useWording();
   const signal = useSignal()(machine.state);
   const [asking, setAsking] = useState(false);
@@ -77,6 +110,11 @@ export function RemoteComponent({ machine, remotes }: RemoteProps): ReactElement
         </Stack>
         {!machine.local && !asking && (
           <>
+            {machine.state === 'untrusted' && onCheck !== undefined && (
+              <Button disabled={busy} onPress={() => onCheck(machine)}>
+                {wording.checkKey}
+              </Button>
+            )}
             <IconButton
               disabled={busy}
               icon={busy ? 'loading' : 'reload'}
@@ -95,6 +133,7 @@ export function RemoteComponent({ machine, remotes }: RemoteProps): ReactElement
           </>
         )}
       </Row>
+      <Outdated machine={machine} version={version} />
       {asking && (
         <Row>
           <Text size="small" tone="muted">

@@ -18,7 +18,7 @@ export const ptCatalog: Wording = {
     offline:
       'A máquina não respondeu. A conexão é tentada de novo sozinha; confira a rede e o endereço.',
     untrusted:
-      'A chave desta máquina não é conhecida, ou mudou. Remova e adicione de novo para conferir a chave.',
+      'A chave desta máquina não é conhecida por este app, ou mudou. Confira a chave para voltar a conectar.',
     unauthorized:
       'O ssh não aceitou nenhuma chave deste aparelho. Ponha a sua chave pública lá (ssh-copy-id) e reconecte.',
     missing: 'O servidor do Verbo não está instalado lá. Instale e reconecte.',
@@ -57,7 +57,7 @@ export const ptCatalog: Wording = {
     },
     untrusted: {
       title: 'Confira a chave desta máquina',
-      hint: 'Este aparelho nunca se conectou a ela.',
+      hint: 'Este app ainda não conhece a chave dela.',
     },
     unauthorized: {
       title: 'O ssh não aceitou nenhuma chave deste aparelho',
@@ -76,12 +76,26 @@ export const ptCatalog: Wording = {
       hint: 'Atualize o servidor da máquina, ou este app, para os dois falarem a mesma versão.',
     },
   },
-  keysHint: 'Compare estas impressões digitais com as da máquina. Para ver as de lá, rode nela:',
-  keysCommand: 'ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub',
+  keyHint: 'Compare esta impressão digital com a da máquina. Para ver a de lá, rode nela:',
+  keysCommand: (file) => `ssh-keygen -lf ${file}`,
+  keysCommandAny: 'for f in /etc/ssh/ssh_host_*_key.pub; do ssh-keygen -lf "$f"; done',
   trust: 'Confiar nesta máquina',
   trustRefused: 'A máquina apresentou outra chave agora, então nada foi guardado. Teste de novo.',
+  trustErrors: {
+    'host-key-changed':
+      'A chave da máquina mudou entre o teste e agora, então nada foi guardado. Teste de novo.',
+    unreachable:
+      'A máquina não respondeu quando a chave foi lida de novo. Confira a rede e tente de novo.',
+    'unreadable-keys':
+      'Não deu para ler a chave da máquina daqui. Conecte uma vez pelo terminal e teste de novo.',
+    'trust-failed': 'Não deu para guardar a chave neste aparelho.',
+  },
+  keyChangedTitle: 'A chave desta máquina mudou',
   keyChanged:
-    'A chave desta máquina MUDOU desde a última vez. Ela pode ter sido reinstalada, ou alguém pode estar no meio do caminho. Nada é aceito por aqui: confirme o que houve e acerte o known_hosts à mão.',
+    'A chave desta máquina MUDOU desde a última vez. Ela pode ter sido reinstalada, ou alguém pode estar no meio do caminho. Nada é aceito por aqui: confirme o que houve e, se a chave nova é mesmo a dela, tire a antiga de onde ela está guardada: o known_hosts do app (na pasta privada do Verbo) ou o seu ~/.ssh/known_hosts. Depois teste de novo.',
+  checkKey: 'Conferir a chave',
+  checkTitle: (name) => `Conferir a chave de ${name}`,
+  checkGone: 'Esta máquina não está mais na lista.',
   keysUnread:
     'Não deu para ler as chaves daqui. Conecte uma vez pelo terminal, confira a chave lá, e teste de novo:',
   connectOnce: (address) => `ssh ${address}`,
@@ -90,5 +104,11 @@ export const ptCatalog: Wording = {
   releasesPage: 'https://github.com/JPDovale/verbo-ade/releases',
   install: 'tar -xzf verbo-ade-server-<versão>-linux-x64.tar.gz\ncd verbo-ade-server\n./install.sh',
   startServer: 'systemctl --user start verbo-ade',
+  startByApp: 'Se a máquina tem o app do Verbo instalado, basta abrir o app nela.',
+  outdated: (there, here) =>
+    `O servidor de lá é da versão ${there}; o desta máquina, da ${here}. Para atualizar o de lá, instale o pacote novo nela:`,
+  downTitle: (name) => `Sem conexão com ${name}`,
+  backHome: 'Voltar para esta máquina',
+  openMachines: 'Abrir Configurações → Máquinas',
   copyCommand: 'Copiar o comando',
 };

@@ -78,4 +78,29 @@ describe('useElsewhere', () => {
     await waitFor(() => expect(result.current('fazenda')).toStrictEqual([]));
     expect(calls).toHaveLength(1);
   });
+
+  test('[USEELS-BUS-U04] the projects of a machine are read again when it comes to be among the connected ones, with no notice needed; the ones already connected on mounting are read once', async () => {
+    const projects: Record<string, unknown> = {
+      '{"machine":"fazenda"}': fail({ code: 'server-offline', message: 'Sem conexão.' }),
+      '{"machine":"nuvem"}': ok({ projects: [blog], invalid: [] }),
+    };
+    const calls = mainAnswering(projects);
+    const { result, rerender } = renderHook(
+      ({ connected }: { readonly connected: readonly string[] }) =>
+        useElsewhere(['fazenda', 'nuvem'], connected),
+      { initialProps: { connected: ['nuvem'] } },
+    );
+    await waitFor(() => expect(result.current('nuvem')).toStrictEqual([blog]));
+    expect(result.current('fazenda')).toStrictEqual([]);
+    expect(calls).toHaveLength(2);
+    projects['{"machine":"fazenda"}'] = ok({ projects: [shop], invalid: [] });
+    rerender({ connected: ['nuvem'] });
+    await act(() => Promise.resolve());
+    expect(calls).toHaveLength(2);
+    rerender({ connected: ['nuvem', 'fazenda'] });
+    await waitFor(() => expect(result.current('fazenda')).toStrictEqual([shop]));
+    expect(calls.slice(2)).toStrictEqual([
+      { channel: 'remotes:projects', input: { machine: 'fazenda' } },
+    ]);
+  });
 });

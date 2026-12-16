@@ -65,7 +65,9 @@ function linkOf() {
     invalid: ['name', 'host'],
     address: '',
     error: undefined,
+    trustFailure: undefined,
     refused: false,
+    checking: undefined,
     start: () => done.push('start'),
     close: () => {},
     edit: () => {},
@@ -73,6 +75,8 @@ function linkOf() {
     test: () => {},
     trust: () => {},
     add: () => {},
+    check: (machine) => done.push(`check ${machine.id}`),
+    reconnect: () => {},
   };
   return { link, done };
 }
@@ -141,5 +145,65 @@ describe('ListComponent', () => {
     expect(view.queryByText('Adicionar máquina')).toBe(null);
     expect(view.queryByText('Nenhuma máquina remota ligada ainda.')).toBe(null);
     document.documentElement.lang = 'en';
+  });
+
+  test('[LIST7-BUS-U05] a linked machine whose key is not known has, on its own row, the button that checks the key in the window beside; the advice no longer tells to remove it and add it again', () => {
+    document.documentElement.lang = 'en';
+    mainAnswering({});
+    const { link, done } = linkOf();
+    const untrusted: Machine = {
+      ...farm,
+      state: 'untrusted',
+      error: 'Host key verification failed.',
+    };
+    const { container } = render(
+      <ListComponent link={link} machines={machinesOf([local, untrusted]).machines} />,
+    );
+    const view = within(container);
+    expect(
+      view.getByText(
+        'The key of this machine is not known to this app, or it changed. Check the key to connect again.',
+      ).className,
+    ).toBe('text-xs text-muted');
+    fireEvent.click(view.getByText('Check the key'));
+    expect(done).toStrictEqual(['check fazenda']);
+    expect(
+      within(
+        render(<ListComponent link={link} machines={machinesOf([local, farm]).machines} />)
+          .container,
+      ).queryByText('Check the key'),
+    ).toBe(null);
+  });
+
+  test('[LIST7-BUS-U06] a connected remote whose server is of another version than the one of this machine says both versions and how to update the one there; with the same version, nothing', () => {
+    document.documentElement.lang = 'en';
+    mainAnswering({});
+    const behind: Machine = {
+      ...farm,
+      state: 'connected',
+      error: null,
+      server: { ...server, id: 'srv-2', version: '0.0.5' },
+    };
+    const outdated = render(
+      <ListComponent link={linkOf().link} machines={machinesOf([local, behind]).machines} />,
+    );
+    expect(
+      within(outdated.container).getByText(
+        'The server there is version 0.0.5; the one of this machine, 0.0.6. To update the one there, install the new package on it:',
+      ).className,
+    ).toBe('text-xs text-muted');
+    expect(outdated.container.querySelector('pre')?.textContent).toBe(
+      'tar -xzf verbo-ade-server-<version>-linux-x64.tar.gz\ncd verbo-ade-server\n./install.sh',
+    );
+    const same = render(
+      <ListComponent
+        link={linkOf().link}
+        machines={
+          machinesOf([local, { ...behind, server: { ...server, id: 'srv-2', version: '0.0.6' } }])
+            .machines
+        }
+      />,
+    );
+    expect(same.container.querySelector('pre')).toBe(null);
   });
 });
