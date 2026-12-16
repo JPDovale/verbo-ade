@@ -18,6 +18,8 @@ export interface TabProps {
   /** Segurar a aba e arrastar a leva para outro lugar (outra janela, ou uma janela nova). */
   readonly onDragStart?: (() => void) | undefined;
   readonly onDragEnd?: (() => void) | undefined;
+  /** Apagada: o que ela mostra está fora de alcance agora (o contexto de uma máquina sem conexão). */
+  readonly dim?: boolean;
 }
 
 /** Uma aba: o ícone e o nome (escolhe a aba) e, se ela se fecha, o botão no canto. */
@@ -32,6 +34,7 @@ export function Tab({
   mark,
   onDragStart,
   onDragEnd,
+  dim = false,
 }: TabProps): ReactElement {
   const movable = onDragStart !== undefined;
   return (
@@ -44,7 +47,7 @@ export function Tab({
         event.dataTransfer.effectAllowed = 'move';
         onDragStart();
       }}
-      className={`flex h-7 max-w-48 min-w-28 shrink-0 items-center gap-1 rounded-md pr-0.5 pl-2 text-xs transition-colors ${active ? 'bg-line text-text' : 'text-muted hover:bg-line hover:text-text'}`}
+      className={`flex h-7 max-w-48 min-w-28 shrink-0 items-center gap-1 rounded-md pr-0.5 pl-2 text-xs transition-colors ${active ? 'bg-line text-text' : 'text-muted hover:bg-line hover:text-text'}${dim ? ' opacity-50' : ''}`}
     >
       <button
         aria-current={active ? 'page' : undefined}

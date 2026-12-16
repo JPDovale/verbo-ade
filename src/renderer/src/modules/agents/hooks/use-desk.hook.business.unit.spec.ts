@@ -352,4 +352,31 @@ describe('useDesk', () => {
     expect(result.current.desk.tiles.widths).toStrictEqual([0.7, 0.3]);
     expect(result.current.desk.tiles.columns).toHaveLength(2);
   });
+
+  test('[USEDES-BUS-U12] each machine keeps its own desks on this device: a remote one in a key with its id, never touching the ones of the local machine', async () => {
+    mainAnswering({});
+    keep(SAVED);
+    const remote = renderHook(() => {
+      const opened = useOpened();
+      const sandboxes = useSandboxes();
+      const contexts = useContexts({ opened, sandboxes });
+      return { contexts, desk: useDesk('', { contexts, chats: CHATS, sandboxes }, 'fazenda') };
+    });
+    expect(shownOf(remote.result.current.desk)).toStrictEqual([[['welcome']]]);
+    act(() => remote.result.current.desk.tiles.open({ kind: 'browser' }));
+    const kept = JSON.parse(localStorage.getItem('verbo-ade.desks:fazenda') ?? 'null');
+    expect(Object.keys(kept.desks)).toStrictEqual(['']);
+    expect(kept.desks[''].contexts).toStrictEqual({ t0: { kind: 'browser' } });
+    expect(localStorage.getItem('verbo-ade.desks')).toBe(SAVED);
+    remote.unmount();
+    const again = renderHook(() => {
+      const opened = useOpened();
+      const sandboxes = useSandboxes();
+      const contexts = useContexts({ opened, sandboxes });
+      return { contexts, desk: useDesk('', { contexts, chats: CHATS, sandboxes }, 'fazenda') };
+    });
+    expect(shownOf(again.result.current.desk)).toStrictEqual([[['browser']]]);
+    await waitFor(() => expect(again.result.current.contexts.loading).toBe(false));
+    expect(localStorage.getItem('verbo-ade.desks')).toBe(SAVED);
+  });
 });

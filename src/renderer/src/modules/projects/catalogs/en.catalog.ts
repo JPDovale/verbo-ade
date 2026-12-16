@@ -48,6 +48,23 @@ export interface Wording {
   readonly personalDetail: string;
   /** Abre uma pasta como um contexto novo (no + da faixa e, na pasta pessoal, no terceiro botão). */
   readonly newContext: string;
+  /** O + do grupo de outra máquina na faixa: abre uma pasta de lá como um contexto novo. */
+  readonly newContextOn: (machine: string) => string;
+  /**
+   * O seletor de pastas do app, no lugar do diálogo do sistema quando a máquina em foco é remota: a
+   * frase do topo, subir, o campo do caminho, ir até ele, abrir a pasta à mostra, a marca de um
+   * repositório git, a pasta sem pastas dentro e a espera.
+   */
+  readonly picker: {
+    readonly hint: string;
+    readonly up: string;
+    readonly path: string;
+    readonly go: string;
+    readonly open: string;
+    readonly repository: string;
+    readonly empty: string;
+    readonly loading: string;
+  };
   readonly closeProject: (name: string) => string;
   /** O projeto sem `user.name` no git: a pessoa não tem arquivo em `.verbo/people/`. */
   readonly noPerson: string;
@@ -288,6 +305,17 @@ export const enCatalog: Wording = {
   personal: 'Personal',
   personalDetail: '~/.verbo-ade',
   newContext: 'New context',
+  newContextOn: (machine) => `New context on ${machine}`,
+  picker: {
+    hint: 'The folders of the machine in focus. Go into the project folder and open it.',
+    up: 'Parent folder',
+    path: 'Folder path',
+    go: 'Go',
+    open: 'Open this folder',
+    repository: 'git repository',
+    empty: 'No folders here.',
+    loading: 'Reading the folders…',
+  },
   closeProject: (name) => `Close ${name}`,
   noPerson: 'no git user.name',
   projectsFailed: 'Could not read the projects.',

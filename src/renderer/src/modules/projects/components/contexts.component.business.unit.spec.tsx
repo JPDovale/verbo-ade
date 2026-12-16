@@ -5,6 +5,7 @@ import { bridgeOf } from '../../../../../shared/kernel/bridge';
 import { ok } from '../../../../../shared/kernel/result';
 import type { Project } from '../../../../../shared/schemas/project.schema';
 import { Dot } from '../../../design-system/primitives/dot.primitive';
+import type { Machine } from '../../machines/hooks/use-fleet.hook';
 import { useContexts } from '../hooks/use-contexts.hook';
 import { usePlace } from '../hooks/use-place.hook';
 import { ContextsComponent } from './contexts.component';
@@ -45,6 +46,63 @@ function Harness({ browsing }: { readonly browsing?: readonly string[] }) {
       <ContextsComponent browsing={browsing} contexts={contexts} markOf={markOf} place={place} />
       <output>{place.current?.name ?? '~'}</output>
     </>
+  );
+}
+
+const server = { id: 'srv-1', name: 'notebook', version: '0.0.6', build: 'abc' };
+
+const here: Machine = {
+  id: 'local',
+  name: 'notebook',
+  local: true,
+  address: null,
+  state: 'connected',
+  error: null,
+  server,
+};
+
+const farm: Machine = {
+  id: 'fazenda',
+  name: 'Fazenda',
+  local: false,
+  address: 'ana@fazenda',
+  state: 'connected',
+  error: null,
+  server,
+};
+
+const cloud: Machine = { ...farm, id: 'nuvem', name: 'Nuvem', state: 'offline', server: null };
+
+/** O que a faixa pediu: trocar o foco (para qual máquina, com o quê) ou ir às Configurações. */
+const asked: string[] = [];
+
+/** A faixa com as máquinas dadas (a local em foco), o lugar e os contextos de verdade. */
+function Fleeted({ list }: { readonly list: readonly Machine[] }) {
+  const place = usePlace();
+  const contexts = useContexts(place);
+  return (
+    <ContextsComponent
+      contexts={contexts}
+      machines={{
+        list,
+        several: list.some((machine) => !machine.local),
+        focused: 'local',
+        focus: (machine, entry) => asked.push(`${machine} ${JSON.stringify(entry)}`),
+      }}
+      markOf={markOf}
+      onManage={() => asked.push('manage')}
+      place={place}
+    />
+  );
+}
+
+/** O que a faixa tem, na ordem: cada rótulo de grupo, aba e botão, com o nome (ou o texto) dele. */
+function partsOf(container: HTMLElement): string[] {
+  const strip = within(container).getByRole('group', { name: 'Contexts' });
+  return Array.from(
+    strip.children,
+    (part) =>
+      `${part.tagName}:${part.getAttribute('title') ?? part.getAttribute('aria-label') ?? part.textContent}`,
   );
 }
 
@@ -124,5 +182,127 @@ describe('ContextsComponent', () => {
     const { container } = render(<Harness />);
     expect(within(container).queryByRole('group')).toBe(null);
     expect(within(container).queryByRole('button')).toBe(null);
+  });
+
+  test('[CONT1-BUS-U06] with only the local machine on the list, the strip is exactly the one without machines: no group name, no divider', async () => {
+    mainAnswering({ 'projects:list': ok({ projects: [shop], invalid: [] }) });
+    const plain = within(render(<Harness />).container);
+    await plain.findByRole('group', { name: 'Contexts' });
+    const fleeted = render(<Fleeted list={[here]} />).container;
+    const listed = within(fleeted);
+    await listed.findByRole('group', { name: 'Contexts' });
+    expect(partsOf(fleeted)).toStrictEqual([
+      'DIV:Personal',
+      'DIV:LojaWaiting for your approval',
+      'BUTTON:New context',
+    ]);
+    expect(listed.getByRole('group', { name: 'Contexts' }).innerHTML).toBe(
+      plain.getByRole('group', { name: 'Contexts' }).innerHTML,
+    );
+  });
+
+  test('[CONT1-BUS-U07] with remote machines, a group per machine in their order: the name with the dot of the connection, its tabs and its +; a divider before every group but the first', async () => {
+    mainAnswering({
+      'projects:list': ok({ projects: [shop], invalid: [] }),
+      'remotes:projects': ok({ projects: [blog, api], invalid: [] }),
+    });
+    const { container } = render(<Fleeted list={[here, farm]} />);
+    const view = within(container);
+    await view.findByRole('button', { name: 'Blog' });
+    expect(partsOf(container)).toStrictEqual([
+      'SPAN:notebook',
+      'DIV:Personal',
+      'DIV:LojaWaiting for your approval',
+      'BUTTON:New context',
+      'SPAN:Fazenda',
+      'DIV:Personal',
+      'DIV:Blog',
+      'BUTTON:New context on Fazenda',
+    ]);
+    const labels = Array.from(
+      view.getByRole('group', { name: 'Contexts' }).querySelectorAll(':scope > span'),
+    );
+    expect(labels.map((label) => label.className)).toStrictEqual([
+      'flex h-7 shrink-0 items-center gap-1.5 px-1 text-xs text-muted',
+      'flex h-7 shrink-0 items-center gap-1.5 px-1 text-xs text-faint',
+    ]);
+    expect(labels.map((label) => label.querySelectorAll('[aria-hidden]').length)).toStrictEqual([
+      0, 1,
+    ]);
+    expect(
+      labels.map((label) => label.querySelector('svg[role="img"]')?.getAttribute('aria-label')),
+    ).toStrictEqual(['Connected', 'Connected']);
+    expect(
+      view.getAllByTitle('Personal').map((tab) => tab.getAttribute('aria-current')),
+    ).toStrictEqual(['page', null]);
+    expect(view.getByTitle('Blog').querySelector('svg[role="img"]')).toBe(null);
+    expect(view.queryByText('api')).toBe(null);
+  });
+
+  test('[CONT1-BUS-U08] pressing a tab of another machine asks to focus that machine on that context, and its + asks for a new project there; the tabs of the machine in focus still choose here', async () => {
+    asked.length = 0;
+    mainAnswering({
+      'projects:list': ok({ projects: [shop], invalid: [] }),
+      'remotes:projects': ok({ projects: [blog], invalid: [] }),
+    });
+    const { container } = render(<Fleeted list={[here, farm]} />);
+    const view = within(container);
+    fireEvent.click(await view.findByRole('button', { name: 'Blog' }));
+    fireEvent.click(view.getAllByTitle('Personal')[1] ?? container);
+    fireEvent.click(view.getByRole('button', { name: 'New context on Fazenda' }));
+    expect(asked).toStrictEqual([
+      'fazenda {"kind":"context","key":"/home/ana/blog"}',
+      'fazenda {"kind":"context","key":""}',
+      'fazenda {"kind":"open"}',
+    ]);
+    fireEvent.click(view.getByTitle('Loja'));
+    expect(view.getByTitle('Loja').getAttribute('aria-current')).toBe('page');
+    expect(asked).toHaveLength(3);
+  });
+
+  test('[CONT1-BUS-U09] a machine that is not connected has its tabs dimmed, and pressing them or its + leads to the machines in Settings, without changing the focus', async () => {
+    asked.length = 0;
+    mainAnswering({ 'projects:list': ok({ projects: [], invalid: [] }) });
+    const { container } = render(<Fleeted list={[here, farm, cloud]} />);
+    const view = within(container);
+    await view.findByRole('button', { name: 'New context on Nuvem' });
+    expect(partsOf(container)).toStrictEqual([
+      'SPAN:notebook',
+      'DIV:Personal',
+      'BUTTON:New context',
+      'SPAN:Fazenda',
+      'DIV:Personal',
+      'BUTTON:New context on Fazenda',
+      'SPAN:Nuvem',
+      'DIV:Personal',
+      'BUTTON:New context on Nuvem',
+    ]);
+    const tabs = view.getAllByTitle('Personal').map((tab) => tab.parentElement?.className);
+    expect(tabs).toStrictEqual([
+      'flex h-7 max-w-48 min-w-28 shrink-0 items-center gap-1 rounded-md pr-0.5 pl-2 text-xs transition-colors bg-line text-text',
+      'flex h-7 max-w-48 min-w-28 shrink-0 items-center gap-1 rounded-md pr-0.5 pl-2 text-xs transition-colors text-muted hover:bg-line hover:text-text',
+      'flex h-7 max-w-48 min-w-28 shrink-0 items-center gap-1 rounded-md pr-0.5 pl-2 text-xs transition-colors text-muted hover:bg-line hover:text-text opacity-50',
+    ]);
+    expect(
+      view
+        .getByText('Nuvem')
+        .parentElement?.querySelector('svg[role="img"]')
+        ?.getAttribute('aria-label'),
+    ).toBe('No answer');
+    fireEvent.click(view.getAllByTitle('Personal')[2] ?? container);
+    fireEvent.click(view.getByRole('button', { name: 'New context on Nuvem' }));
+    expect(asked).toStrictEqual(['manage', 'manage']);
+  });
+
+  test('[CONT1-BUS-U10] with remote machines, the groups show even while the projects of the machine in focus have not come: only its tabs wait', () => {
+    localStorage.clear();
+    window.verbo = bridgeOf(verboContracts, () => new Promise(() => {}));
+    const { container } = render(<Fleeted list={[here, farm]} />);
+    expect(partsOf(container)).toStrictEqual([
+      'SPAN:notebook',
+      'SPAN:Fazenda',
+      'DIV:Personal',
+      'BUTTON:New context on Fazenda',
+    ]);
   });
 });

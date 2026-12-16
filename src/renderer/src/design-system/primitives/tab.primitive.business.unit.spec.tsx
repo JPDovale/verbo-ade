@@ -80,4 +80,16 @@ describe('Tab', () => {
     );
     expect(within(container).getByTitle('Login').textContent).toBe('Loginponto');
   });
+
+  test('[TAB-BUS-U06] dimmed, the tab fades (what it shows is out of reach now) and still takes the press', () => {
+    const pressed: string[] = [];
+    const { container } = render(
+      <Tab active={false} dim icon="chats" label="Pessoal" onPress={() => pressed.push('press')} />,
+    );
+    expect(container.firstElementChild?.className).toBe(
+      `${BASE} text-muted hover:bg-line hover:text-text opacity-50`,
+    );
+    fireEvent.click(within(container).getByTitle('Pessoal'));
+    expect(pressed).toStrictEqual(['press']);
+  });
 });

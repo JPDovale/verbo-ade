@@ -30,6 +30,7 @@ import {
   Check,
   ChevronsUpDown,
   Container,
+  CornerLeftUp,
   Copy,
   Download,
   KeyRound,
@@ -58,6 +59,7 @@ import {
   FolderCog,
   FolderOpen,
   Search,
+  Server,
   Shuffle,
   Sparkles,
   Square,
@@ -189,6 +191,10 @@ const ICONS = {
   transcription: AudioLines,
   /** As novidades: o que mudou em cada versão do app. */
   changelog: Newspaper,
+  /** As máquinas: esta e as remotas, cada uma com o servidor do Verbo rodando nela. */
+  machines: Server,
+  /** A pasta de cima, ao navegar as pastas de uma máquina. */
+  parent: CornerLeftUp,
 } as const;
 
 /* Cada classe opcional já traz o espaço antes dela: a classe final não sobra espaço nenhum. */

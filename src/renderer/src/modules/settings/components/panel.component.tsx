@@ -20,8 +20,11 @@ import { SelectComponent as LanguageSelect } from '../../language/components/sel
 import { useRuntimeLabel } from '../../agents/hooks/use-runtime-label.hook';
 import { FocusModeComponent } from '../../agents/components/focus-mode.component';
 import { RecordingsComponent } from '../../transcription/components/recordings.component';
+import { LinkComponent } from '../../machines/components/link.component';
+import { ListComponent, type ListProps } from '../../machines/components/list.component';
+import { useLink, type Link } from '../../machines/hooks/use-link.hook';
 import { useText } from '../../language/hooks/use-text.hook';
-import { useConnect } from '../hooks/use-connect.hook';
+import { useConnect, type Connect } from '../hooks/use-connect.hook';
 import { useConnections } from '../hooks/use-connections.hook';
 import { useCodeHost, type CodeHostConnection } from '../hooks/use-code-host.hook';
 import { ConnectStepComponent } from './connect-step.component';
@@ -39,6 +42,7 @@ const PAGES = [
   { id: 'connections', icon: 'connections' },
   { id: 'usage', icon: 'usage' },
   { id: 'machine', icon: 'queued' },
+  { id: 'machines', icon: 'machines' },
   { id: 'appearance', icon: 'appearance' },
   { id: 'transcription', icon: 'transcription' },
   { id: 'changelog', icon: 'changelog' },
@@ -54,10 +58,37 @@ const PLAIN: Partial<Record<Page['id'], () => ReactElement>> = {
   changelog: ChangelogComponent,
 };
 
+/** Sem as máquinas (o painel montado sem elas): nenhuma a listar, e nada a ligar. */
+const NO_MACHINES: ListProps['machines'] = {
+  status: 'unavailable',
+  list: [],
+  several: false,
+  reload: () => {},
+};
+
 export interface PanelProps {
   readonly appearance: PreferencesState;
   /** A barra lateral está recolhida: só a janela da página aparece. */
   readonly collapsed: boolean;
+  /** As máquinas desta interface, para a página delas. */
+  readonly machines?: ListProps['machines'] | undefined;
+  /**
+   * Um pedido de fora para abrir uma página (a das máquinas, pelo toque numa aba de uma máquina sem
+   * conexão): cada pedido novo (outro objeto) leva a ela, mesmo com o painel já aberto em outra.
+   */
+  readonly open?: { readonly page: Page['id'] } | undefined;
+}
+
+/** A página aberta: a primeira, ou a pedida de fora; um pedido novo troca para a dele. */
+function usePage(open: PanelProps['open']): readonly [Page, (page: Page) => void] {
+  const asked = PAGES.find((item) => item.id === open?.page);
+  const [page, setPage] = useState<Page>(asked ?? PAGES[0]);
+  const [answered, setAnswered] = useState(open);
+  if (open !== answered) {
+    setAnswered(open);
+    if (asked !== undefined) setPage(asked);
+  }
+  return [page, setPage];
 }
 
 /** O cabeçalho da janela de conexão: a marca do harness, o título e o botão de fechar. */
@@ -119,14 +150,84 @@ function McpsHeading({
   );
 }
 
+/** A página Aparência: o tema, a fonte, o idioma, o modo foco e o vidro, num cartão. */
+function Appearance({ appearance }: Pick<PanelProps, 'appearance'>): ReactElement {
+  return (
+    <Card>
+      <ThemesComponent onChoose={appearance.chooseTheme} theme={appearance.theme} />
+      <FontsComponent font={appearance.font} onChoose={appearance.chooseFont} />
+      <LanguageSelect language={appearance.language} onChoose={appearance.chooseLanguage} />
+      <FocusModeComponent />
+      <GlassComponent
+        backdrop={appearance.backdrop}
+        glass={appearance.glass}
+        onBackdrop={appearance.chooseBackdrop}
+        onChoose={appearance.chooseGlass}
+        onPreview={appearance.previewGlass}
+        onWallpaper={appearance.pickWallpaper}
+      />
+    </Card>
+  );
+}
+
 /**
- * A seção Configurações: a barra das páginas (Conexões, Uso, Máquina, Aparência, Transcrição, Novidades), que pode ser recolhida, a página
- * aberta numa janela e, conectando uma conta (de um harness ou da hospedagem do código), uma janela nova ao lado
- * com o login; os servidores MCP de uma conta também abrem ao lado.
+ * As janelas que abrem ao lado da página: o fluxo de ligar uma máquina, o login de uma conta (de um
+ * harness ou da hospedagem do código) e os servidores MCP de uma conta.
  */
-export function PanelComponent({ appearance, collapsed }: PanelProps): ReactElement {
+function Sides({
+  page,
+  link,
+  connect,
+  codeHost,
+  mcps,
+  onCloseMcps,
+}: {
+  readonly page: Page;
+  readonly link: Link;
+  readonly connect: Connect;
+  readonly codeHost: CodeHostConnection;
+  /** A conta cujos MCPs estão abertos, se alguma. */
+  readonly mcps: Connection | undefined;
+  readonly onCloseMcps: () => void;
+}): ReactElement {
+  return (
+    <>
+      {page.id === 'machines' && <LinkComponent link={link} />}
+      {connect.state.step !== 'closed' && (
+        <Window
+          header={<ConnectHeading onClose={connect.close} provider={connect.state.provider} />}
+        >
+          <ConnectStepComponent connect={connect} />
+        </Window>
+      )}
+      {codeHost.flow.step !== 'closed' && (
+        <Window header={<CodeHostHeading connection={codeHost} />}>
+          <CodeHostStepComponent connection={codeHost} />
+        </Window>
+      )}
+      {mcps && (
+        <Window header={<McpsHeading connection={mcps} onClose={onCloseMcps} />}>
+          <McpsComponent host={codeHost.host} id={mcps.id} key={mcps.id} />
+        </Window>
+      )}
+    </>
+  );
+}
+
+/**
+ * A seção Configurações: a barra das páginas (Conexões, Uso, Máquina, Máquinas, Aparência, Transcrição, Novidades), que pode ser recolhida, a página
+ * aberta numa janela e, conectando uma conta (de um harness ou da hospedagem do código), uma janela nova ao lado
+ * com o login; os servidores MCP de uma conta e o fluxo de ligar uma máquina também abrem ao lado.
+ */
+export function PanelComponent({
+  appearance,
+  collapsed,
+  machines = NO_MACHINES,
+  open,
+}: PanelProps): ReactElement {
   const text = useText();
-  const [page, setPage] = useState<Page>(PAGES[0]);
+  const [page, setPage] = usePage(open);
+  const link = useLink(machines.reload);
   const connections = useConnections();
   const all = connections.state.status === 'ready' ? connections.state.connections : [];
   const connect = useConnect(all, () => void connections.reload());
@@ -164,41 +265,18 @@ export function PanelComponent({ appearance, collapsed }: PanelProps): ReactElem
               <CodeHostComponent connection={codeHost} />
             </Stack>
           )}
-          {page.id === 'appearance' && (
-            <Card>
-              <ThemesComponent onChoose={appearance.chooseTheme} theme={appearance.theme} />
-              <FontsComponent font={appearance.font} onChoose={appearance.chooseFont} />
-              <LanguageSelect language={appearance.language} onChoose={appearance.chooseLanguage} />
-              <FocusModeComponent />
-              <GlassComponent
-                backdrop={appearance.backdrop}
-                glass={appearance.glass}
-                onBackdrop={appearance.chooseBackdrop}
-                onChoose={appearance.chooseGlass}
-                onPreview={appearance.previewGlass}
-                onWallpaper={appearance.pickWallpaper}
-              />
-            </Card>
-          )}
+          {page.id === 'appearance' && <Appearance appearance={appearance} />}
+          {page.id === 'machines' && <ListComponent link={link} machines={machines} />}
           {Plain && <Plain />}
         </Window>
-        {connect.state.step !== 'closed' && (
-          <Window
-            header={<ConnectHeading onClose={connect.close} provider={connect.state.provider} />}
-          >
-            <ConnectStepComponent connect={connect} />
-          </Window>
-        )}
-        {codeHost.flow.step !== 'closed' && (
-          <Window header={<CodeHostHeading connection={codeHost} />}>
-            <CodeHostStepComponent connection={codeHost} />
-          </Window>
-        )}
-        {page.id === 'connections' && opened && (
-          <Window header={<McpsHeading connection={opened} onClose={() => setMcps(undefined)} />}>
-            <McpsComponent host={codeHost.host} id={opened.id} key={opened.id} />
-          </Window>
-        )}
+        <Sides
+          codeHost={codeHost}
+          connect={connect}
+          link={link}
+          mcps={page.id === 'connections' ? opened : undefined}
+          onCloseMcps={() => setMcps(undefined)}
+          page={page}
+        />
       </Layout>
     </>
   );

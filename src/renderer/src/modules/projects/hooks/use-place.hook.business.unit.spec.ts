@@ -1,9 +1,11 @@
+import { createElement, type ReactNode } from 'react';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { describe, expect, test } from 'vitest';
 import { verboContracts } from '../../../../../shared/bridge/verbo.bridge';
 import { bridgeOf } from '../../../../../shared/kernel/bridge';
 import { fail, ok } from '../../../../../shared/kernel/result';
 import type { Project } from '../../../../../shared/schemas/project.schema';
+import { usePicker } from './use-picker.hook';
 import { usePlace } from './use-place.hook';
 
 const shop: Project = { path: '/home/ana/loja', name: 'Loja', person: 'ana' };
@@ -159,5 +161,71 @@ describe('usePlace', () => {
     expect(result.current.key).toBe(shop.path);
     expect(localStorage.getItem('verbo-ade.place')).toBe(shop.path);
     expect(result.current.group.root).toBe(shop.path);
+  });
+
+  test('[PJPLCH-BUS-U08] each machine remembers its own chosen context: the local one in the key of always, a remote one in a key with its id, and one never touches the other', async () => {
+    localStorage.clear();
+    localStorage.setItem('verbo-ade.place', shop.path);
+    mainAnswering({ 'projects:list': ok({ projects: [shop, blog], invalid: [] }) });
+    const remote = renderHook(() => usePlace({ machine: 'fazenda' }));
+    await waitFor(() => expect(remote.result.current.loading).toBe(false));
+    expect(remote.result.current.current).toBe(undefined);
+    act(() => remote.result.current.choose(blog.path));
+    expect(localStorage.getItem('verbo-ade.place:fazenda')).toBe(blog.path);
+    expect(localStorage.getItem('verbo-ade.place')).toBe(shop.path);
+    remote.unmount();
+    const again = renderHook(() => usePlace({ machine: 'fazenda' }));
+    await waitFor(() => expect(again.result.current.current).toStrictEqual(blog));
+    const local = renderHook(() => usePlace({ machine: 'local' }));
+    await waitFor(() => expect(local.result.current.current).toStrictEqual(shop));
+    expect(localStorage.getItem('verbo-ade.place:local')).toBe(null);
+  });
+
+  test('[PJPLCH-BUS-U09] who arrives by a tab of another machine lands on that context instead of the remembered one, and it becomes the remembered', async () => {
+    localStorage.clear();
+    localStorage.setItem('verbo-ade.place:fazenda', shop.path);
+    mainAnswering({ 'projects:list': ok({ projects: [shop, blog], invalid: [] }) });
+    const { result } = renderHook(() =>
+      usePlace({ machine: 'fazenda', entry: { kind: 'context', key: blog.path } }),
+    );
+    expect(result.current.key).toBe(blog.path);
+    await waitFor(() => expect(result.current.current).toStrictEqual(blog));
+    expect(localStorage.getItem('verbo-ade.place:fazenda')).toBe(blog.path);
+    const personal = renderHook(() =>
+      usePlace({ machine: 'fazenda', entry: { kind: 'context', key: '' } }),
+    );
+    await waitFor(() => expect(personal.result.current.loading).toBe(false));
+    expect(personal.result.current.current).toBe(undefined);
+  });
+
+  test('[PJPLCH-BUS-U10] who arrives by the + of another machine is asked the folder of a new project once, on mounting, in the picker of the app, and the project opened is chosen', async () => {
+    localStorage.clear();
+    document.documentElement.lang = 'en';
+    const answers: Record<string, unknown> = {
+      'projects:list': ok({ projects: [], invalid: [] }),
+      'projects:add': ok(shop),
+    };
+    const channels = mainAnswering(answers);
+    const asked: string[] = [];
+    const ask = (title: string): Promise<string | null> => {
+      asked.push(title);
+      answers['projects:list'] = ok({ projects: [shop], invalid: [] });
+      return Promise.resolve(shop.path);
+    };
+    function Remote({ children }: { readonly children: ReactNode }) {
+      const { Provider } = usePicker();
+      return createElement(Provider, { value: ask }, children);
+    }
+    const { result, rerender } = renderHook(
+      () => usePlace({ machine: 'fazenda', entry: { kind: 'open' } }),
+      { wrapper: Remote },
+    );
+    await waitFor(() => expect(result.current.current).toStrictEqual(shop));
+    rerender();
+    expect(asked).toStrictEqual(['New context']);
+    expect(channels.filter((channel) => channel === 'window:folder')).toStrictEqual([]);
+    expect(channels.filter((channel) => channel === 'projects:add')).toStrictEqual([
+      'projects:add',
+    ]);
   });
 });

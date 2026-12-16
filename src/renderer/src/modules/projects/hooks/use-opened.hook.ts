@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import type { AppError } from '../../../../../shared/kernel/error';
 import type { Project } from '../../../../../shared/schemas/project.schema';
 import { useMoved } from './use-moved.hook';
+import { usePicker } from './use-picker.hook';
 
 type ProjectsState =
   | { readonly status: 'loading' }
@@ -16,8 +17,9 @@ type ProjectsState =
 export interface Opened {
   readonly state: ProjectsState;
   /**
-   * Pede a pasta no diálogo do sistema (com o título dado) e abre o repositório git que a contém,
-   * relendo a lista: o projeto, o erro, ou nada quando a pessoa cancela.
+   * Pede a pasta (com o título dado; no diálogo do sistema ou, numa máquina remota, no seletor do
+   * app) e abre o repositório git que a contém, relendo a lista: o projeto, o erro, ou nada quando a
+   * pessoa cancela.
    */
   readonly open: (title: string) => Promise<{ project?: Project; error?: AppError }>;
   /** Fecha o projeto nesta máquina (os arquivos dele ficam) e relê a lista. */
@@ -25,11 +27,13 @@ export interface Opened {
 }
 
 /**
- * Os projetos abertos nesta máquina: listar, abrir (pelo diálogo de pasta do sistema) e fechar. Quando
- * o principal de um contexto troca, a lista é relida.
+ * Os projetos abertos nesta máquina: listar, abrir (pela pasta que a pessoa escolhe: no diálogo do
+ * sistema ou, com uma máquina remota em foco, no seletor do app) e fechar. Quando o principal de um
+ * contexto troca, a lista é relida.
  */
 export function useOpened(): Opened {
   const [state, setState] = useState<ProjectsState>({ status: 'loading' });
+  const picker = usePicker();
   const reload = useCallback(
     () =>
       window.verbo.projects.list({}).then((listed) =>
@@ -52,7 +56,7 @@ export function useOpened(): Opened {
   return {
     state,
     open: async (title) => {
-      const chosen = await window.verbo.window.folder({ title });
+      const chosen = await picker.pick(title);
       if (!chosen.ok) return { error: chosen.error };
       if (chosen.value.path === null) return {};
       const added = await window.verbo.projects.add({ path: chosen.value.path });

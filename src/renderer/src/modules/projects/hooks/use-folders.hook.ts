@@ -3,6 +3,7 @@ import type { AppError } from '../../../../../shared/kernel/error';
 import type { Result } from '../../../../../shared/kernel/result';
 import type { ContextFolder } from '../../../../../shared/schemas/project.schema';
 import { useMoved } from './use-moved.hook';
+import { usePicker } from './use-picker.hook';
 
 /** O aviso de que as pastas de um contexto mudaram: quem as lê em outro lugar relê. */
 const CHANGED = 'verbo-ade:context-folders';
@@ -28,8 +29,9 @@ export interface Folders {
   /** As pastas do contexto que se sabe onde estão nesta máquina: o nome e o lugar de cada uma. */
   readonly here: readonly Located[];
   /**
-   * Pede uma pasta no diálogo do sistema (com o título dado) e junta o repositório dela ao contexto
-   * ou, se ele já está no contexto, diz que o clone dele aqui é este: o erro, se não deu.
+   * Pede uma pasta (com o título dado; no diálogo do sistema ou, numa máquina remota, no seletor do
+   * app) e junta o repositório dela ao contexto ou, se ele já está no contexto, diz que o clone dele
+   * aqui é este: o erro, se não deu.
    */
   readonly attach: (title: string) => Promise<AppError | undefined>;
   /** Tira do contexto o repositório desse `origin`: o erro, se não deu. */
@@ -60,6 +62,7 @@ function settled<T>(result: Result<T, AppError>): AppError | undefined {
 export function useFolders(project?: string): Folders {
   const [loaded, setLoaded] = useState<FoldersState>({ status: 'loading' });
   const moved = useMoved();
+  const picker = usePicker();
   const state = project === undefined ? NONE : loaded;
   const reload = useCallback(
     () =>
@@ -90,7 +93,7 @@ export function useFolders(project?: string): Folders {
         : [],
     attach: async (title) => {
       if (project === undefined) return;
-      const chosen = await window.verbo.window.folder({ title });
+      const chosen = await picker.pick(title);
       if (!chosen.ok) return chosen.error;
       if (chosen.value.path === null) return;
       return settled(
