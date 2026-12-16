@@ -1,20 +1,25 @@
 // Empacota só o servidor do Verbo ADE (sem interface) para Linux x64, depois do `pnpm build`:
 // dist/verbo-ade-server-<versão>-linux-x64.tar.gz, com o Node que roda este script, o server.js com
 // os chunks dele, os launchers, só os pacotes que o servidor importa em runtime e o install.sh.
+// Ao lado vai o `.sha256` dele (formato do sha256sum), para quem baixa conferir.
 // A árvore e o que cada parte faz estão em docs/servidor.md (o servidor sem interface).
 //
 // Uso: pnpm package:server   (ou: pnpm build && node build/server/pack.mjs)
 import { execFileSync, spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import {
   chmodSync,
+  closeSync,
   cpSync,
   existsSync,
   lstatSync,
   mkdirSync,
   mkdtempSync,
+  openSync,
   readdirSync,
   readFileSync,
   readlinkSync,
+  readSync,
   realpathSync,
   rmSync,
   statSync,
@@ -22,7 +27,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { isBuiltin } from 'node:module';
-import { dirname, join, relative, resolve, sep } from 'node:path';
+import { basename, dirname, join, relative, resolve, sep } from 'node:path';
 
 const ROOT = resolve(import.meta.dirname, '..', '..');
 const HERE = import.meta.dirname;
@@ -66,6 +71,32 @@ function assertHost() {
   const here = `${process.platform} ${process.arch} (${libc})`;
   if (process.platform !== TARGET.platform || process.arch !== TARGET.arch || libc !== TARGET.libc)
     fail(`O pacote do servidor só é gerado no Linux x64 com glibc (aqui: ${here}).`);
+}
+
+/**
+ * O Node que vai dentro do pacote é o que roda este script: tem de ser o do projeto (o
+ * `.node-version`, o mesmo do CI), e não o que calhar de estar no PATH de quem empacota.
+ */
+function assertNode() {
+  const wanted = readFileSync(join(ROOT, '.node-version'), 'utf8').trim().replace(/^v/, '');
+  if (process.versions.node !== wanted)
+    fail(
+      `O pacote leva o Node que roda este script: use o ${wanted} do .node-version (aqui: ${process.versions.node}).`,
+    );
+}
+
+/** O sha256 de um arquivo, lido aos pedaços (o pacote não cabe inteiro na memória à toa). */
+function sha256Of(file) {
+  const hash = createHash('sha256');
+  const buffer = Buffer.alloc(4 * 1024 * 1024);
+  const fd = openSync(file, 'r');
+  try {
+    for (let read = readSync(fd, buffer); read > 0; read = readSync(fd, buffer))
+      hash.update(buffer.subarray(0, read));
+  } finally {
+    closeSync(fd);
+  }
+  return hash.digest('hex');
 }
 
 /** O nome do pacote de um import (`@escopo/nome/sub` → `@escopo/nome`). */
@@ -288,12 +319,14 @@ function verify(stage) {
   }
 }
 
+/** O tamanho como o `ls -lh --si` e as páginas de download o mostram (1 MB = 1.000.000 bytes). */
 function megabytes(bytes) {
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+  return `${(bytes / 1_000_000).toFixed(1)} MB`;
 }
 
 function main() {
   assertHost();
+  assertNode();
   const manifest = readJson(join(ROOT, 'package.json'));
   const dist = join(ROOT, 'dist');
   mkdirSync(dist, { recursive: true });
@@ -313,7 +346,11 @@ function main() {
     // O dono dos arquivos não vai no pacote: quem extrai é o dono.
     const owner = ['--owner=0', '--group=0', '--numeric-owner'];
     execFileSync('tar', ['-czf', archive, ...owner, '-C', work, NAME], { stdio: 'inherit' });
+    // O resumo vai ao lado, no formato do sha256sum: `sha256sum -c <arquivo>.sha256` confere.
+    const digest = sha256Of(archive);
+    writeFileSync(`${archive}.sha256`, `${digest}  ${basename(archive)}\n`);
     say(`${relative(ROOT, archive)} (${megabytes(statSync(archive).size)})`);
+    say(`sha256: ${digest}`);
   } finally {
     rmSync(work, { recursive: true, force: true });
   }

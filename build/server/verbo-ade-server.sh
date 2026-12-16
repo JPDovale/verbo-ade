@@ -21,6 +21,23 @@ while [ -L "$self" ]; do
 done
 here=$(CDPATH='' cd -- "$(dirname -- "$self")/.." && pwd -P) || exit 1
 
+# O ambiente de um terminal aberto pelo app do Verbo ADE não é o deste servidor: com APPIMAGE (e o
+# APPDIR da montagem dele) o serviço seria gravado apontando para o AppImage, e com
+# ELECTRON_RUN_AS_NODE, como se o Node deste pacote fosse o Electron.
+unset APPIMAGE APPDIR ELECTRON_RUN_AS_NODE
+
+# A pasta privada é a do serviço instalado nesta conta (o deste pacote, ou o do app, quando a
+# máquina já tem o app): o `ssh` roda este comando sem as variáveis da sessão de quem instalou, e o
+# `pipe` tem de achar o mesmo socket em que o servidor atende. Quem dá VERBO_PRIVATE_DIR, manda.
+unit=$HOME/.config/systemd/user/verbo-ade.service
+if [ -z "${VERBO_PRIVATE_DIR:-}" ] && [ -r "$unit" ]; then
+  private=$(sed -n 's/^Environment="VERBO_PRIVATE_DIR=\(.*\)"$/\1/p' "$unit" | sed 's/\\\(.\)/\1/g' | head -n 1)
+  if [ -n "$private" ]; then
+    VERBO_PRIVATE_DIR=$private
+    export VERBO_PRIVATE_DIR
+  fi
+fi
+
 VERBO_HEADLESS=1
 export VERBO_HEADLESS
 exec "$here/bin/node" "$here/out/main/server.js" "$@"

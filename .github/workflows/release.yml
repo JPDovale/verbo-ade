@@ -74,27 +74,39 @@ jobs:
     # O pacote leva o Node deste job (o do .node-version) e o node-pty compilado aqui: como no
     # AppImage, a glibc do 22.04 (2.35) é a mínima que a máquina de quem instala precisa ter.
     runs-on: ubuntu-22.04
+    # Este job só lê o código e sobe um artefato: o token dele não escreve no repositório, e o
+    # checkout não o deixa no .git/config, ao alcance dos scripts das dependências e do build.
+    permissions:
+      contents: read
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - uses: pnpm/action-setup@v6
       - uses: actions/setup-node@v7
         with:
           node-version-file: .node-version
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      # O próprio script confere o pacote antes de fechá-lo: os nativos carregam no Node que vai
-      # dentro, e o `pipe` carrega o servidor inteiro e responde sem servidor nenhum (código 69).
+      # O próprio script confere o pacote antes de fechá-lo: o Node é o do .node-version, os
+      # nativos carregam nele, e o `pipe` carrega o servidor inteiro e responde sem servidor nenhum
+      # (código 69). Ao lado do pacote ele grava o sha256, que vai junto para a release.
       - run: pnpm package:server
-      - name: O pacote saiu com a versão da tag
+      - name: O pacote saiu com a versão da tag, e o sha256 confere
         shell: bash
-        run: test -f "dist/verbo-ade-server-${GITHUB_REF_NAME#v}-linux-x64.tar.gz"
+        working-directory: dist
+        run: |
+          test -f "verbo-ade-server-${GITHUB_REF_NAME#v}-linux-x64.tar.gz"
+          sha256sum -c "verbo-ade-server-${GITHUB_REF_NAME#v}-linux-x64.tar.gz.sha256"
       - uses: actions/upload-artifact@v5
         with:
           name: server
           if-no-files-found: error
           # Já vem comprimido (tar.gz): o artefato não comprime de novo.
           compression-level: 0
-          path: dist/verbo-ade-server-*-linux-x64.tar.gz
+          path: |
+            dist/verbo-ade-server-*-linux-x64.tar.gz
+            dist/verbo-ade-server-*-linux-x64.tar.gz.sha256
 
   windows:
     name: Windows (instalador)
@@ -130,14 +142,18 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       # Os arquivos de todos os jobs, lado a lado em release/: o AppImage e o índice dele, o
-      # instalador do Windows (se saiu) e o verbo-ade-server-<versão>-linux-x64.tar.gz.
+      # instalador do Windows (se saiu) e o verbo-ade-server-<versão>-linux-x64.tar.gz com o
+      # .sha256 dele.
       - uses: actions/download-artifact@v5
         with:
           path: release
           merge-multiple: true
-      - name: O pacote do servidor veio
+      - name: O pacote do servidor veio, e é o que o job dele fechou
         shell: bash
-        run: test -f "release/verbo-ade-server-${GITHUB_REF_NAME#v}-linux-x64.tar.gz"
+        working-directory: release
+        run: |
+          test -f "verbo-ade-server-${GITHUB_REF_NAME#v}-linux-x64.tar.gz"
+          sha256sum -c "verbo-ade-server-${GITHUB_REF_NAME#v}-linux-x64.tar.gz.sha256"
       # A release vai para o repositório do `publish` do electron-builder.yml, o mesmo que os apps
       # instalados leem. Num repositório que não é este, o segredo RELEASE_TOKEN dá acesso a ele.
       - name: Cria a release com os arquivos
