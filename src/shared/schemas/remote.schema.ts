@@ -1,0 +1,166 @@
+import { z } from 'zod';
+import { storedFile } from '../kernel/stored';
+import { slugSchema } from './agent.schema';
+import { machineUsageSchema } from './machine.schema';
+import { serverInfoSchema } from './wire.schema';
+
+/** O id da máquina onde a interface roda (o servidor do socket local): nenhuma remota o usa. */
+export const LOCAL_MACHINE = 'local';
+
+/**
+ * O endereço de uma máquina para o `ssh`: um nome, um IP ou um apelido do `~/.ssh/config`. Só letras,
+ * dígitos, `.`, `_`, `:` e `-`, e nunca começa com `-`: o valor vira um argumento do `ssh`, e um que
+ * começasse com `-` seria lido como uma opção dele (`-oProxyCommand=…` roda um comando).
+ */
+export const remoteHostSchema = z
+  .string()
+  .max(253)
+  .regex(/^[A-Za-z0-9_:][A-Za-z0-9._:-]*$/, 'Use o nome, o IP ou o apelido do ssh da máquina.');
+
+/** O usuário do `ssh` na máquina: como um usuário do Unix, sem espaço nem `-` no começo. */
+export const remoteUserSchema = z
+  .string()
+  .max(64)
+  .regex(/^[A-Za-z_][A-Za-z0-9._-]*$/, 'Use o usuário do ssh, sem espaços.');
+
+/** A porta do `ssh` na máquina. */
+export const remotePortSchema = z.number().int().min(1).max(65535);
+
+/** Onde o `ssh` acha a máquina: sem usuário ou sem porta, valem os do `~/.ssh/config` (ou os padrões). */
+export const remoteAddressSchema = z.strictObject({
+  host: remoteHostSchema,
+  user: remoteUserSchema.nullable(),
+  port: remotePortSchema.nullable(),
+});
+
+export type RemoteAddress = z.infer<typeof remoteAddressSchema>;
+
+/** O nome que a pessoa dá à máquina (o que aparece na faixa de contextos e na barra de status). */
+export const remoteNameSchema = z.string().trim().min(1).max(40);
+
+/**
+ * Uma máquina remota ligada a esta interface: o servidor do Verbo roda nela sem interface
+ * (headless), e a conexão vai por um túnel de `ssh` até o socket local dele.
+ */
+export const remoteSchema = z.strictObject({
+  id: slugSchema,
+  name: remoteNameSchema,
+  ...remoteAddressSchema.shape,
+});
+
+export type Remote = z.infer<typeof remoteSchema>;
+
+/** O `remotes.yaml` da pasta privada do servidor desta máquina: as máquinas remotas que a pessoa ligou. */
+const remotesFileSchema = z.strictObject({
+  version: z.literal(1),
+  remotes: z.array(remoteSchema),
+});
+
+export type RemotesFile = z.infer<typeof remotesFileSchema>;
+
+export const remotesFileStored = storedFile(remotesFileSchema, 1, {});
+
+/**
+ * Como a interface está com uma máquina:
+ * - `connected`: conversando com o servidor dela;
+ * - `connecting`: tentando (a primeira vez, ou voltando de uma queda);
+ * - `offline`: a máquina não respondeu (rede, nome, porta): tenta de novo sozinha;
+ * - `untrusted`: a chave da máquina não é conhecida (ou mudou): a pessoa confere e confia;
+ * - `unauthorized`: o `ssh` não aceitou nenhuma chave desta máquina;
+ * - `missing`: o servidor do Verbo não está instalado nela;
+ * - `stopped`: está instalado, mas não está rodando;
+ * - `incompatible`: o servidor de lá fala outra versão do protocolo.
+ *
+ * De `untrusted` em diante nada é tentado de novo sozinho: a pessoa resolve e pede a reconexão.
+ */
+const remoteStateSchema = z.enum([
+  'connected',
+  'connecting',
+  'offline',
+  'untrusted',
+  'unauthorized',
+  'missing',
+  'stopped',
+  'incompatible',
+]);
+
+export type RemoteState = z.infer<typeof remoteStateSchema>;
+
+/**
+ * Uma máquina como a interface a mostra: a local (`local: true`, com o id `local`), primeiro, e as
+ * remotas. `address` é o endereço por extenso (`usuario@maquina:porta`; `null` na local), `server`
+ * quem respondeu lá, `usage` a CPU e a memória dela agora (`null` sem conexão) e `focused` se é a
+ * máquina do contexto escolhido (a que recebe as chamadas da interface).
+ */
+export const machineViewSchema = z.strictObject({
+  id: z.string().min(1),
+  name: z.string().min(1),
+  local: z.boolean(),
+  address: z.string().nullable(),
+  state: remoteStateSchema,
+  /** O que o `ssh` (ou o servidor) disse, quando a conexão não está de pé. */
+  error: z.string().nullable(),
+  server: serverInfoSchema.nullable(),
+  usage: machineUsageSchema.nullable(),
+  focused: z.boolean(),
+});
+
+export type MachineView = z.infer<typeof machineViewSchema>;
+
+/** A impressão digital de uma chave de host, como o `ssh` a mostra (`SHA256:…`). */
+export const fingerprintSchema = z
+  .string()
+  .regex(/^SHA256:[A-Za-z0-9+/]{43}$/, 'Use a impressão digital SHA256 da chave.');
+
+/** Uma chave que a máquina apresenta: o tipo (`ssh-ed25519`…) e a impressão digital. */
+const hostKeySchema = z.strictObject({
+  type: z.string().min(1).max(64),
+  fingerprint: fingerprintSchema,
+});
+
+export type HostKey = z.infer<typeof hostKeySchema>;
+
+/**
+ * O teste de um endereço, antes de ligar a máquina: `ready` (o servidor respondeu: `server` diz
+ * quem é) ou o que falta, com os mesmos nomes dos estados. Em `untrusted`, `keys` traz as chaves que
+ * a máquina apresenta (vazio quando não dá para lê-las daqui, como atrás de um salto) e `changed`
+ * diz que já havia outra chave guardada para ela: nesse caso nada é aceito pela interface.
+ */
+export const remoteProbeSchema = z.strictObject({
+  outcome: z.enum([
+    'ready',
+    'offline',
+    'untrusted',
+    'unauthorized',
+    'missing',
+    'stopped',
+    'incompatible',
+  ]),
+  /** O que o `ssh` (ou o servidor) disse, para a pessoa. */
+  detail: z.string(),
+  keys: z.array(hostKeySchema),
+  changed: z.boolean(),
+  server: serverInfoSchema.nullable(),
+});
+
+export type RemoteProbe = z.infer<typeof remoteProbeSchema>;
+
+/** Uma pasta da máquina do servidor, para escolher um projeto nela sem o diálogo do sistema. */
+const browsedFolderSchema = z.strictObject({
+  name: z.string().min(1),
+  path: z.string().min(1),
+  /** A pasta é a raiz de um repositório git. */
+  repository: z.boolean(),
+});
+
+/**
+ * O conteúdo de uma pasta da máquina do servidor: o caminho dela, o da pasta de cima (`null` na raiz)
+ * e as pastas de dentro, em ordem alfabética, sem as ocultas.
+ */
+export const browsedSchema = z.strictObject({
+  path: z.string().min(1),
+  parent: z.string().nullable(),
+  folders: z.array(browsedFolderSchema),
+});
+
+export type Browsed = z.infer<typeof browsedSchema>;
