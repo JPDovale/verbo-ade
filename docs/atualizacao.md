@@ -35,7 +35,7 @@ O `CHANGELOG.md` vai no pacote do app: a página **Novidades** das Configuraçõ
 
 O instalador do Windows ainda não foi testado: se ele falhar, a versão sai sem ele. O AppImage ou o pacote do servidor falhando, nada sai.
 
-O pacote só do servidor (`verbo-ade-server-<versão>-linux-x64.tar.gz`, do `pnpm package:server`) é para uma máquina remota, sem interface: ele não se atualiza sozinho nem tem índice, e instala-se pelo `install.sh` que vem dentro ([servidor.md](servidor.md#servidor-sem-interface-headless)).
+O pacote só do servidor (`verbo-ade-server-<versão>-linux-x64.tar.gz`, do `pnpm package:server`) é para uma máquina remota, sem interface: ele não se atualiza sozinho nem tem índice, e instala-se pelo `install.sh` que vem dentro ([servidor.md](servidor.md#servidor-sem-interface-headless)). A release leva junto o `.sha256` dele, para quem baixa conferir com `sha256sum -c`. O job que o gera só lê o repositório (`contents: read`, sem deixar o token no `.git/config`).
 
 O `publish` do `electron-builder.yml` diz de onde o app lê as versões, e o fluxo cria a release nesse mesmo repositório. Ele precisa ser público, porque o app instalado baixa a versão nova sem credencial. Com o código num repositório privado, as releases vão para outro, público e só delas: `owner`/`repo` do `publish` apontam para ele, que precisa de um primeiro commit (a tag nasce nele), e o segredo `RELEASE_TOKEN` do repositório do código dá ao CI acesso de escrita a ele.
 

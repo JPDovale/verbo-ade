@@ -40,7 +40,7 @@ pnpm build:win    # empacota para Windows (instalador), rodando no Windows
 pnpm package:server  # empacota só o servidor, sem interface (Linux x64): dist/verbo-ade-server-<versão>-linux-x64.tar.gz
 ```
 
-O `pnpm package:server` roda o `pnpm build` e o `build/server/pack.mjs`, que monta o pacote a partir do `out/main/server.js` e do `node_modules` do pnpm, confere-o e o fecha com o `tar` do sistema. O que vai dentro, como instalar e o que não existe nele estão em [docs/servidor.md](servidor.md#servidor-sem-interface-headless).
+O `pnpm package:server` roda o `pnpm build` e o `build/server/pack.mjs`, que monta o pacote a partir do `out/main/server.js` e do `node_modules` do pnpm, confere-o, fecha-o com o `tar` do sistema e grava o `.sha256` ao lado. Ele só roda com o Node do `.node-version`, que é o que vai dentro do pacote. O que vai dentro, como instalar e o que não existe nele estão em [docs/servidor.md](servidor.md#servidor-sem-interface-headless).
 
 ## Modo web do renderer
 
