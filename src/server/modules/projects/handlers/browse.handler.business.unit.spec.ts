@@ -35,6 +35,7 @@ describe('BrowseHandler', () => {
           { name: 'docs', path: join(dir, 'docs'), repository: false },
           { name: 'loja', path: join(dir, 'loja'), repository: true },
         ],
+        truncated: false,
       },
     });
   });
@@ -48,6 +49,7 @@ describe('BrowseHandler', () => {
         path: join(dir, 'docs'),
         parent: dir,
         folders: [{ name: 'antigos', path: join(dir, 'docs', 'antigos'), repository: false }],
+        truncated: false,
       },
     });
   });

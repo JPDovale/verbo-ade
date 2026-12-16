@@ -155,12 +155,14 @@ const browsedFolderSchema = z.strictObject({
 
 /**
  * O conteúdo de uma pasta da máquina do servidor: o caminho dela, o da pasta de cima (`null` na raiz)
- * e as pastas de dentro, em ordem alfabética, sem as ocultas.
+ * e as pastas de dentro, em ordem alfabética, sem as ocultas. `truncated` diz que a pasta tem mais
+ * pastas do que as devolvidas (o servidor para de ler no limite).
  */
 export const browsedSchema = z.strictObject({
   path: z.string().min(1),
   parent: z.string().nullable(),
   folders: z.array(browsedFolderSchema),
+  truncated: z.boolean(),
 });
 
 export type Browsed = z.infer<typeof browsedSchema>;

@@ -16,8 +16,17 @@ export abstract class RelayProvider {
   static readonly UNAVAILABLE_EXIT_CODE = 69;
 
   /**
+   * O código com que o `pipe` sai quando o que está no caminho do socket não é um socket deste
+   * usuário (o `EX_NOPERM` do sysexits): ele não se liga a um servidor que outro usuário da máquina
+   * pôs ali. Não é o de "parado": quem chamou não tenta de novo sozinho.
+   */
+  static readonly UNTRUSTED_EXIT_CODE = 77;
+
+  /**
    * Liga a entrada e a saída ao socket local até um dos lados fechar, e só volta depois de a saída
-   * levar tudo o que o servidor mandou. `unavailable` quando ninguém atende no socket.
+   * levar tudo o que o servidor mandou. `unavailable` quando ninguém atende no socket, e
+   * `untrusted-socket` quando o que está no caminho não é um socket do próprio usuário (nada é
+   * ligado nem escrito na saída).
    */
   abstract bridge(local: string): Promise<Result<boolean, AppError>>;
 }

@@ -1,7 +1,7 @@
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { createServer, type Server, type Socket } from 'node:net';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { tmpdir, userInfo } from 'node:os';
+import { dirname, join } from 'node:path';
 import { Duplex, PassThrough, type Readable } from 'node:stream';
 import { afterEach, describe, expect, test } from 'vitest';
 import { WebSocket } from 'ws';
@@ -233,5 +233,89 @@ describe('NetAdapter (relay)', () => {
     client.close();
     expect(await bridged).toStrictEqual({ ok: true, value: true });
     client.terminate();
+  });
+
+  test('[NET0-BUS-U10] with the owner to check, a socket of the own user is bridged as before', async () => {
+    const path = await listening((socket) => socket.end(Buffer.from([0x6f, 0x6b])));
+    const { input, output } = stdio();
+    const left = bytesOf(output);
+    expect(
+      await new NetAdapter({ input, output, owner: userInfo().uid }).bridge(path),
+    ).toStrictEqual({ ok: true, value: true });
+    output.end();
+    expect(await left).toStrictEqual([0x6f, 0x6b]);
+  });
+
+  test('[NET0-BUS-U11] a socket of another user is refused: nothing connects and nothing goes to the output', async () => {
+    const connections: string[] = [];
+    const path = await listening((socket) => {
+      connections.push('connection');
+      socket.end('servidor de outro usuário');
+    });
+    const { input, output } = stdio();
+    expect(
+      await new NetAdapter({ input, output, owner: userInfo().uid + 1 }).bridge(path),
+    ).toStrictEqual({
+      ok: false,
+      error: {
+        code: 'untrusted-socket',
+        message: `${path} é de outro usuário desta máquina: o pipe não se liga a ele.`,
+      },
+    });
+    expect(connections).toStrictEqual([]);
+    expect(output.readableLength).toBe(0);
+  });
+
+  test('[NET0-BUS-U12] what is at the path but is not a socket is refused, even a link to a socket of the own user', async () => {
+    const real = await listening((socket) => socket.end('servidor'));
+    const file = tempSocket();
+    writeFileSync(file, '');
+    const link = tempSocket();
+    symlinkSync(real, link);
+    const { input, output } = stdio();
+    const adapter = new NetAdapter({ input, output, owner: userInfo().uid });
+    expect(await adapter.bridge(file)).toStrictEqual({
+      ok: false,
+      error: {
+        code: 'untrusted-socket',
+        message: `${file} não é um socket: o pipe não se liga a ele.`,
+      },
+    });
+    expect(await adapter.bridge(link)).toStrictEqual({
+      ok: false,
+      error: {
+        code: 'untrusted-socket',
+        message: `${link} não é um socket: o pipe não se liga a ele.`,
+      },
+    });
+    expect(output.readableLength).toBe(0);
+  });
+
+  test('[NET0-BUS-U13] with the owner to check and nothing at the path, the server is just stopped', async () => {
+    const path = tempSocket();
+    const { input, output } = stdio();
+    expect(
+      await new NetAdapter({ input, output, owner: userInfo().uid }).bridge(path),
+    ).toStrictEqual({
+      ok: false,
+      error: {
+        code: 'unavailable',
+        message: `O servidor do Verbo ADE não está rodando nesta máquina (ninguém atende em ${path}).`,
+      },
+    });
+  });
+
+  test('[NET0-BUS-U14] a path that cannot be checked is refused with what the system said', async () => {
+    const path = join(dirname(tempSocket()), 'a'.repeat(300));
+    const { input, output } = stdio();
+    expect(
+      await new NetAdapter({ input, output, owner: userInfo().uid }).bridge(path),
+    ).toStrictEqual({
+      ok: false,
+      error: {
+        code: 'untrusted-socket',
+        message: `${path} não pôde ser conferido: ENAMETOOLONG: name too long, lstat '${path}'`,
+      },
+    });
   });
 });

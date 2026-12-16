@@ -39,6 +39,7 @@ describe('BrowseHandler (contract)', () => {
           { name: 'backup', path: '/srv/backup', repository: false },
           { name: 'loja', path: '/srv/loja', repository: true },
         ],
+        truncated: false,
       },
     });
   });
@@ -47,6 +48,28 @@ describe('BrowseHandler (contract)', () => {
     expect(await dispatch(handlerOf(), { path: '/sumiu' })).toStrictEqual({
       ok: false,
       error: { code: 'not-found', message: '/sumiu não existe.' },
+    });
+  });
+
+  test('[BROWSE-CTR-U04] a folder cut at the limit comes back through the transport saying so', async () => {
+    const folders = Array.from({ length: 501 }, (_, index) => ({
+      name: `p${String(index).padStart(3, '0')}`,
+      path: `/srv/p${String(index).padStart(3, '0')}`,
+    }));
+    const directories = new FixedMock({
+      home: '/home/ana',
+      listings: { '/srv': { path: '/srv', parent: '/', folders } },
+    });
+    expect(
+      await dispatch(new BrowseHandler(new BrowseService(directories)), { path: '/srv' }),
+    ).toStrictEqual({
+      ok: true,
+      value: {
+        path: '/srv',
+        parent: '/',
+        folders: folders.slice(0, 500).map((folder) => ({ ...folder, repository: false })),
+        truncated: true,
+      },
     });
   });
 });

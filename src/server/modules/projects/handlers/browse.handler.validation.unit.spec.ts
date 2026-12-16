@@ -47,7 +47,7 @@ describe('BrowseHandler (validation)', () => {
     });
     expect(await dispatch(handler, { path: null })).toStrictEqual({
       ok: true,
-      value: { path: '/home/ana', parent: '/home', folders: [] },
+      value: { path: '/home/ana', parent: '/home', folders: [], truncated: false },
     });
   });
 });

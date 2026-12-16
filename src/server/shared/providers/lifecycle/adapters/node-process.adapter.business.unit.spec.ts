@@ -165,4 +165,16 @@ describe('NodeProcessAdapter', () => {
       },
     });
   });
+
+  test('[NODEPR-BUS-U11] a headless server has another build print than the server of the app, of the same code', () => {
+    const runtime = app('{"version":"1.2.3"}');
+    expect(new NodeProcessAdapter({ ...runtime, headless: true }).identity()).toStrictEqual({
+      ok: true,
+      value: { version: '1.2.3', build: '1.2.3-a72bbfd20c815-headless', hostname: hostname() },
+    });
+    expect(new NodeProcessAdapter({ ...runtime, headless: false }).identity()).toStrictEqual({
+      ok: true,
+      value: { version: '1.2.3', build: '1.2.3-a72bbfd20c815', hostname: hostname() },
+    });
+  });
 });

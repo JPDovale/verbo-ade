@@ -174,12 +174,19 @@ function manageService(env: Env, command: 'install' | 'uninstall'): void {
  * A ponte de uma interface de outra máquina até este servidor (o `ssh` de lá roda este comando
  * aqui): a entrada e a saída do processo ligadas ao socket local, e mais nada. Não toma o lock, não
  * monta módulo nem abre o cofre, e no stdout só vão os bytes do servidor (os avisos, no stderr).
+ * Sai com 69 quando ninguém atende no socket e com 77 quando o socket não é deste usuário.
  */
 async function pipe(env: Env): Promise<void> {
-  const relay = new NetAdapter({ input: process.stdin, output: process.stdout });
+  // O socket tem de ser de quem roda o `pipe` (no Windows, com pipe nomeado, não há dono a conferir).
+  const owner = process.getuid?.();
+  const relay = new NetAdapter({ input: process.stdin, output: process.stdout, owner });
   const bridged = await relay.bridge(folders(env).socket);
-  if (!bridged.ok) fatal(bridged.error.message, RelayProvider.UNAVAILABLE_EXIT_CODE);
-  process.exit(0);
+  if (bridged.ok) process.exit(0);
+  const untrusted = bridged.error.code === 'untrusted-socket';
+  fatal(
+    bridged.error.message,
+    untrusted ? RelayProvider.UNTRUSTED_EXIT_CODE : RelayProvider.UNAVAILABLE_EXIT_CODE,
+  );
 }
 
 /** A linha de comando: `serve` (o padrão), `install`, `uninstall`, `pipe` e `containers`. */

@@ -14,6 +14,6 @@ export class BrowseHandler implements Handler {
   constructor(private readonly service: BrowseService) {}
 
   handle(input: InputOf<Operation>): Promise<Result<OutputOf<Operation>, AppError>> {
-    return Promise.resolve(this.service.execute(input.path));
+    return this.service.execute(input.path);
   }
 }
