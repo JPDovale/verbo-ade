@@ -28,12 +28,14 @@ Junto com o pacote sai o índice que o app instalado consulta: `latest-linux.yml
 2. Faça o commit, crie a tag com a mesma versão e envie: `git tag v0.0.3 && git push origin main v0.0.3`.
 3. O fluxo `.github/workflows/release.yml`:
    1. confere que a tag é a versão do `package.json` e roda `pnpm check --full`;
-   2. gera o AppImage (no Ubuntu 22.04) e o instalador (no Windows), sem publicar nada;
+   2. gera o AppImage e o pacote só do servidor (no Ubuntu 22.04) e o instalador (no Windows), sem publicar nada;
    3. cria a release `v0.0.3`, de uma vez, com os arquivos e os índices, e com a seção da versão no `CHANGELOG.md` como notas. Uma release aparece com tudo dentro: nenhum app acha um índice que aponta para um arquivo que ainda não subiu.
 
 O `CHANGELOG.md` vai no pacote do app: a página **Novidades** das Configurações mostra cada versão num cartão, com a que está rodando marcada (`src/renderer/src/modules/settings/components/changelog.component.tsx`).
 
-O instalador do Windows ainda não foi testado: se ele falhar, a versão sai só com o AppImage. O AppImage falhando, nada sai.
+O instalador do Windows ainda não foi testado: se ele falhar, a versão sai sem ele. O AppImage ou o pacote do servidor falhando, nada sai.
+
+O pacote só do servidor (`verbo-ade-server-<versão>-linux-x64.tar.gz`, do `pnpm package:server`) é para uma máquina remota, sem interface: ele não se atualiza sozinho nem tem índice, e instala-se pelo `install.sh` que vem dentro ([servidor.md](servidor.md#servidor-sem-interface-headless)).
 
 O `publish` do `electron-builder.yml` diz de onde o app lê as versões, e o fluxo cria a release nesse mesmo repositório. Ele precisa ser público, porque o app instalado baixa a versão nova sem credencial. Com o código num repositório privado, as releases vão para outro, público e só delas: `owner`/`repo` do `publish` apontam para ele, que precisa de um primeiro commit (a tag nasce nele), e o segredo `RELEASE_TOKEN` do repositório do código dá ao CI acesso de escrita a ele.
 

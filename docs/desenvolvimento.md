@@ -20,7 +20,7 @@ src/
 tools/quality/  os gates de qualidade (estrutura, testes, política de diff…)
 ```
 
-A arquitetura e as regras que a sustentam estão em [docs/qualidade.md](qualidade.md); as pastas do usuário (agentes, contas, isolamento), em [docs/pastas-do-usuario.md](pastas-do-usuario.md); o servidor (boot, rede, pareamento, VM), em [docs/servidor.md](servidor.md); a branch base e os sandboxes dos projetos, em [docs/sandboxes.md](sandboxes.md); o navegador embutido (a janela dele e as ferramentas `browser_*` dos agentes), em [docs/navegador.md](navegador.md); o empacotamento e a atualização automática, em [docs/atualizacao.md](atualizacao.md); a medição de desempenho da interface (a carga, o build de produção, os cenários e o instrumento), em [docs/desempenho.md](desempenho.md).
+A arquitetura e as regras que a sustentam estão em [docs/qualidade.md](qualidade.md); as pastas do usuário (agentes, contas, isolamento), em [docs/pastas-do-usuario.md](pastas-do-usuario.md); o servidor (boot, o servidor sem interface, as máquinas remotas, segurança), em [docs/servidor.md](servidor.md); a branch base e os sandboxes dos projetos, em [docs/sandboxes.md](sandboxes.md); o navegador embutido (a janela dele e as ferramentas `browser_*` dos agentes), em [docs/navegador.md](navegador.md); o empacotamento e a atualização automática, em [docs/atualizacao.md](atualizacao.md); a medição de desempenho da interface (a carga, o build de produção, os cenários e o instrumento), em [docs/desempenho.md](desempenho.md).
 
 ## Comandos
 
@@ -37,7 +37,10 @@ pnpm format       # formata tudo
 pnpm build        # build de produção
 pnpm build:linux  # empacota para Linux (AppImage)
 pnpm build:win    # empacota para Windows (instalador), rodando no Windows
+pnpm package:server  # empacota só o servidor, sem interface (Linux x64): dist/verbo-ade-server-<versão>-linux-x64.tar.gz
 ```
+
+O `pnpm package:server` roda o `pnpm build` e o `build/server/pack.mjs`, que monta o pacote a partir do `out/main/server.js` e do `node_modules` do pnpm, confere-o e o fecha com o `tar` do sistema. O que vai dentro, como instalar e o que não existe nele estão em [docs/servidor.md](servidor.md#servidor-sem-interface-headless).
 
 ## Modo web do renderer
 
