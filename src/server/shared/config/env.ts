@@ -15,6 +15,8 @@ const schema = z.object({
   VERBO_CONTAINERS: z.string().min(1).optional(),
   /** O servidor está rodando no binário do Electron, em modo Node. */
   ELECTRON_RUN_AS_NODE: z.string().optional(),
+  /** `1`: o servidor roda sem interface nesta máquina (o pacote só do servidor, numa máquina remota). */
+  VERBO_HEADLESS: z.string().optional(),
   /** Quanto um comando local do git pode levar (ms) antes de ser parado. */
   VERBO_GIT_TIMEOUT_MS: z.coerce.number().int().positive().optional(),
   /** O prazo máximo de um turno de agente (ms): passou dele, o turno é interrompido. */
@@ -30,6 +32,14 @@ export type Env = z.infer<typeof schema>;
 /** As variáveis de ambiente do servidor, validadas: o único lugar que lê process.env (VERBO-S010). */
 export function readEnv(source: Readonly<Record<string, string | undefined>> = process.env): Env {
   return schema.parse(source);
+}
+
+/**
+ * O servidor sem interface (`VERBO_HEADLESS=1`): quem o usa é a interface de outra máquina, pelo
+ * `ssh`. Sem microfone por perto, a transcrição (o modelo de fala e o addon nativo dele) não entra.
+ */
+export function isHeadless(env: Env): boolean {
+  return env.VERBO_HEADLESS === '1';
 }
 
 /** O ambiente do servidor, para os processos filhos (os adapters tiram dele o que não pode vazar). */

@@ -24,6 +24,8 @@ export interface Runtime {
   readonly electron: boolean;
   /** O AppImage de onde o app roda: o serviço o chama, e não o script, que muda a cada montagem. */
   readonly appImage: string | undefined;
+  /** Rodando sem interface (`VERBO_HEADLESS`): o serviço do sistema o sobe de novo do mesmo jeito. */
+  readonly headless?: boolean;
   /** O ambiente que o serviço do sistema precisa repassar (a pasta privada, por exemplo). */
   readonly env: Readonly<Record<string, string>>;
 }
@@ -58,7 +60,8 @@ export class NodeProcessAdapter extends LifecycleProvider {
 
   override command(): Result<Command, AppError> {
     const electron = this.runtime.electron ? { ELECTRON_RUN_AS_NODE: '1' } : {};
-    const env = { ...this.runtime.env, ...electron };
+    const headless = this.runtime.headless ? { VERBO_HEADLESS: '1' } : {};
+    const env = { ...this.runtime.env, ...electron, ...headless };
     if (this.runtime.appImage)
       return ok({ exec: this.runtime.appImage, args: appImageArgs('serve'), env });
     return ok({ exec: this.runtime.execPath, args: [this.runtime.script, 'serve'], env });

@@ -1,4 +1,5 @@
 import { spawnSync } from 'node:child_process';
+import { mkdirSync } from 'node:fs';
 import { homedir, userInfo } from 'node:os';
 import { join } from 'node:path';
 import { adoptShellEnv, shellEnvArgs, type Env } from '../shared/config/env';
@@ -27,6 +28,25 @@ export function folders(env: Env): { config: string; secret: string; socket: str
     secret,
     socket: serverSocket(secret),
   };
+}
+
+/**
+ * As pastas do servidor existem antes de ele gravar nelas. Numa máquina sem o app (o servidor sem
+ * interface) ninguém as criou: nascem só para o dono (0700), com as de cima que faltarem, porque a
+ * privada guarda as credenciais e a de configuração, as conversas. Uma pasta que já existe fica com
+ * as permissões que tem (a privada do app mora dentro da pasta de dados dele, que já é só do dono).
+ */
+export function prepareFolders(env: Env): void {
+  const { config, secret } = folders(env);
+  for (const folder of [secret, config]) {
+    try {
+      mkdirSync(folder, { recursive: true, mode: 0o700 });
+    } catch (error) {
+      // Quem for gravar nela diz por que não deu; aqui só fica o aviso de qual pasta faltou.
+      const reason = error instanceof Error ? error.message : String(error);
+      process.stderr.write(`Sem a pasta ${folder}: ${reason}\n`);
+    }
+  }
 }
 
 /** Um shell da conta que não é shell de verdade: sem ele, o ambiente fica o herdado. */

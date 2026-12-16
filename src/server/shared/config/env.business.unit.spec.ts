@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import { execFileSync } from 'node:child_process';
-import { adoptShellEnv, inheritedEnv, readEnv, shellEnvArgs } from './env';
+import { adoptShellEnv, inheritedEnv, isHeadless, readEnv, shellEnvArgs } from './env';
 
 describe('server env', () => {
   test('[ENV0-BUS-U01] reads the variables the server knows', () => {
@@ -83,6 +83,17 @@ describe('server env', () => {
     expect(flags).toBe('-ilc');
     expect(adoptShellEnv(output, target)).toStrictEqual(['PATH']);
     expect(target.PATH).toBe('/from/rc:/usr/bin:/bin');
+  });
+
+  test('[ENV0-BUS-U10] the server is headless only with VERBO_HEADLESS=1', () => {
+    expect(readEnv({ VERBO_HEADLESS: '1' })).toStrictEqual({ VERBO_HEADLESS: '1' });
+    expect([
+      isHeadless(readEnv({ VERBO_HEADLESS: '1' })),
+      isHeadless(readEnv({ VERBO_HEADLESS: '0' })),
+      isHeadless(readEnv({ VERBO_HEADLESS: 'true' })),
+      isHeadless(readEnv({ VERBO_HEADLESS: '' })),
+      isHeadless(readEnv({})),
+    ]).toStrictEqual([true, false, false, false, false]);
   });
 });
 
