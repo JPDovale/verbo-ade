@@ -397,6 +397,15 @@
       },
       "level": "unit"
     },
+    "src/main/modules/window/services/external.service.ts": {
+      "code": "EXTERN",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
     "src/main/modules/window/services/folder.service.ts": {
       "code": "WNFLDS",
       "categories": {
@@ -507,6 +516,15 @@
     },
     "src/main/shared/providers/link/adapters/websocket.adapter.ts": {
       "code": "WEBSOC",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/main/shared/providers/opener/adapters/system.adapter.ts": {
+      "code": "SYSTEM",
       "categories": {
         "business": true,
         "validation": false,
@@ -2631,6 +2649,15 @@
     },
     "src/renderer/src/modules/machines/components/command.component.tsx": {
       "code": "COMMAN",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/renderer/src/modules/machines/components/down.component.tsx": {
+      "code": "DOWN",
       "categories": {
         "business": true,
         "validation": false,
