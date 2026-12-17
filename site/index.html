@@ -1,0 +1,5025 @@
+<!doctype html>
+<!--
+  A página de apresentação do Verbo ADE: um arquivo só, sem build. As bibliotecas (GSAP,
+  ScrollTrigger e Lenis) e as fontes (Geist) vêm do jsDelivr, em versões fixas e com a integridade
+  conferida; sem rede, a página abre parada e inteira. Para ver, abra o arquivo no navegador.
+-->
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Verbo ADE · Agentic Development Environment</title>
+    <meta
+      name="description"
+      content="O Verbo ADE roda fluxos inteiros de agentes, de ponta a ponta e totalmente isolados: cada tarefa com a própria worktree, o próprio sandbox e evals que o agente não pode pular."
+    />
+    <meta name="theme-color" content="#070708" />
+    <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23171717'/%3E%3Cpath fill='%23d6d6d6' transform='translate(16 16) scale(.74) translate(-16 -16)' d='M15 1 Q16.1 9.85 25 10.5 Q17.6 13.47 15 31 Q12.86 15.07 7 16.5 Q14.09 10.52 15 1 Z'/%3E%3C/svg%3E"
+    />
+    <script>
+      document.documentElement.classList.add('js');
+    </script>
+    <style>
+      /*
+ * As fontes do app (Geist e Geist Mono, SIL Open Font License), nas versões do package.json, pelo
+ * jsDelivr: a página é um arquivo só, sem nada embutido.
+ */
+      @font-face {
+        font-family: 'Geist Variable';
+        font-style: normal;
+        font-display: swap;
+        font-weight: 100 900;
+        src: url('https://cdn.jsdelivr.net/npm/@fontsource-variable/geist@5.3.0/files/geist-latin-wght-normal.woff2')
+          format('woff2-variations');
+      }
+
+      @font-face {
+        font-family: 'Geist Mono Variable';
+        font-style: normal;
+        font-display: swap;
+        font-weight: 100 900;
+        src: url('https://cdn.jsdelivr.net/npm/@fontsource-variable/geist-mono@5.3.0/files/geist-mono-latin-wght-normal.woff2')
+          format('woff2-variations');
+      }
+
+      /* Lenis (MIT): os estilos da rolagem suave. */
+      html.lenis,
+      html.lenis body {
+        height: auto;
+      }
+
+      .lenis:not(.lenis-autoToggle).lenis-stopped {
+        overflow: clip;
+      }
+
+      .lenis [data-lenis-prevent],
+      .lenis [data-lenis-prevent-wheel],
+      .lenis [data-lenis-prevent-touch],
+      .lenis [data-lenis-prevent-vertical],
+      .lenis [data-lenis-prevent-horizontal] {
+        overscroll-behavior: contain;
+      }
+
+      .lenis.lenis-smooth iframe {
+        pointer-events: none;
+      }
+
+      .lenis.lenis-autoToggle {
+        transition-property: overflow;
+        transition-duration: 1ms;
+        transition-behavior: allow-discrete;
+      }
+
+      /* Os tokens do Verbo ADE (tema Verbo Dark), como em design-system/tokens.css. */
+      :root {
+        --chrome: #070708;
+        --canvas: #0e0e10;
+        --surface: #17171a;
+        --line: #232327;
+        --line-strong: #303036;
+        --faint: #6b6b73;
+        --muted: #9a9aa3;
+        --text: #e8e6e3;
+        --accent: #ff7a2f;
+        --on-accent: #140a03;
+        --positive: #7bd88f;
+        --danger: #ff5c5c;
+        --syn-keyword: #c792ea;
+        --syn-string: #9ece6a;
+        --syn-number: #ffb454;
+        --syn-property: #7cc7ff;
+        --syn-function: #ffd580;
+        --m-amber: #ffc94d;
+        --m-teal: #38d9c9;
+        --m-sky: #74b4ff;
+        --m-blue: #748ffc;
+        --m-violet: #c084fc;
+        --m-pink: #f783ac;
+        --glint: #ffffff;
+
+        /* O vidro das janelas: o mesmo cálculo da Aparência do app, com 36 de transparência. */
+        --glass-opacity: 0.64;
+        --glass-blur: 18px;
+        --glass-sat: 143%;
+        --glass-rim: 0.09;
+
+        --font-sans:
+          'Geist Variable', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Ubuntu,
+          Cantarell, 'Helvetica Neue', sans-serif;
+        --font-mono:
+          'Geist Mono Variable', ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas,
+          'Liberation Mono', monospace;
+
+        /* A moldura do app: a barra de título, a barra de atividades e a barra de status. */
+        --bar-top: 36px;
+        --rail: 48px;
+        --bar-bottom: 28px;
+        --gutter: clamp(20px, 4.4vw, 64px);
+        --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+      }
+
+      *,
+      *::before,
+      *::after {
+        box-sizing: border-box;
+      }
+
+      html {
+        background: var(--chrome);
+        color-scheme: dark;
+        -webkit-text-size-adjust: 100%;
+        scrollbar-width: thin;
+        scrollbar-color: var(--line-strong) transparent;
+      }
+
+      body {
+        margin: 0;
+        min-width: 320px;
+        overflow-x: clip;
+        color: var(--text);
+        font-family: var(--font-sans);
+        font-size: 16px;
+        line-height: 1.5;
+        -webkit-font-smoothing: antialiased;
+      }
+
+      ::selection {
+        background: color-mix(in srgb, var(--accent) 34%, transparent);
+      }
+
+      a {
+        color: inherit;
+      }
+
+      :focus-visible {
+        outline: 2px solid var(--accent);
+        outline-offset: 2px;
+        border-radius: 6px;
+      }
+
+      .mono,
+      pre,
+      code {
+        font-family: var(--font-mono);
+        font-variant-ligatures: none;
+        font-feature-settings:
+          'liga' 0,
+          'calt' 0;
+      }
+
+      pre {
+        margin: 0;
+      }
+
+      .sr {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+      }
+
+      /* ---------- O pulsar: uma grade de luz, cada célula acende um caractere ---------- */
+
+      .star {
+        position: relative;
+        overflow: hidden;
+        pointer-events: none;
+      }
+
+      .star canvas {
+        position: absolute;
+        inset: 0;
+        display: block;
+        width: 100%;
+        height: 100%;
+      }
+
+      /* O fundo do app: preso atrás de tudo; é o que o vidro das janelas deixa ver. */
+      .sky {
+        position: fixed;
+        inset: 0;
+        z-index: -1;
+        height: 100lvh;
+        pointer-events: none;
+      }
+
+      .sky canvas {
+        position: absolute;
+        inset: 0;
+        display: block;
+        width: 100%;
+        height: 100%;
+      }
+
+      /* Sem movimento, a estrela fica parada no início da página e sai da tela com ele. */
+      .still .sky {
+        position: absolute;
+      }
+
+      /* Com as animações pausadas, tudo o que anda sozinho para onde está. */
+      .paused *,
+      .paused *::before,
+      .paused *::after {
+        animation-play-state: paused !important;
+      }
+
+      /* ---------- A moldura ---------- */
+
+      .titlebar,
+      .statusbar {
+        position: fixed;
+        right: 0;
+        left: 0;
+        z-index: 60;
+        display: flex;
+        align-items: center;
+        background: color-mix(in srgb, var(--chrome) 72%, transparent);
+        -webkit-backdrop-filter: blur(14px) saturate(140%);
+        backdrop-filter: blur(14px) saturate(140%);
+      }
+
+      .titlebar {
+        top: 0;
+        gap: 10px;
+        height: var(--bar-top);
+        padding: 0 12px;
+        font-size: 13px;
+      }
+
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        font-weight: 500;
+        text-decoration: none;
+        white-space: nowrap;
+      }
+
+      .brand svg {
+        width: 16px;
+        height: 16px;
+        fill: currentColor;
+      }
+
+      .context {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        height: 26px;
+        padding: 0 10px 0 8px;
+        border-radius: 8px;
+        background: var(--line);
+        font-size: 12px;
+        white-space: nowrap;
+      }
+
+      .context .mono {
+        color: var(--accent);
+      }
+
+      .titlebar__grip {
+        flex: 1;
+      }
+
+      .quiet {
+        display: flex;
+        align-items: center;
+        height: 26px;
+        padding: 0 9px;
+        border-radius: 8px;
+        color: var(--muted);
+        font-size: 12px;
+        text-decoration: none;
+        transition:
+          color 0.2s,
+          background-color 0.2s;
+      }
+
+      .quiet:hover {
+        background: var(--line);
+        color: var(--text);
+      }
+
+      .get {
+        display: flex;
+        align-items: center;
+        height: 24px;
+        padding: 0 11px;
+        border-radius: 7px;
+        background: var(--accent);
+        color: var(--on-accent);
+        font-size: 12px;
+        font-weight: 600;
+        text-decoration: none;
+        white-space: nowrap;
+      }
+
+      .rail {
+        position: fixed;
+        top: var(--bar-top);
+        bottom: var(--bar-bottom);
+        left: 0;
+        z-index: 55;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 4px;
+        width: var(--rail);
+        padding: 6px 0 12px;
+      }
+
+      .rail a {
+        position: relative;
+        display: grid;
+        place-items: center;
+        width: 36px;
+        height: 36px;
+        border-radius: 8px;
+        color: var(--faint);
+        font: 500 15px/1 var(--font-mono);
+        text-decoration: none;
+        transition:
+          color 0.2s,
+          background-color 0.2s;
+      }
+
+      .rail a.is-past {
+        color: var(--muted);
+      }
+
+      .rail a:hover,
+      .rail a:focus-visible,
+      .rail a[aria-current='true'] {
+        background: var(--line);
+        color: var(--text);
+      }
+
+      .rail a[aria-current='true'] {
+        color: var(--accent);
+      }
+
+      .rail a::after {
+        content: attr(data-label);
+        position: absolute;
+        top: 50%;
+        left: calc(100% + 8px);
+        padding: 6px 9px;
+        border: 1px solid var(--line-strong);
+        border-radius: 7px;
+        background: var(--surface);
+        color: var(--text);
+        font: 500 12px/1 var(--font-sans);
+        white-space: nowrap;
+        opacity: 0;
+        pointer-events: none;
+        transform: translate(-4px, -50%);
+        transition:
+          opacity 0.15s,
+          transform 0.15s;
+      }
+
+      .rail a:hover::after,
+      .rail a:focus-visible::after {
+        opacity: 1;
+        transform: translate(0, -50%);
+      }
+
+      .rail__spacer {
+        flex: 1;
+      }
+
+      .statusbar {
+        bottom: 0;
+        gap: 16px;
+        height: var(--bar-bottom);
+        padding: 0 10px;
+        color: var(--muted);
+        font-size: 12px;
+      }
+
+      .running {
+        display: flex;
+        flex: 1;
+        align-items: center;
+        gap: 7px;
+        min-width: 0;
+      }
+
+      .running span {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+
+      .limit,
+      .meter {
+        flex-shrink: 0;
+        color: var(--faint);
+        font-size: 11px;
+        white-space: pre;
+      }
+
+      .limit b {
+        color: var(--positive);
+        font-weight: 500;
+      }
+
+      .meter b {
+        color: var(--text);
+        font-weight: 400;
+      }
+
+      /* O sinal de trabalhando: a estrela pulsar do app. */
+      .sign {
+        flex-shrink: 0;
+        width: 18px;
+        height: 18px;
+        overflow: visible;
+        color: var(--accent);
+      }
+
+      /* O desenho é centrado na origem (viewBox de -12 a 12): é em volta dela que ele gira e pulsa. */
+      .sign__spin,
+      .sign__flash {
+        transform-box: view-box;
+        transform-origin: 0 0;
+      }
+
+      .sign__spin {
+        animation: pulsar-beam 2s linear infinite;
+      }
+
+      .sign__flash {
+        animation: pulsar-flash 1s ease-out infinite;
+      }
+
+      @keyframes pulsar-beam {
+        to {
+          transform: rotate(360deg);
+        }
+      }
+
+      @keyframes pulsar-flash {
+        0%,
+        100% {
+          opacity: 0.35;
+          transform: scale(0.8);
+        }
+        10% {
+          opacity: 1;
+          transform: scale(1.2);
+        }
+        45% {
+          opacity: 0.45;
+          transform: scale(0.85);
+        }
+      }
+
+      /* ---------- O palco ---------- */
+
+      main {
+        padding: var(--bar-top) 0 0 var(--rail);
+      }
+
+      .chapter {
+        position: relative;
+        padding: clamp(88px, 15vh, 168px) var(--gutter);
+        scroll-margin-top: var(--bar-top);
+      }
+
+      .wrap {
+        max-width: 1180px;
+        margin: 0 auto;
+      }
+
+      .kicker {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        margin: 0 0 18px;
+        color: var(--faint);
+        font-family: var(--font-mono);
+        font-size: 11px;
+        letter-spacing: 0.14em;
+        text-transform: uppercase;
+      }
+
+      .kicker b {
+        color: var(--accent);
+        font-size: 15px;
+        font-weight: 500;
+        letter-spacing: 0;
+      }
+
+      h1,
+      h2,
+      h3,
+      p {
+        margin: 0;
+      }
+
+      h1 {
+        font-size: clamp(34px, 5.6vw, 88px);
+        font-weight: 560;
+        line-height: 1;
+        letter-spacing: -0.052em;
+      }
+
+      h1 .hot {
+        color: var(--accent);
+      }
+
+      h2 {
+        max-width: 16ch;
+        font-size: clamp(34px, 4.7vw, 66px);
+        font-weight: 560;
+        line-height: 1;
+        letter-spacing: -0.042em;
+        text-wrap: balance;
+      }
+
+      h3 {
+        font-size: 17px;
+        font-weight: 560;
+        line-height: 1.25;
+        letter-spacing: -0.012em;
+      }
+
+      .lead {
+        max-width: 54ch;
+        color: var(--muted);
+        font-size: clamp(16px, 1.25vw, 19px);
+        line-height: 1.55;
+      }
+
+      .lead strong,
+      .note strong {
+        color: var(--text);
+        font-weight: 500;
+      }
+
+      .head {
+        display: grid;
+        grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+        gap: 20px clamp(28px, 5vw, 72px);
+        align-items: end;
+        margin-bottom: clamp(32px, 5vh, 56px);
+      }
+
+      .head .kicker {
+        grid-column: 1 / -1;
+        margin-bottom: 0;
+      }
+
+      /* As palavras que sobem de trás da máscara. */
+      .split-word-mask {
+        display: inline-block;
+        overflow: hidden;
+        margin: -0.14em 0 -0.2em;
+        padding: 0.14em 0 0.2em;
+        vertical-align: top;
+      }
+
+      .split-word {
+        display: inline-block;
+      }
+
+      .btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        height: 42px;
+        padding: 0 18px;
+        border: 1px solid var(--line-strong);
+        border-radius: 10px;
+        font-size: 14px;
+        font-weight: 500;
+        text-decoration: none;
+        transition:
+          background-color 0.2s,
+          border-color 0.2s;
+      }
+
+      .btn:hover {
+        border-color: var(--faint);
+        background: var(--surface);
+      }
+
+      .btn--primary {
+        border-color: var(--accent);
+        background: var(--accent);
+        color: var(--on-accent);
+        font-weight: 600;
+      }
+
+      .btn--primary:hover {
+        border-color: var(--syn-number);
+        background: var(--syn-number);
+      }
+
+      .btn .mono {
+        font-size: 12px;
+        opacity: 0.7;
+      }
+
+      /* Uma janela flutuante do app: arredondada, com um fio em volta, de vidro. */
+      .tile {
+        position: relative;
+        isolation: isolate;
+        overflow: hidden;
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-sat));
+        backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-sat));
+      }
+
+      .tile::before {
+        content: '';
+        position: absolute;
+        inset: 0;
+        z-index: -1;
+        border-radius: inherit;
+        background: var(--canvas);
+        opacity: var(--glass-opacity);
+        pointer-events: none;
+      }
+
+      .tile::after {
+        content: '';
+        position: absolute;
+        inset: 0;
+        border: 1px solid var(--glint);
+        border-radius: inherit;
+        box-shadow: inset 0 1px 0 0 var(--glint);
+        opacity: var(--glass-rim);
+        pointer-events: none;
+      }
+
+      .tile__head {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        min-width: 0;
+        height: 40px;
+        padding: 0 12px;
+        border-bottom: 1px solid var(--line);
+        font-size: 13px;
+      }
+
+      .tile__head .grow {
+        flex: 1;
+        min-width: 0;
+        overflow: hidden;
+        color: var(--faint);
+        font-size: 12px;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+
+      /* O rosto de um agente trabalhando: os olhos, na cor dele. */
+      .face {
+        display: inline-flex;
+        flex-shrink: 0;
+        width: 26px;
+        height: 26px;
+        border-radius: 8px;
+        background: var(--surface);
+        box-shadow: 0 0 0 1px var(--line-strong);
+        color: var(--agent, var(--accent));
+      }
+
+      .face svg {
+        width: 100%;
+        height: 100%;
+        fill: currentColor;
+      }
+
+      .face g {
+        transform-origin: center;
+      }
+
+      .face--large {
+        width: 44px;
+        height: 44px;
+        border-radius: 13px;
+      }
+
+      /* A pálpebra pisca em volta dos próprios olhos; o rosto e a concentração, em volta do centro da caixa. */
+      .face .blink {
+        transform-box: fill-box;
+      }
+
+      /* O ponto de estado. */
+      .dot {
+        display: inline-block;
+        flex-shrink: 0;
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background: var(--faint);
+      }
+
+      .dot--pending {
+        animation: dot-pulse 1.2s ease-in-out infinite;
+      }
+
+      .dot--on {
+        background: var(--positive);
+      }
+
+      @keyframes dot-pulse {
+        50% {
+          opacity: 0.35;
+        }
+      }
+
+      /* ---------- O carregamento ---------- */
+
+      .boot {
+        position: fixed;
+        inset: 0;
+        z-index: 100;
+        display: none;
+        place-content: center;
+        justify-items: center;
+        gap: 18px;
+        background: var(--chrome);
+        color: var(--muted);
+        font-size: 12px;
+      }
+
+      .js .boot {
+        display: grid;
+      }
+
+      .boot svg {
+        width: 44px;
+        height: 44px;
+        fill: var(--text);
+      }
+
+      .boot__bar {
+        color: var(--faint);
+        font-weight: 500;
+        font-size: 13px;
+        white-space: pre;
+      }
+
+      .is-booting {
+        overflow: hidden;
+      }
+
+      /* ---------- 1. Início ---------- */
+
+      .hero {
+        display: grid;
+        grid-template-rows: 1fr auto;
+        min-height: calc(100svh - var(--bar-top) - var(--bar-bottom));
+        padding-top: clamp(40px, 8vh, 96px);
+        padding-bottom: 28px;
+      }
+
+      .hero__copy {
+        align-self: center;
+        max-width: min(760px, 56vw);
+      }
+
+      .hero h1 {
+        margin: 0 0 26px;
+      }
+
+      .hero .lead {
+        max-width: 46ch;
+      }
+
+      .actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+        margin-top: 30px;
+      }
+
+      .hero__foot {
+        display: flex;
+        align-items: end;
+        justify-content: space-between;
+        gap: 24px;
+        margin-top: 40px;
+      }
+
+      .facts {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px 36px;
+        margin: 0;
+        font-size: 12px;
+      }
+
+      .facts div {
+        display: flex;
+        gap: 10px;
+      }
+
+      .facts dt {
+        color: var(--faint);
+      }
+
+      .facts dd {
+        margin: 0;
+      }
+
+      /* A mira: três marcas nos cantos do quadro da estrela; no quarto canto, o monitor do pulso. */
+      .scope {
+        position: absolute;
+        top: calc(50lvh - var(--bar-top) - var(--star-r, 38vh) * 0.75);
+        left: calc(75vw - var(--rail) - var(--star-r, 38vh) * 0.78);
+        width: calc(var(--star-r, 38vh) * 1.57);
+        height: calc(var(--star-r, 38vh) * 1.5);
+        pointer-events: none;
+      }
+
+      .scope i {
+        position: absolute;
+        width: 11px;
+        height: 11px;
+        background:
+          linear-gradient(#7e6555, #7e6555) center / 100% 1px no-repeat,
+          linear-gradient(#7e6555, #7e6555) center / 1px 100% no-repeat;
+        opacity: 0.85;
+      }
+
+      .scope i:nth-child(2) {
+        right: 0;
+      }
+
+      .scope i:nth-child(3) {
+        bottom: 0;
+      }
+
+      .monitor {
+        position: absolute;
+        right: -6px;
+        bottom: -12px;
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        pointer-events: auto;
+      }
+
+      .monitor > svg {
+        width: 92px;
+        height: 30px;
+        fill: none;
+        stroke: var(--accent);
+        stroke-width: 1.45;
+        stroke-linecap: round;
+        opacity: 0.82;
+      }
+
+      .pause {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        width: 35px;
+        height: 35px;
+        padding: 0;
+        border: 1px solid var(--line-strong);
+        border-radius: 50%;
+        background: #121214ad;
+        color: #c8c8cd;
+        cursor: pointer;
+        transition:
+          color 0.2s,
+          border-color 0.2s;
+      }
+
+      .pause[hidden] {
+        display: none;
+      }
+
+      .pause:hover {
+        border-color: var(--faint);
+        color: var(--text);
+      }
+
+      .pause svg {
+        width: 14px;
+        height: 14px;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 2;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+      }
+
+      /* ---------- 2. A tese ---------- */
+
+      .thesis {
+        padding-top: clamp(96px, 20vh, 220px);
+        padding-bottom: clamp(96px, 20vh, 220px);
+      }
+
+      .thesis__text {
+        max-width: 21em;
+        font-size: clamp(26px, 3.5vw, 52px);
+        font-weight: 500;
+        line-height: 1.14;
+        letter-spacing: -0.032em;
+      }
+
+      .thesis__text em {
+        color: var(--accent);
+        font-style: normal;
+      }
+
+      .thesis__after {
+        max-width: 34em;
+        margin-top: 36px;
+        color: var(--muted);
+        font-size: clamp(16px, 1.3vw, 20px);
+      }
+
+      .scrub-word {
+        display: inline;
+      }
+
+      /* ---------- 3. Isolamento ---------- */
+
+      .scene__pin {
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+      }
+
+      .scene .head {
+        margin-bottom: clamp(18px, 3vh, 32px);
+      }
+
+      .trunk {
+        height: 42px;
+        margin-bottom: 6px;
+        overflow: hidden;
+        color: var(--faint);
+        font-size: 12px;
+        line-height: 14px;
+        white-space: pre;
+      }
+
+      .cells {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 14px;
+      }
+
+      .cell__who {
+        font-weight: 500;
+      }
+
+      .state {
+        display: flex;
+        flex-shrink: 0;
+        align-items: center;
+        gap: 7px;
+        color: var(--muted);
+        font-size: 12px;
+      }
+
+      .cell__sky {
+        height: clamp(96px, 15vh, 148px);
+        border-bottom: 1px solid var(--line);
+      }
+
+      .cell__sky canvas,
+      .card__sky canvas {
+        -webkit-mask-image: radial-gradient(ellipse 72% 78% at center, #000 55%, transparent 100%);
+        mask-image: radial-gradient(ellipse 72% 78% at center, #000 55%, transparent 100%);
+      }
+
+      .spec {
+        display: grid;
+        gap: 5px;
+        margin: 0;
+        padding: 14px 14px 16px;
+        font-size: 12px;
+        line-height: 17px;
+      }
+
+      .spec__row {
+        display: grid;
+        grid-template-columns: 9ch minmax(0, 1fr);
+        gap: 10px;
+        transition: opacity 0.2s;
+      }
+
+      .spec__row.is-off {
+        opacity: 0.28;
+      }
+
+      .spec dt {
+        color: var(--faint);
+      }
+
+      .spec dd {
+        margin: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: pre;
+      }
+
+      .spec dd b {
+        color: var(--positive);
+        font-weight: 400;
+      }
+
+      .spec dd i {
+        color: var(--agent);
+        font-style: normal;
+      }
+
+      .scene__foot {
+        margin-top: 18px;
+        color: var(--faint);
+        font-size: 12px;
+      }
+
+      .scene__foot b {
+        color: var(--text);
+        font-weight: 400;
+      }
+
+      .pillars {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 28px clamp(20px, 3vw, 40px);
+        margin-top: clamp(48px, 8vh, 88px);
+      }
+
+      .pillars p,
+      .points p,
+      .bento p {
+        margin-top: 8px;
+        color: var(--muted);
+        font-size: 14.5px;
+        line-height: 1.55;
+      }
+
+      .pillars .mono,
+      .points .mono,
+      .note .mono,
+      .lead .mono,
+      .card .mono {
+        font-size: 0.86em;
+      }
+
+      .pillars h3::before {
+        content: attr(data-n);
+        display: block;
+        margin-bottom: 12px;
+        color: var(--accent);
+        font: 500 11px/1 var(--font-mono);
+        letter-spacing: 0.14em;
+      }
+
+      /* ---------- 4. No repositório ---------- */
+
+      .repo {
+        display: grid;
+        grid-template-columns: minmax(0, 0.82fr) minmax(0, 1.18fr);
+        gap: 14px;
+        align-items: start;
+      }
+
+      .code {
+        padding: 16px 18px 20px;
+        overflow-x: auto;
+        color: var(--text);
+        font-size: 12.5px;
+        line-height: 1.62;
+        tab-size: 2;
+      }
+
+      .code .c {
+        color: var(--faint);
+      }
+
+      .code .k {
+        color: var(--syn-property);
+      }
+
+      .code .s {
+        color: var(--syn-string);
+      }
+
+      .code .n {
+        color: var(--syn-number);
+      }
+
+      .code .b {
+        color: var(--syn-keyword);
+      }
+
+      .code .v {
+        color: var(--syn-function);
+      }
+
+      .tree b {
+        color: var(--accent);
+        font-weight: 400;
+      }
+
+      .tree i {
+        color: var(--faint);
+        font-style: normal;
+      }
+
+      .tabs {
+        display: flex;
+        gap: 4px;
+        padding: 6px;
+        overflow-x: auto;
+        border-bottom: 1px solid var(--line);
+        scrollbar-width: none;
+      }
+
+      .tabs button {
+        flex-shrink: 0;
+        height: 28px;
+        padding: 0 10px;
+        border: 0;
+        border-radius: 7px;
+        background: none;
+        color: var(--muted);
+        font: 12px var(--font-mono);
+        cursor: pointer;
+        transition:
+          color 0.2s,
+          background-color 0.2s;
+      }
+
+      .tabs button:hover {
+        background: var(--line);
+        color: var(--text);
+      }
+
+      .tabs button[aria-selected='true'] {
+        background: var(--line);
+        color: var(--text);
+      }
+
+      /* As abas de uma janela: os arquivos empilhados, um à mostra; a janela tem a altura do maior. */
+      .js .panels {
+        display: grid;
+      }
+
+      .js .panels > * {
+        grid-area: 1 / 1;
+        min-width: 0;
+      }
+
+      .panels > [data-off] {
+        visibility: hidden;
+      }
+
+      .note {
+        max-width: 62ch;
+        margin-top: 22px;
+        color: var(--muted);
+        font-size: 14px;
+      }
+
+      /* ---------- 5. A linha de produção ---------- */
+
+      .flow {
+        margin-bottom: clamp(28px, 5vh, 48px);
+        overflow-x: auto;
+        color: var(--faint);
+        font-size: 12.5px;
+        white-space: pre;
+        scrollbar-width: none;
+      }
+
+      .flow b {
+        font-weight: 400;
+      }
+
+      .stack {
+        display: grid;
+        gap: 18px;
+      }
+
+      .card {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 0.9fr);
+        min-height: min(56vh, 430px);
+        overflow: hidden;
+        border: 1px solid var(--line);
+        position: relative;
+        border-radius: 14px;
+        background: var(--canvas);
+        transform-origin: center top;
+      }
+
+      /* O cartão que recua escurece (não fica transparente: os de trás não aparecem através dele). */
+      .card::after {
+        content: '';
+        position: absolute;
+        inset: 0;
+        border-radius: inherit;
+        background: var(--chrome);
+        opacity: var(--shade, 0);
+        pointer-events: none;
+      }
+
+      .card__body {
+        display: flex;
+        flex-direction: column;
+        padding: clamp(22px, 3vw, 36px);
+      }
+
+      .card__top {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+      }
+
+      .card__top div {
+        flex: 1;
+        min-width: 0;
+      }
+
+      .card__top .mono {
+        color: var(--faint);
+        font-size: 11px;
+        letter-spacing: 0.14em;
+        text-transform: uppercase;
+      }
+
+      .card h3 {
+        font-size: clamp(24px, 2.4vw, 34px);
+        letter-spacing: -0.03em;
+        line-height: 1.05;
+      }
+
+      .card h3 span {
+        color: var(--agent);
+      }
+
+      .card__text {
+        max-width: 40ch;
+        margin-top: 22px;
+        color: var(--muted);
+        font-size: 16px;
+        line-height: 1.55;
+      }
+
+      .card dl {
+        display: grid;
+        gap: 5px;
+        margin: auto 0 0;
+        padding-top: 26px;
+        font-size: 12px;
+      }
+
+      .card dl div {
+        display: grid;
+        grid-template-columns: 9ch minmax(0, 1fr);
+        gap: 10px;
+      }
+
+      .card dt {
+        color: var(--faint);
+      }
+
+      .card dd {
+        margin: 0;
+      }
+
+      .card__sky {
+        position: relative;
+        min-height: 220px;
+        border-left: 1px solid var(--line);
+      }
+
+      .card__sky span {
+        position: absolute;
+        right: 14px;
+        bottom: 12px;
+        z-index: 1;
+        color: var(--faint);
+        font-size: 11px;
+      }
+
+      /* ---------- 6 e 7. Evals e a fila de testes ---------- */
+
+      .duo {
+        display: grid;
+        grid-template-columns: minmax(0, 0.92fr) minmax(0, 1.08fr);
+        gap: clamp(28px, 5vw, 72px);
+        align-items: start;
+      }
+
+      .duo--flip {
+        grid-template-columns: minmax(0, 1.08fr) minmax(0, 0.92fr);
+      }
+
+      .duo h2 {
+        margin-bottom: 22px;
+      }
+
+      .points {
+        display: grid;
+        gap: 22px;
+        margin: 34px 0 0;
+        padding: 0;
+        list-style: none;
+      }
+
+      .points li {
+        padding-left: 18px;
+        border-left: 1px solid var(--line-strong);
+      }
+
+      .term {
+        min-height: 3em;
+        padding: 16px 18px 20px;
+        overflow-x: auto;
+        font-size: 12.5px;
+        line-height: 1.62;
+        white-space: pre;
+      }
+
+      .term .ok {
+        color: var(--positive);
+      }
+
+      .term .bad {
+        color: var(--danger);
+      }
+
+      .term .dim {
+        color: var(--faint);
+      }
+
+      .term .hot {
+        color: var(--accent);
+      }
+
+      .ghost {
+        height: 26px;
+        padding: 0 10px;
+        border: 1px solid var(--line-strong);
+        border-radius: 7px;
+        background: none;
+        color: var(--muted);
+        font: 12px var(--font-sans);
+        cursor: pointer;
+        transition:
+          color 0.2s,
+          background-color 0.2s;
+      }
+
+      .ghost:hover {
+        background: var(--line);
+        color: var(--text);
+      }
+
+      .loop {
+        margin-top: 34px;
+        overflow-x: auto;
+        color: var(--faint);
+        font-size: 12px;
+        line-height: 15px;
+        white-space: pre;
+        scrollbar-width: none;
+      }
+
+      /* ---------- 8. Também na caixa ---------- */
+
+      .bento {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 14px;
+      }
+
+      .bento .tile {
+        display: flex;
+        flex-direction: column;
+        padding: 20px 20px 24px;
+      }
+
+      .bento pre {
+        min-height: 78px;
+        margin-bottom: 22px;
+        overflow: hidden;
+        color: var(--faint);
+        font-size: 12px;
+        line-height: 17px;
+      }
+
+      .bento pre b {
+        color: var(--accent);
+        font-weight: 400;
+      }
+
+      .bento pre i {
+        color: var(--positive);
+        font-style: normal;
+      }
+
+      /* ---------- 9. Instalar e o rodapé ---------- */
+
+      .install {
+        padding-bottom: 24px;
+      }
+
+      .install__grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 14px;
+        margin-bottom: 26px;
+      }
+
+      .install .tile {
+        padding: 22px 22px 26px;
+      }
+
+      .install .tile .mono {
+        display: block;
+        margin: 12px 0 10px;
+        color: var(--accent);
+        font-size: 13px;
+      }
+
+      .install .tile p {
+        color: var(--muted);
+        font-size: 14.5px;
+      }
+
+      .install__go {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 14px 22px;
+      }
+
+      /* O fim: um vão para a estrela do fundo, e o nome do app embaixo dela. */
+      .foot {
+        padding: clamp(300px, 62vh, 640px) var(--gutter) calc(var(--bar-bottom) + 34px);
+      }
+
+      .wordmark {
+        position: relative;
+        height: clamp(86px, 15vw, 210px);
+        margin-bottom: 30px;
+      }
+
+      .wordmark canvas {
+        position: absolute;
+        inset: 0;
+        display: block;
+        width: 100%;
+        height: 100%;
+      }
+
+      .foot__row {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        gap: 14px 32px;
+        padding-top: 22px;
+        border-top: 1px solid var(--line);
+        color: var(--muted);
+        font-size: 13px;
+      }
+
+      .foot__row nav {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px 22px;
+      }
+
+      .foot__row a {
+        color: var(--muted);
+        text-decoration: none;
+      }
+
+      .foot__row a:hover {
+        color: var(--text);
+      }
+
+      /* ---------- O que só vale com o movimento ligado ---------- */
+
+      .scene {
+        padding-top: clamp(40px, 7vh, 88px);
+      }
+
+      .has-pin .scene__pin {
+        min-height: calc(100svh - var(--bar-top) - var(--bar-bottom));
+        padding: 12px 0;
+      }
+
+      .has-stack .card {
+        position: sticky;
+        top: calc(var(--bar-top) + 9vh + var(--i, 0) * 10px);
+      }
+
+      @media (min-width: 900px) {
+        .sticky {
+          position: sticky;
+          top: calc(var(--bar-top) + 11vh);
+        }
+      }
+
+      /* Com qualquer falha no script, nada fica escondido. */
+      .failed [data-reveal-item],
+      .failed [data-reveal],
+      .failed [data-intro],
+      .failed .split-word,
+      .failed .titlebar,
+      .failed .rail,
+      .failed .statusbar {
+        opacity: 1 !important;
+        visibility: visible !important;
+        filter: none !important;
+        transform: none !important;
+      }
+
+      /* ---------- Telas menores ---------- */
+
+      @media (max-width: 1020px) {
+        .pillars {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+
+        .bento {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+      }
+
+      @media (max-width: 899px) {
+        :root {
+          --rail: 0px;
+        }
+
+        .rail,
+        .limit {
+          display: none;
+        }
+
+        .head,
+        .repo,
+        .duo,
+        .duo--flip,
+        .card {
+          grid-template-columns: minmax(0, 1fr);
+        }
+
+        .hero__copy {
+          align-self: end;
+          max-width: none;
+        }
+
+        .cells {
+          grid-template-columns: minmax(0, 1fr);
+        }
+
+        .trunk,
+        .scope i {
+          display: none;
+        }
+
+        /* No celular a estrela fica no alto: o botão de pausar vai para o canto, sem a mira. */
+        .scope {
+          top: 14px;
+          right: var(--gutter);
+          left: auto;
+          width: auto;
+          height: auto;
+        }
+
+        .monitor {
+          position: static;
+        }
+
+        .card__sky {
+          min-height: 170px;
+          border-top: 1px solid var(--line);
+          border-left: 0;
+        }
+
+        .duo--flip > :first-child {
+          order: 2;
+        }
+      }
+
+      @media (max-width: 640px) {
+        .context,
+        .quiet {
+          display: none;
+        }
+
+        .monitor > svg {
+          display: none;
+        }
+
+        .pillars,
+        .bento,
+        .install__grid {
+          grid-template-columns: minmax(0, 1fr);
+        }
+
+        .running {
+          font-size: 11px;
+        }
+      }
+
+      /* Quem pede menos movimento vê a página parada; quem pede menos transparência, janelas opacas. */
+      @media (prefers-reduced-motion: reduce) {
+        .sign__spin,
+        .sign__flash,
+        .face g,
+        .dot--pending {
+          animation: none !important;
+        }
+      }
+
+      @media (prefers-reduced-transparency: reduce) {
+        :root {
+          --glass-opacity: 1;
+          --glass-blur: 0px;
+          --glass-rim: 0;
+          --glass-sat: 100%;
+        }
+      }
+      /* Os olhos dos agentes, como no PR #24 do Verbo ADE (design-system/tokens.css): o rosto inteiro
+ * estuda o trabalho (lê, pensa, acha), as pálpebras apertam e soltam, e ele pisca. */
+      @keyframes eyes-study-a {
+        0%,
+        6%,
+        95%,
+        100% {
+          transform: translate(0, 0) rotate(0deg) scale(1, 1);
+        }
+        8%,
+        13% {
+          transform: translate(-1.7px, 0.5px) rotate(-1deg) scale(1, 1);
+        }
+        14%,
+        18% {
+          transform: translate(-0.9px, 0.5px) rotate(-1deg) scale(1, 1);
+        }
+        19%,
+        23% {
+          transform: translate(-0.1px, 0.5px) rotate(-1deg) scale(1, 1);
+        }
+        24%,
+        28% {
+          transform: translate(0.7px, 0.5px) rotate(-1deg) scale(1, 1);
+        }
+        29%,
+        33% {
+          transform: translate(1.5px, 0.5px) rotate(-1deg) scale(1, 1);
+        }
+        35%,
+        39% {
+          transform: translate(-1.7px, 1px) rotate(-1deg) scale(1, 1);
+        }
+        40%,
+        44% {
+          transform: translate(-0.8px, 1px) rotate(-1deg) scale(1, 1);
+        }
+        45%,
+        49% {
+          transform: translate(0.1px, 1px) rotate(-1deg) scale(1, 1);
+        }
+        50%,
+        53% {
+          transform: translate(1px, 1px) rotate(-1deg) scale(1, 1);
+          animation-timing-function: ease-in-out;
+        }
+        59%,
+        72% {
+          transform: translate(1.4px, -1.1px) rotate(3.5deg) scale(1.02, 1.02);
+          animation-timing-function: cubic-bezier(0.3, 0, 0.2, 1.3);
+        }
+        75% {
+          transform: translate(0.2px, -0.3px) rotate(0deg) scale(1.05, 1.05);
+        }
+        77% {
+          transform: translate(0.2px, -1px) rotate(0deg) scale(0.98, 1.07);
+        }
+        79% {
+          transform: translate(0.2px, -0.2px) rotate(0deg) scale(1.07, 0.99);
+        }
+        81%,
+        88% {
+          transform: translate(0.2px, -0.3px) rotate(0deg) scale(1.05, 1.05);
+          animation-timing-function: ease-in-out;
+        }
+      }
+
+      @keyframes eyes-study-b {
+        0%,
+        4%,
+        96%,
+        100% {
+          transform: translate(0, 0) rotate(0deg) scale(1, 1);
+          animation-timing-function: ease-in-out;
+        }
+        10%,
+        24% {
+          transform: translate(-1.3px, -1.1px) rotate(-3.5deg) scale(1, 1);
+        }
+        26%,
+        33% {
+          transform: translate(0.6px, 0.8px) rotate(-1deg) scale(1.03, 1.03);
+        }
+        35%,
+        41% {
+          transform: translate(1.7px, 0.2px) rotate(-1deg) scale(1.03, 1.03);
+        }
+        43%,
+        46.5% {
+          transform: translate(-1.6px, 0.9px) rotate(0deg) scale(1.03, 1.03);
+        }
+        47.5%,
+        51% {
+          transform: translate(-0.8px, 0.9px) rotate(0deg) scale(1.03, 1.03);
+        }
+        52%,
+        55.5% {
+          transform: translate(0, 0.9px) rotate(0deg) scale(1.03, 1.03);
+        }
+        56.5%,
+        60% {
+          transform: translate(0.8px, 0.9px) rotate(0deg) scale(1.03, 1.03);
+        }
+        61%,
+        64% {
+          transform: translate(1.6px, 0.9px) rotate(0deg) scale(1.03, 1.03);
+          animation-timing-function: cubic-bezier(0.3, 0, 0.2, 1.3);
+        }
+        66.5%,
+        72% {
+          transform: translate(0, -0.3px) rotate(0deg) scale(1.05, 1.05);
+        }
+        74% {
+          transform: translate(0, 0.5px) rotate(0deg) scale(1.05, 1.05);
+        }
+        76%,
+        78% {
+          transform: translate(0, -0.3px) rotate(0deg) scale(1.05, 1.05);
+        }
+        81%,
+        89% {
+          transform: translate(-1.2px, 0.7px) rotate(2deg) scale(1.02, 1.02);
+          animation-timing-function: ease-in-out;
+        }
+      }
+
+      @keyframes eyes-study-c {
+        0%,
+        4%,
+        94%,
+        100% {
+          transform: translate(0, 0) rotate(0deg) scale(1, 1);
+          animation-timing-function: ease-in-out;
+        }
+        7%,
+        11% {
+          transform: translate(-1.6px, 0.4px) rotate(2.5deg) scale(1.02, 1.02);
+        }
+        12%,
+        15.5% {
+          transform: translate(-0.7px, 0.4px) rotate(2.5deg) scale(1.02, 1.02);
+        }
+        16.5%,
+        20% {
+          transform: translate(0.2px, 0.4px) rotate(2.5deg) scale(1.02, 1.02);
+        }
+        21%,
+        24.5% {
+          transform: translate(1.1px, 0.4px) rotate(2.5deg) scale(1.02, 1.02);
+        }
+        26.5%,
+        30% {
+          transform: translate(-1.6px, 1px) rotate(2.5deg) scale(1.02, 1.02);
+        }
+        31%,
+        34.5% {
+          transform: translate(-0.6px, 1px) rotate(2.5deg) scale(1.02, 1.02);
+        }
+        35.5%,
+        39% {
+          transform: translate(0.4px, 1px) rotate(2.5deg) scale(1.02, 1.02);
+        }
+        41%,
+        47% {
+          transform: translate(1.8px, -0.6px) rotate(1deg) scale(1, 1);
+        }
+        49% {
+          transform: translate(0, -0.3px) rotate(0deg) scale(1.04, 1.04);
+        }
+        51% {
+          transform: translate(0, -1.1px) rotate(0deg) scale(0.97, 1.07);
+        }
+        53% {
+          transform: translate(0, -0.2px) rotate(0deg) scale(1.06, 0.98);
+        }
+        55%,
+        60% {
+          transform: translate(0, -0.3px) rotate(0deg) scale(1.04, 1.04);
+          animation-timing-function: ease-in-out;
+        }
+        66%,
+        82% {
+          transform: translate(1.2px, -1.2px) rotate(4deg) scale(1, 1);
+        }
+        84%,
+        90% {
+          transform: translate(-1px, 0.8px) rotate(1deg) scale(1, 1);
+          animation-timing-function: ease-in-out;
+        }
+      }
+
+      @keyframes eyes-study-d {
+        0%,
+        8%,
+        92%,
+        100% {
+          transform: translate(0, 0) rotate(0deg) scale(1, 1);
+        }
+        10%,
+        20% {
+          transform: translate(1.5px, 0.6px) rotate(0deg) scale(1.03, 1.03);
+        }
+        22%,
+        28% {
+          transform: translate(-0.8px, 0.9px) rotate(0deg) scale(1.03, 1.03);
+          animation-timing-function: ease-in-out;
+        }
+        34%,
+        48% {
+          transform: translate(-1.4px, -1.1px) rotate(-3.5deg) scale(1, 1);
+        }
+        50%,
+        53.5% {
+          transform: translate(-1.7px, 0.6px) rotate(-1deg) scale(1.02, 1.02);
+        }
+        54.5%,
+        58% {
+          transform: translate(-0.9px, 0.6px) rotate(-1deg) scale(1.02, 1.02);
+        }
+        59%,
+        62.5% {
+          transform: translate(-0.1px, 0.6px) rotate(-1deg) scale(1.02, 1.02);
+        }
+        63.5%,
+        67% {
+          transform: translate(0.7px, 0.6px) rotate(-1deg) scale(1.02, 1.02);
+        }
+        68%,
+        71% {
+          transform: translate(1.5px, 0.6px) rotate(-1deg) scale(1.02, 1.02);
+          animation-timing-function: cubic-bezier(0.3, 0, 0.2, 1.3);
+        }
+        73.5% {
+          transform: translate(0.3px, -0.3px) rotate(0deg) scale(1.05, 1.05);
+        }
+        75.5% {
+          transform: translate(0.3px, 0.4px) rotate(0deg) scale(1.05, 1.05);
+        }
+        77.5%,
+        86% {
+          transform: translate(0.3px, -0.2px) rotate(0deg) scale(1.05, 1.05);
+          animation-timing-function: ease-in-out;
+        }
+      }
+
+      @keyframes eyes-focus-a {
+        0%,
+        26%,
+        76%,
+        100% {
+          transform: scale(1, 1);
+        }
+        40%,
+        62% {
+          transform: scale(1.03, 0.8);
+        }
+      }
+
+      @keyframes eyes-focus-b {
+        0%,
+        14%,
+        58%,
+        72%,
+        86%,
+        100% {
+          transform: scale(1, 1);
+        }
+        26%,
+        48% {
+          transform: scale(1.03, 0.82);
+        }
+        76% {
+          transform: scale(1.07, 0.92);
+        }
+        80% {
+          transform: scale(0.95, 1.06);
+        }
+      }
+
+      @keyframes eyes-focus-c {
+        0%,
+        8%,
+        30%,
+        40%,
+        74%,
+        84%,
+        94%,
+        100% {
+          transform: scale(1, 1);
+        }
+        16%,
+        24% {
+          transform: scale(1.02, 0.86);
+        }
+        48%,
+        54%,
+        60%,
+        66% {
+          transform: scale(1.04, 0.76);
+        }
+        57% {
+          transform: scale(1.04, 0.82);
+        }
+        87% {
+          transform: scale(1.06, 0.93);
+        }
+        91% {
+          transform: scale(0.96, 1.05);
+        }
+      }
+
+      @keyframes blink {
+        0%,
+        92%,
+        100% {
+          transform: scaleY(1);
+        }
+        95% {
+          transform: scaleY(0.1);
+        }
+      }
+
+      @keyframes blink-twice {
+        0%,
+        86%,
+        92%,
+        100% {
+          transform: scaleY(1);
+        }
+        89%,
+        95% {
+          transform: scaleY(0.1);
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <!-- Os gradientes do sinal de trabalhando (a estrela pulsar), usados por todas as cópias dele. -->
+    <svg width="0" height="0" style="position: absolute; color: #ff7a2f" aria-hidden="true">
+      <defs>
+        <radialGradient id="sign-halo">
+          <stop offset="0" stop-color="currentColor" stop-opacity="0.9" />
+          <stop offset="0.45" stop-color="currentColor" stop-opacity="0.3" />
+          <stop offset="1" stop-color="currentColor" stop-opacity="0" />
+        </radialGradient>
+        <linearGradient
+          id="sign-beam"
+          gradientUnits="userSpaceOnUse"
+          x1="1.8"
+          x2="12"
+          y1="0"
+          y2="0"
+        >
+          <stop offset="0" stop-color="currentColor" stop-opacity="1" />
+          <stop offset="1" stop-color="currentColor" stop-opacity="0" />
+        </linearGradient>
+      </defs>
+    </svg>
+
+    <!-- O fundo do app: o pulsar em ASCII, atrás de tudo. -->
+    <div class="sky" data-sky aria-hidden="true"></div>
+
+    <!-- O carregamento. -->
+    <div class="boot" data-preloader aria-hidden="true">
+      <svg viewBox="0 0 32 32">
+        <path
+          d="M15 1 Q16.1 9.85 25 10.5 Q17.6 13.47 15 31 Q12.86 15.07 7 16.5 Q14.09 10.52 15 1 Z"
+        />
+      </svg>
+      <pre class="boot__bar" data-preloader-bar>[                            ]</pre>
+      <span class="mono" data-preloader-line>subindo o servidor</span>
+    </div>
+
+    <!-- A barra de título. -->
+    <header class="titlebar">
+      <a class="brand" href="#inicio">
+        <svg viewBox="0 0 32 32" aria-hidden="true">
+          <path
+            d="M15 1 Q16.1 9.85 25 10.5 Q17.6 13.47 15 31 Q12.86 15.07 7 16.5 Q14.09 10.52 15 1 Z"
+          />
+        </svg>
+        Verbo ADE
+      </a>
+      <span class="context" aria-hidden="true">
+        <svg class="sign" viewBox="-12 -12 24 24">
+          <circle class="sign__flash" fill="url(#sign-halo)" r="8" />
+          <g class="sign__spin">
+            <g transform="rotate(-30)">
+              <g fill="none" stroke="currentColor" stroke-opacity="0.4" stroke-width="0.5">
+                <ellipse cy="-2.6" rx="4.6" ry="2.6" />
+                <ellipse cy="2.6" rx="4.6" ry="2.6" />
+              </g>
+              <path d="M1.8 -0.7 L12 -3.2 Q13 0 12 3.2 L1.8 0.7 Z" fill="url(#sign-beam)" />
+              <path
+                d="M1.8 -0.7 L12 -3.2 Q13 0 12 3.2 L1.8 0.7 Z"
+                fill="url(#sign-beam)"
+                transform="rotate(180)"
+              />
+            </g>
+          </g>
+          <circle fill="currentColor" r="2.6" />
+          <circle class="sign__flash" fill="#fff" r="1.4" />
+        </svg>
+        <span class="mono" data-chapter-glyph>.</span>
+        <span data-chapter-name>Início</span>
+      </span>
+      <span class="titlebar__grip"></span>
+      <a class="quiet" href="https://github.com/JPDovale/verbo-ade">GitHub</a>
+      <a class="get" href="https://github.com/JPDovale/verbo-ade/releases/latest">Baixar</a>
+    </header>
+
+    <!-- A barra de atividades: um capítulo por caractere da rampa, do mais leve ao mais denso. -->
+    <nav class="rail" aria-label="Capítulos">
+      <a href="#inicio" data-label="Início" aria-label="Início"
+        ><span aria-hidden="true">.</span></a
+      >
+      <a href="#tese" data-label="A tese" aria-label="A tese"><span aria-hidden="true">:</span></a>
+      <a href="#isolamento" data-label="Isolamento" aria-label="Isolamento"
+        ><span aria-hidden="true">;</span></a
+      >
+      <a href="#repositorio" data-label="No repositório" aria-label="No repositório"
+        ><span aria-hidden="true">+</span></a
+      >
+      <a href="#linha" data-label="A linha de produção" aria-label="A linha de produção"
+        ><span aria-hidden="true">*</span></a
+      >
+      <a href="#evals" data-label="Evals" aria-label="Evals"><span aria-hidden="true">x</span></a>
+      <a href="#testes" data-label="A fila de testes" aria-label="A fila de testes"
+        ><span aria-hidden="true">%</span></a
+      >
+      <a href="#caixa" data-label="Também na caixa" aria-label="Também na caixa"
+        ><span aria-hidden="true">#</span></a
+      >
+      <span class="rail__spacer"></span>
+      <a href="#instalar" data-label="Instalar" aria-label="Instalar"
+        ><span aria-hidden="true">@</span></a
+      >
+    </nav>
+
+    <main>
+      <!-- 1. Início -->
+      <section class="chapter hero" id="inicio" data-chapter data-name="Início" data-glyph=".">
+        <div class="hero__copy" data-hero-copy>
+          <p class="kicker" data-intro><b>.</b> Agentic Development Environment · alpha</p>
+          <h1 data-hero-title>Palavras são tudo<br /><span class="hot">que você precisa.</span></h1>
+          <p class="lead" data-intro>
+            Descreva a tarefa. Os agentes do Verbo ADE implementam, sobem a aplicação e testam,
+            <strong>cada um numa worktree e num sandbox só dele</strong>, e o trabalho só termina
+            quando passa por evals que eles não podem pular.
+          </p>
+          <div class="actions" data-intro>
+            <a class="btn btn--primary" href="https://github.com/JPDovale/verbo-ade/releases/latest"
+              >Baixar o alpha</a
+            >
+            <a class="btn" href="https://github.com/JPDovale/verbo-ade">Ver no GitHub</a>
+          </div>
+        </div>
+        <div class="hero__foot" data-intro>
+          <dl class="facts mono">
+            <div>
+              <dt>worktree</dt>
+              <dd>só dele</dd>
+            </div>
+            <div>
+              <dt>sandbox</dt>
+              <dd>só dele</dd>
+            </div>
+            <div>
+              <dt>evals</dt>
+              <dd>que ele não pula</dd>
+            </div>
+          </dl>
+        </div>
+        <div class="scope" data-intro>
+          <i aria-hidden="true"></i><i aria-hidden="true"></i><i aria-hidden="true"></i>
+          <div class="monitor">
+            <svg viewBox="0 0 96 32" aria-hidden="true"><path data-pulse /></svg>
+            <button
+              class="pause"
+              type="button"
+              data-motion
+              aria-label="Pausar animações"
+              title="Pausar animações"
+              hidden
+            >
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path data-motion-icon d="M9 6v12M15 6v12" />
+              </svg>
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- 2. A tese -->
+      <section class="chapter thesis" id="tese" data-chapter data-name="A tese" data-glyph=":">
+        <div class="wrap">
+          <p class="kicker"><b>:</b> A tese</p>
+          <p class="thesis__text" data-scrub-words>
+            Toda ferramenta agêntica dá ao agente uma worktree. O Verbo começa aí e
+            <em>vai até o fim</em>: o agente que escreve o código também sobe a aplicação da própria
+            cópia, com <em>portas, containers e dados só dele</em>, roda os testes, confere o
+            resultado num navegador de verdade e tem o trabalho verificado por
+            <em>checagens que ele não pode pular</em>.
+          </p>
+          <div data-reveal>
+            <p class="thesis__after" data-reveal-item>
+              Muitos desses fluxos rodam lado a lado na mesma máquina, sem nunca tocar uns nos
+              outros. Nem em você.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <!-- 3. Isolamento -->
+      <section
+        class="chapter scene"
+        id="isolamento"
+        data-chapter
+        data-name="Isolamento"
+        data-glyph=";"
+      >
+        <div class="wrap">
+          <div class="scene__pin" data-pin>
+            <div class="head" data-reveal>
+              <p class="kicker" data-reveal-item><b>;</b> Isolamento, de ponta a ponta</p>
+              <h2 data-split-reveal>Um céu inteiro para cada estrela.</h2>
+              <p class="lead" data-reveal-item>
+                Um agente numa tarefa não edita arquivos numa pasta separada e pronto. Ele é dono de
+                um ambiente completo, que roda.
+              </p>
+            </div>
+
+            <pre class="trunk" data-trunk aria-hidden="true"></pre>
+
+            <div class="cells" data-cells>
+              <article
+                class="tile cell"
+                data-cell
+                data-branch="verbo/revogar-chaves-de-api"
+                data-id="3fa9"
+                data-ports="24117,24118,24119"
+                style="--agent: var(--m-blue)"
+              >
+                <header class="tile__head">
+                  <span class="face" data-agent="rigel" aria-hidden="true"></span>
+                  <span class="cell__who">rigel</span>
+                  <span class="grow">implementa</span>
+                  <span class="state" data-state
+                    ><i class="dot dot--on"></i><span>no ar</span></span
+                  >
+                </header>
+                <div
+                  class="cell__sky star"
+                  data-star
+                  data-scale="1"
+                  data-time="3.4"
+                  data-size="5.6"
+                  aria-hidden="true"
+                ></div>
+                <dl class="spec mono">
+                  <div class="spec__row">
+                    <dt>worktree</dt>
+                    <dd data-f="worktree">verbo/revogar-chaves-de-api</dd>
+                  </div>
+                  <div class="spec__row">
+                    <dt>setup</dt>
+                    <dd data-f="setup">[##########] pnpm install</dd>
+                  </div>
+                  <div class="spec__row">
+                    <dt>PORT</dt>
+                    <dd data-f="p0">24117 responde</dd>
+                  </div>
+                  <div class="spec__row">
+                    <dt>API_PORT</dt>
+                    <dd data-f="p1">24118 /health 200</dd>
+                  </div>
+                  <div class="spec__row">
+                    <dt>postgres</dt>
+                    <dd data-f="p2">24119 app_3fa9</dd>
+                  </div>
+                  <div class="spec__row">
+                    <dt>compose</dt>
+                    <dd data-f="compose">verbo-3fa9</dd>
+                  </div>
+                </dl>
+              </article>
+
+              <article
+                class="tile cell"
+                data-cell
+                data-branch="verbo/filtro-de-datas"
+                data-id="b27c"
+                data-ports="26840,26841,26842"
+                style="--agent: var(--m-pink)"
+              >
+                <header class="tile__head">
+                  <span class="face" data-agent="vega" aria-hidden="true"></span>
+                  <span class="cell__who">vega</span>
+                  <span class="grow">confere a tela</span>
+                  <span class="state" data-state
+                    ><i class="dot dot--on"></i><span>no ar</span></span
+                  >
+                </header>
+                <div
+                  class="cell__sky star"
+                  data-star
+                  data-scale="1"
+                  data-time="9.1"
+                  data-size="5.6"
+                  aria-hidden="true"
+                ></div>
+                <dl class="spec mono">
+                  <div class="spec__row">
+                    <dt>worktree</dt>
+                    <dd data-f="worktree">verbo/filtro-de-datas</dd>
+                  </div>
+                  <div class="spec__row">
+                    <dt>setup</dt>
+                    <dd data-f="setup">[##########] pnpm install</dd>
+                  </div>
+                  <div class="spec__row">
+                    <dt>PORT</dt>
+                    <dd data-f="p0">26840 responde</dd>
+                  </div>
+                  <div class="spec__row">
+                    <dt>API_PORT</dt>
+                    <dd data-f="p1">26841 /health 200</dd>
+                  </div>
+                  <div class="spec__row">
+                    <dt>postgres</dt>
+                    <dd data-f="p2">26842 app_b27c</dd>
+                  </div>
+                  <div class="spec__row">
+                    <dt>compose</dt>
+                    <dd data-f="compose">verbo-b27c</dd>
+                  </div>
+                </dl>
+              </article>
+
+              <article
+                class="tile cell"
+                data-cell
+                data-branch="verbo/exportar-csv"
+                data-id="e810"
+                data-ports="29305,29306,29307"
+                style="--agent: var(--m-violet)"
+              >
+                <header class="tile__head">
+                  <span class="face" data-agent="altair" aria-hidden="true"></span>
+                  <span class="cell__who">altair</span>
+                  <span class="grow">revisa</span>
+                  <span class="state" data-state
+                    ><i class="dot dot--on"></i><span>no ar</span></span
+                  >
+                </header>
+                <div
+                  class="cell__sky star"
+                  data-star
+                  data-scale="1"
+                  data-time="14.8"
+                  data-size="5.6"
+                  aria-hidden="true"
+                ></div>
+                <dl class="spec mono">
+                  <div class="spec__row">
+                    <dt>worktree</dt>
+                    <dd data-f="worktree">verbo/exportar-csv</dd>
+                  </div>
+                  <div class="spec__row">
+                    <dt>setup</dt>
+                    <dd data-f="setup">[##########] pnpm install</dd>
+                  </div>
+                  <div class="spec__row">
+                    <dt>PORT</dt>
+                    <dd data-f="p0">29305 responde</dd>
+                  </div>
+                  <div class="spec__row">
+                    <dt>API_PORT</dt>
+                    <dd data-f="p1">29306 /health 200</dd>
+                  </div>
+                  <div class="spec__row">
+                    <dt>postgres</dt>
+                    <dd data-f="p2">29307 app_e810</dd>
+                  </div>
+                  <div class="spec__row">
+                    <dt>compose</dt>
+                    <dd data-f="compose">verbo-e810</dd>
+                  </div>
+                </dl>
+              </article>
+            </div>
+
+            <p class="scene__foot mono" data-scene-foot>
+              portas <b>20000-31999</b> · uma reserva só, no servidor · dois sandboxes nunca
+              escolhem a mesma
+            </p>
+          </div>
+
+          <div class="pillars" data-reveal>
+            <div data-reveal-item>
+              <h3 data-n="01">Worktree e branch próprias</h3>
+              <p>
+                Criadas a partir da branch base do projeto, em
+                <span class="mono">verbo/&lt;tarefa&gt;</span>. É onde a tarefa trabalha, do
+                primeiro arquivo ao pull request.
+              </p>
+            </div>
+            <div data-reveal-item>
+              <h3 data-n="02">Um sandbox que o próprio agente sobe</h3>
+              <p>
+                A aplicação sobe da worktree, como a receita do projeto manda, e o agente só a
+                recebe de volta quando cada serviço responde ao health check.
+              </p>
+            </div>
+            <div data-reveal-item>
+              <h3 data-n="03">Nada compartilhado por acidente</h3>
+              <p>
+                Portas reescritas onde aparecem, um projeto de
+                <span class="mono">docker compose</span>, containers e banco só dele. Credenciais de
+                provedor e de git ficam fora do ambiente da aplicação.
+              </p>
+            </div>
+            <div data-reveal-item>
+              <h3 data-n="04">Paralelo por desenho, dentro de limites</h3>
+              <p>
+                Um limite por projeto e uma fila decidem quantos sandboxes rodam ao mesmo tempo na
+                máquina. Os que ninguém usa são limpos sozinhos.
+              </p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 4. No repositório -->
+      <section
+        class="chapter"
+        id="repositorio"
+        data-chapter
+        data-name="No repositório"
+        data-glyph="+"
+      >
+        <div class="wrap">
+          <div class="head" data-reveal>
+            <p class="kicker" data-reveal-item><b>+</b> Versionado com o projeto</p>
+            <h2 data-split-reveal>O fluxo mora no repositório.</h2>
+            <p class="lead" data-reveal-item>
+              O jeito como o trabalho de um projeto é feito fica no projeto, sob git, ao lado do
+              código. O time inteiro roda os mesmos agentes, com os mesmos prompts e o mesmo passo a
+              passo, revisados por pull request como qualquer outro código.
+            </p>
+          </div>
+
+          <div class="repo" data-reveal>
+            <div class="tile" data-reveal-item="plain">
+              <div class="tile__head">
+                <span class="mono">seu-projeto/</span>
+                <span class="grow">sob git, ao lado do código</span>
+              </div>
+              <pre class="code tree">
+seu-projeto/
+  <b>.verbo/</b>
+    verbo.yaml       <i>a branch base</i>
+    sandbox.yaml     <i>como a aplicação roda isolada</i>
+    agents/&lt;nome&gt;/   <i>prompt, modelo, ferramentas e evals</i>
+    rooms/&lt;nome&gt;/    <i>como um grupo trabalha junto</i>
+    triggers/        <i>quando os agentes rodam sozinhos</i>
+  src/
+  package.json</pre>
+            </div>
+
+            <div class="tile" data-reveal-item="plain" data-files>
+              <div class="tabs" role="tablist" aria-label="Arquivos da pasta .verbo">
+                <button
+                  type="button"
+                  role="tab"
+                  id="tab-sandbox"
+                  aria-controls="file-sandbox"
+                  aria-selected="true"
+                >
+                  sandbox.yaml
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  id="tab-agent"
+                  aria-controls="file-agent"
+                  aria-selected="false"
+                >
+                  agents/rigel/agent.md
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  id="tab-triggers"
+                  aria-controls="file-triggers"
+                  aria-selected="false"
+                >
+                  triggers/
+                </button>
+              </div>
+              <div class="panels">
+                <div role="tabpanel" id="file-sandbox" aria-labelledby="tab-sandbox">
+                  <pre class="code" data-yaml>
+# .verbo/sandbox.yaml
+setup:
+  - pnpm install
+seed:
+  - pnpm --filter api db:reset
+run: pnpm dev
+ports:
+  - env: PORT
+    open: true
+    default: 3333
+  - env: API_PORT
+    health: /health
+env:
+  DATABASE_URL: postgres://localhost:5432/app_${SANDBOX_ID}
+copy:
+  - .env
+compose:
+  - apps/api/docker-compose.yml
+tests:
+  parallel: 2
+  suites:
+    - id: unit
+      run: pnpm --filter api test
+    - id: e2e
+      run: pnpm --filter api test:e2e</pre>
+                </div>
+                <div role="tabpanel" id="file-agent" aria-labelledby="tab-agent">
+                  <pre class="code" data-yaml>
+# .verbo/agents/rigel/agent.md
+---
+name: Implementador
+codename: Rigel
+avatar:
+  icon: terminal
+  color: blue
+runtime:
+  provider: claude-code
+  effort: xhigh
+  # e o modelo, as permissões e as ferramentas
+evals:
+  - name: Commits na branch
+    script: evals/commits.sh
+  - name: Tipos
+    suite: tipos
+  - name: Lint
+    suite: lint
+  - name: Testes
+    suite: testes
+  # e mais cinco
+attempts: 3
+---
+O prompt do agente, em Markdown.</pre>
+                </div>
+                <div role="tabpanel" id="file-triggers" aria-labelledby="tab-triggers">
+                  <pre class="code" data-yaml>
+# .verbo/triggers/revisao-diaria.yaml
+name: Revisão diária
+agent: vega
+cron: 0 9 * * 1-5
+timezone: America/Sao_Paulo
+
+# .verbo/triggers/revisao-de-prs.yaml
+name: Revisão de pull requests
+agent: revisor
+on: pull-requests
+reviewers:
+  - ana
+  - verbo-bot
+bases:
+  - features</pre>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div data-reveal>
+            <p class="note" data-reveal-item>
+              Ninguém precisa pular entre plataformas nem guardar a própria cópia do "prompt que
+              funciona": abra o projeto e o fluxo validado já está lá.
+              <strong>O que é pessoal</strong> (contas, quais automações rodam na sua máquina) fica
+              fora do repositório.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <!-- 5. A linha de produção -->
+      <section
+        class="chapter"
+        id="linha"
+        data-chapter
+        data-name="A linha de produção"
+        data-glyph="*"
+      >
+        <div class="wrap">
+          <div class="head" data-reveal>
+            <p class="kicker" data-reveal-item><b>*</b> Agentes que delegam</p>
+            <h2 data-split-reveal>Do pedido ao pull request.</h2>
+            <p class="lead" data-reveal-item>
+              Converse com um agente e deixe que ele passe tarefas aos outros. Cada tarefa delegada
+              ganha a própria worktree, sobe o próprio sandbox quando precisa da aplicação rodando e
+              passa pelos próprios evals. Esta é a linha que constrói o próprio Verbo ADE.
+            </p>
+          </div>
+
+          <div data-reveal>
+            <pre
+              class="flow"
+              data-reveal-item
+              aria-hidden="true"
+            >pedido -> <b style="color: var(--m-amber)">polaris</b> -> <b style="color: var(--m-teal)">spica</b> -> <b style="color: var(--m-sky)">deneb</b> -> <b style="color: var(--m-teal)">spica</b> -> <b style="color: var(--m-blue)">rigel</b> -> <b style="color: var(--m-pink)">vega</b> -> <b style="color: var(--m-violet)">altair</b> -> pull request</pre>
+          </div>
+
+          <div class="stack" data-sticky-stack>
+            <article class="card" data-stack-card style="--agent: var(--m-amber)">
+              <div class="card__body">
+                <div class="card__top">
+                  <span class="face face--large" data-agent="polaris" aria-hidden="true"></span>
+                  <div>
+                    <p class="mono">01 / 06 · Orquestrador</p>
+                    <h3><span>Polaris</span></h3>
+                  </div>
+                </div>
+                <p class="card__text">
+                  Leva a tarefa do pedido ao pull request, delegando a cada agente da linha. A
+                  árvore da conversa mostra quem chamou quem.
+                </p>
+                <dl class="mono">
+                  <div>
+                    <dt>chama</dt>
+                    <dd>spica, deneb, rigel, vega, altair</dd>
+                  </div>
+                  <div>
+                    <dt>entrega</dt>
+                    <dd>o pull request, em rascunho</dd>
+                  </div>
+                </dl>
+              </div>
+              <div
+                class="card__sky star"
+                data-star
+                data-scale="0.72"
+                data-time="2.2"
+                data-size="6.4"
+                aria-hidden="true"
+              >
+                <span class="mono">alpha UMi</span>
+              </div>
+            </article>
+
+            <article class="card" data-stack-card style="--agent: var(--m-teal)">
+              <div class="card__body">
+                <div class="card__top">
+                  <span class="face face--large" data-agent="spica" aria-hidden="true"></span>
+                  <div>
+                    <p class="mono">02 / 06 · Triagem</p>
+                    <h3><span>Spica</span></h3>
+                  </div>
+                </div>
+                <p class="card__text">
+                  Confere se o pedido está claro e, nos bugs, se o problema ainda existe na base.
+                  Depois da spec, valida o que foi escrito e o risco.
+                </p>
+                <dl class="mono">
+                  <div>
+                    <dt>entrada</dt>
+                    <dd>o pedido está claro?</dd>
+                  </div>
+                  <div>
+                    <dt>validação</dt>
+                    <dd>a spec e o risco</dd>
+                  </div>
+                </dl>
+              </div>
+              <div
+                class="card__sky star"
+                data-star
+                data-scale="0.72"
+                data-time="7.6"
+                data-size="6.4"
+                aria-hidden="true"
+              >
+                <span class="mono">alpha Vir</span>
+              </div>
+            </article>
+
+            <article class="card" data-stack-card style="--agent: var(--m-sky)">
+              <div class="card__body">
+                <div class="card__top">
+                  <span class="face face--large" data-agent="deneb" aria-hidden="true"></span>
+                  <div>
+                    <p class="mono">03 / 06 · Especificador</p>
+                    <h3><span>Deneb</span></h3>
+                  </div>
+                </div>
+                <p class="card__text">
+                  Escreve a spec da tarefa: o quê, onde e o comportamento esperado. Nenhuma linha de
+                  código.
+                </p>
+                <dl class="mono">
+                  <div>
+                    <dt>entrega</dt>
+                    <dd>a spec, com o Pronto quando</dd>
+                  </div>
+                  <div>
+                    <dt>código</dt>
+                    <dd>nenhum</dd>
+                  </div>
+                </dl>
+              </div>
+              <div
+                class="card__sky star"
+                data-star
+                data-scale="0.72"
+                data-time="12.3"
+                data-size="6.4"
+                aria-hidden="true"
+              >
+                <span class="mono">alpha Cyg</span>
+              </div>
+            </article>
+
+            <article class="card" data-stack-card style="--agent: var(--m-blue)">
+              <div class="card__body">
+                <div class="card__top">
+                  <span class="face face--large" data-agent="rigel" aria-hidden="true"></span>
+                  <div>
+                    <p class="mono">04 / 06 · Implementador</p>
+                    <h3><span>Rigel</span></h3>
+                  </div>
+                </div>
+                <p class="card__text">
+                  Implementa a spec na branch da tarefa. Os evals dele são a bateria completa do
+                  repositório, e ele não termina enquanto ela não passa.
+                </p>
+                <dl class="mono">
+                  <div>
+                    <dt>evals</dt>
+                    <dd>9: os commits e as 8 baterias</dd>
+                  </div>
+                  <div>
+                    <dt>rodadas</dt>
+                    <dd>até 3</dd>
+                  </div>
+                </dl>
+              </div>
+              <div
+                class="card__sky star"
+                data-star
+                data-scale="0.72"
+                data-time="5.1"
+                data-size="6.4"
+                aria-hidden="true"
+              >
+                <span class="mono">beta Ori</span>
+              </div>
+            </article>
+
+            <article class="card" data-stack-card style="--agent: var(--m-pink)">
+              <div class="card__body">
+                <div class="card__top">
+                  <span class="face face--large" data-agent="vega" aria-hidden="true"></span>
+                  <div>
+                    <p class="mono">05 / 06 · Revisor de design</p>
+                    <h3><span>Vega</span></h3>
+                  </div>
+                </div>
+                <p class="card__text">
+                  Quando a tarefa muda o que aparece na tela, sobe a interface no sandbox, confere
+                  as telas no navegador e reprova o que foge dos padrões.
+                </p>
+                <dl class="mono">
+                  <div>
+                    <dt>quando</dt>
+                    <dd>a tarefa muda a tela</dd>
+                  </div>
+                  <div>
+                    <dt>onde</dt>
+                    <dd>no navegador, com o sandbox no ar</dd>
+                  </div>
+                </dl>
+              </div>
+              <div
+                class="card__sky star"
+                data-star
+                data-scale="0.72"
+                data-time="16.4"
+                data-size="6.4"
+                aria-hidden="true"
+              >
+                <span class="mono">alpha Lyr</span>
+              </div>
+            </article>
+
+            <article class="card" data-stack-card style="--agent: var(--m-violet)">
+              <div class="card__body">
+                <div class="card__top">
+                  <span class="face face--large" data-agent="altair" aria-hidden="true"></span>
+                  <div>
+                    <p class="mono">06 / 06 · Revisor</p>
+                    <h3><span>Altair</span></h3>
+                  </div>
+                </div>
+                <p class="card__text">
+                  Revisa a branch da tarefa contra a spec, item por item do Pronto quando. Com as
+                  revisões aprovadas e a bateria passando, o pull request abre.
+                </p>
+                <dl class="mono">
+                  <div>
+                    <dt>contra</dt>
+                    <dd>a spec, item por item</dd>
+                  </div>
+                  <div>
+                    <dt>resultado</dt>
+                    <dd>aprova ou devolve</dd>
+                  </div>
+                </dl>
+              </div>
+              <div
+                class="card__sky star"
+                data-star
+                data-scale="0.72"
+                data-time="10.7"
+                data-size="6.4"
+                aria-hidden="true"
+              >
+                <span class="mono">alpha Aql</span>
+              </div>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <!-- 6. Evals -->
+      <section class="chapter" id="evals" data-chapter data-name="Evals" data-glyph="x">
+        <div class="wrap duo">
+          <div data-reveal>
+            <p class="kicker" data-reveal-item><b>x</b> Verificação determinística</p>
+            <h2 data-split-reveal>Evals que o agente não pode pular.</h2>
+            <p class="lead" data-reveal-item>
+              Cada agente declara os evals dele: scripts versionados com o agente, que decidem
+              quando o trabalho está pronto. Quem roda é a plataforma, não o agente.
+            </p>
+            <ul class="points" data-reveal>
+              <li data-reveal-item>
+                <h3>Todos rodam, em ordem</h3>
+                <p>Quando o agente termina, cada eval roda e o resultado entra na conversa.</p>
+              </li>
+              <li data-reveal-item>
+                <h3>Falhou, trabalha de novo</h3>
+                <p>
+                  O agente recebe a saída da falha e volta ao trabalho, por um número definido de
+                  rodadas.
+                </p>
+              </li>
+              <li data-reveal-item>
+                <h3>Só conta quando passa</h3>
+                <p>
+                  Uma tarefa delegada só é concluída com os evals verdes. O agente sabe que eles
+                  existem, mas não decide pulá-los nem declarar vitória sem eles.
+                </p>
+              </li>
+              <li data-reveal-item>
+                <h3>O que é de uma pessoa, espera a pessoa</h3>
+                <p>
+                  Itens que só alguém pode decidir, como mudar as regras de qualidade, aguardam a
+                  aprovação explícita dela na branch.
+                </p>
+              </li>
+            </ul>
+            <pre class="loop" data-reveal="self" aria-hidden="true">
+agente termina --> evals rodam --> passou? --sim--> concluída
+      ^                               |
+      |                              não
+      +------- saída da falha <-------+</pre>
+          </div>
+
+          <div class="tile sticky" data-reveal="self">
+            <div class="tile__head">
+              <span
+                class="face"
+                data-agent="rigel"
+                style="--agent: var(--m-blue)"
+                aria-hidden="true"
+              ></span>
+              <span>rigel</span>
+              <span class="grow mono">evals · verbo/revogar-chaves-de-api</span>
+              <button class="ghost" type="button" data-replay hidden>Rodar de novo</button>
+            </div>
+            <pre class="term" data-evals>
+<span class="dim">rodada 1 de 3</span>
+  <span class="ok">ok   </span>  Commits na branch
+  <span class="ok">ok   </span>  Política de diff
+  <span class="ok">ok   </span>  Estrutura
+  <span class="ok">ok   </span>  Tipos
+  <span class="bad">falha</span>  Lint               <span class="dim">2 erros</span>
+  <span class="ok">ok   </span>  Formato
+  <span class="ok">ok   </span>  Código morto
+  <span class="ok">ok   </span>  Duplicação
+  <span class="ok">ok   </span>  Testes
+<span class="hot">a saída da falha volta ao agente, e ele trabalha de novo</span>
+
+<span class="dim">rodada 2 de 3</span>
+  <span class="ok">ok   </span>  Commits na branch
+  <span class="ok">ok   </span>  Política de diff
+  <span class="ok">ok   </span>  Estrutura
+  <span class="ok">ok   </span>  Tipos
+  <span class="ok">ok   </span>  Lint
+  <span class="ok">ok   </span>  Formato
+  <span class="ok">ok   </span>  Código morto
+  <span class="ok">ok   </span>  Duplicação
+  <span class="ok">ok   </span>  Testes
+<span class="ok">tarefa concluída: 9 de 9 evals passaram</span></pre>
+          </div>
+        </div>
+      </section>
+
+      <!-- 7. A fila de testes -->
+      <section class="chapter" id="testes" data-chapter data-name="A fila de testes" data-glyph="%">
+        <div class="wrap duo duo--flip">
+          <div class="tile sticky" data-reveal="self">
+            <div class="tile__head">
+              <span class="mono">fila de testes</span>
+              <span class="grow">do projeto, nesta máquina</span>
+              <span class="state"><i class="dot dot--on"></i><span>2 vagas</span></span>
+            </div>
+            <pre class="term" data-queue>
+<span class="dim">tests:</span>
+<span class="dim">  parallel: 2</span>
+
+vaga 1  rigel    <span class="hot">[###########.....]</span>  69%
+vaga 2  altair   <span class="hot">[####............]</span>  25%
+fila    vega, polaris
+<span class="dim">último  deneb    veio do cache, sem ocupar vaga</span></pre>
+          </div>
+
+          <div data-reveal>
+            <p class="kicker" data-reveal-item><b>%</b> Execução e testagem</p>
+            <h2 data-split-reveal>Testar também é isolado.</h2>
+            <p class="lead" data-reveal-item>
+              Num projeto com vários agentes, cada um precisa rodar os próprios testes sem
+              atrapalhar os outros. A receita diz quais são as baterias e quantas execuções rodam ao
+              mesmo tempo.
+            </p>
+            <ul class="points" data-reveal>
+              <li data-reveal-item>
+                <h3>Uma foto do código</h3>
+                <p>
+                  O pedido testa o código como está naquele instante, com o que ainda nem foi
+                  commitado. O que mudar depois não entra na execução.
+                </p>
+              </li>
+              <li data-reveal-item>
+                <h3>Uma vaga, um ambiente</h3>
+                <p>
+                  Cada vaga é uma worktree com portas e containers só dela. A execução começa com
+                  bancos e filas limpos e derruba tudo no fim.
+                </p>
+              </li>
+              <li data-reveal-item>
+                <h3>Fila do projeto, limite da máquina</h3>
+                <p>
+                  As execuções esperam a vez, na ordem de chegada. Uma bateria que já passou com o
+                  mesmo código volta do cache, sem rodar de novo.
+                </p>
+              </li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      <!-- 8. Também na caixa -->
+      <section class="chapter" id="caixa" data-chapter data-name="Também na caixa" data-glyph="#">
+        <div class="wrap">
+          <div class="head" data-reveal>
+            <p class="kicker" data-reveal-item><b>#</b> Também na caixa</p>
+            <h2 data-split-reveal>O resto do fluxo, no mesmo lugar.</h2>
+            <p class="lead" data-reveal-item>
+              O que um agente precisa para trabalhar sozinho por horas, e o que você precisa para
+              confiar no que ele entrega.
+            </p>
+          </div>
+
+          <div class="bento" data-reveal>
+            <article class="tile" data-reveal-item="plain">
+              <pre aria-hidden="true">
+<b>localhost:24117</b>
+  > clicar "Entrar"
+  > ler o console    <i>0 erros</i>
+  > captura          <i>ok</i></pre>
+              <h3>Verificado num navegador de verdade</h3>
+              <p>
+                Um navegador embutido deixa os agentes pilotarem a aplicação rodando: clicar,
+                digitar, ler o console e a rede, tirar capturas.
+              </p>
+            </article>
+
+            <article class="tile" data-reveal-item="plain">
+              <pre aria-hidden="true">
+cron: <b>0 9 * * 1-5</b>
+on:   <b>pull-requests</b>
+      um PR de cada vez,
+      do mais antigo ao mais novo</pre>
+              <h3>Gatilhos</h3>
+              <p>
+                Rode um agente num horário do cron, ou ponha na fila de pull requests para revisar
+                cada PR que abrir. Toda execução começa numa worktree nova, com o contexto limpo.
+              </p>
+            </article>
+
+            <article class="tile" data-reveal-item="plain">
+              <pre aria-hidden="true">
+janela    fechada
+servidor  <i>no ar</i>
+turno     <i>retomado de onde parou</i></pre>
+              <h3>Sempre ligado</h3>
+              <p>
+                Um servidor local sobe com o computador e mantém os fluxos rodando com a janela
+                fechada. Turnos interrompidos por um reboot ou uma queda retomam de onde pararam.
+              </p>
+            </article>
+
+            <article class="tile" data-reveal-item="plain">
+              <pre aria-hidden="true">
+claude-code  <b>[######....]</b>  conta 1
+claude-code  <b>[##........]</b>  conta 2
+codex        <b>[####......]</b>  conta 1</pre>
+              <h3>Claude Code e Codex</h3>
+              <p>
+                Com as contas que você já tem. O uso de tokens aparece por conta, agente, modelo e
+                projeto.
+              </p>
+            </article>
+
+            <article class="tile" data-reveal-item="plain">
+              <pre aria-hidden="true">
+<b data-wave>.:;+*x%#@#%x*+;:..:;+*x%#@#%x*+;:.</b>
+modelo de fala  <i>local</i>
+roda em         <i>sua máquina</i></pre>
+              <h3>Ditado por voz</h3>
+              <p>Com um modelo de fala que roda inteiro na sua máquina.</p>
+            </article>
+
+            <article class="tile" data-reveal-item="plain">
+              <pre aria-hidden="true">
+agents/rigel/<b>agent.md</b>
+rooms/linha-de-producao/<b>room.md</b>
+triggers/revisao-diaria<b>.yaml</b>
+chats/&lt;id&gt;/<b>chat.md</b></pre>
+              <h3>Arquivos simples, sem lock-in</h3>
+              <p>
+                Agentes, salas, chats e configurações são YAML, Markdown e JSON em disco. Os
+                segredos ficam numa pasta privada, separada.
+              </p>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <!-- 9. Instalar -->
+      <section
+        class="chapter install"
+        id="instalar"
+        data-chapter
+        data-name="Instalar"
+        data-glyph="@"
+      >
+        <div class="wrap">
+          <div class="head" data-reveal>
+            <p class="kicker" data-reveal-item><b>@</b> Instalar</p>
+            <h2 data-split-reveal>Comece pelo alpha.</h2>
+            <p class="lead" data-reveal-item>
+              O Verbo ADE é jovem e muda rápido. Espere arestas, e atualizações frequentes: o app
+              procura versões novas sozinho, baixa em segundo plano e instala ao reiniciar.
+            </p>
+          </div>
+
+          <div class="install__grid" data-reveal>
+            <article class="tile" data-reveal-item="plain">
+              <h3>Linux</h3>
+              <span class="mono">verbo-ade-x86_64.AppImage</span>
+              <p>
+                Torne o arquivo executável e rode, ou integre com uma ferramenta como o Gear Lever.
+                Precisa do FUSE 2 (libfuse2, ou libfuse2t64 no Ubuntu 24.04 em diante).
+              </p>
+            </article>
+            <article class="tile" data-reveal-item="plain">
+              <h3>Windows</h3>
+              <span class="mono">verbo-ade-&lt;versão&gt;-setup.exe</span>
+              <p>O instalador, quando a versão tiver um. Experimental.</p>
+            </article>
+          </div>
+
+          <div class="install__go" data-reveal>
+            <a
+              class="btn btn--primary"
+              data-reveal-item
+              href="https://github.com/JPDovale/verbo-ade/releases/latest"
+              >Baixar a última versão</a
+            >
+            <p class="note" data-reveal-item style="margin-top: 0">
+              Para usar os agentes você precisa de uma conta do Claude Code ou do Codex, conectada
+              nas configurações do app.
+            </p>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="foot" data-footer>
+      <div class="wrap">
+        <div class="wordmark" data-wordmark aria-hidden="true"></div>
+        <div class="foot__row">
+          <span>
+            No princípio era o Verbo. Código disponível sob a Verbo ADE License · © 2026 JPDovale
+          </span>
+          <nav aria-label="Links">
+            <a href="https://github.com/JPDovale/verbo-ade">GitHub</a>
+            <a href="https://github.com/JPDovale/verbo-ade/releases">Versões</a>
+            <a href="https://github.com/JPDovale/verbo-ade/tree/HEAD/docs">Documentação</a>
+            <a href="https://github.com/JPDovale/verbo-ade/blob/HEAD/LICENSE">Licença</a>
+          </nav>
+        </div>
+      </div>
+    </footer>
+
+    <!-- A barra de status: o que anda, à esquerda; os limites e o quanto já foi rolado, à direita. -->
+    <div class="statusbar" aria-hidden="true">
+      <span class="running">
+        <svg class="sign" viewBox="-12 -12 24 24">
+          <circle class="sign__flash" fill="url(#sign-halo)" r="8" />
+          <g class="sign__spin">
+            <g transform="rotate(-30)">
+              <g fill="none" stroke="currentColor" stroke-opacity="0.4" stroke-width="0.5">
+                <ellipse cy="-2.6" rx="4.6" ry="2.6" />
+                <ellipse cy="2.6" rx="4.6" ry="2.6" />
+              </g>
+              <path d="M1.8 -0.7 L12 -3.2 Q13 0 12 3.2 L1.8 0.7 Z" fill="url(#sign-beam)" />
+              <path
+                d="M1.8 -0.7 L12 -3.2 Q13 0 12 3.2 L1.8 0.7 Z"
+                fill="url(#sign-beam)"
+                transform="rotate(180)"
+              />
+            </g>
+          </g>
+          <circle fill="currentColor" r="2.6" />
+          <circle class="sign__flash" fill="#fff" r="1.4" />
+        </svg>
+        <span data-running>servidor local no ar</span>
+      </span>
+      <span class="limit mono" data-limit>sandboxes <b>3</b>/8</span>
+      <span class="meter mono" data-meter>[..........] 0%</span>
+    </div>
+
+    <!--
+      GSAP e ScrollTrigger (gsap.com, licença padrão sem custo) e Lenis (MIT), pelo jsDelivr, em versões
+      fixas e com a integridade conferida. Sem eles (sem rede), a página abre parada e inteira.
+    -->
+    <script
+      src="https://cdn.jsdelivr.net/npm/gsap@3.15.1/dist/gsap.min.js"
+      integrity="sha384-3vCAhD+a3BOliP3QqjQINn6ZWiZxoqu0WFxX5ZQZgqekDZuSb1mJBrrLMmu94H8f"
+      crossorigin="anonymous"
+    ></script>
+    <script
+      src="https://cdn.jsdelivr.net/npm/gsap@3.15.1/dist/ScrollTrigger.min.js"
+      integrity="sha384-H2WL1iy/jKQQ7MTHU2hskZKNHTYWWD/KgKE1vCNnaWY8An2ESTh23KN/fTp8XS3j"
+      crossorigin="anonymous"
+    ></script>
+    <script
+      src="https://cdn.jsdelivr.net/npm/lenis@1.3.30/dist/lenis.min.js"
+      integrity="sha384-z+kih++H4MusvnV4RVSUxpzFn/GVoeNl+dnM4RUkmy8lIBvvB4E1q9sINYhS9Bcj"
+      crossorigin="anonymous"
+    ></script>
+    <!-- O script da página. -->
+    <script>
+      (() => {
+        'use strict';
+
+        const doc = document;
+        const root = doc.documentElement;
+        const $ = (selector, scope = doc) => scope.querySelector(selector);
+        const $$ = (selector, scope = doc) => Array.from(scope.querySelectorAll(selector));
+        const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+        const motion =
+          !reduce && typeof gsap !== 'undefined' && typeof ScrollTrigger !== 'undefined';
+        const clamp = (value, low = 0, high = 1) => Math.min(high, Math.max(low, value));
+        const lerp = (from, to, t) => from + (to - from) * t;
+        const ease = (t) => t * t * (3 - 2 * t);
+        const barTop = () => parseFloat(getComputedStyle(root).getPropertyValue('--bar-top')) || 36;
+        const { sin, cos, exp, abs, floor, ceil, round, max, min, sqrt } = Math;
+
+        /** As animações que andam sozinhas (as estrelas, a fila, a onda): o botão do início as pausa. */
+        const play = { on: motion };
+
+        /* ------------------------------------------------------------------------------------------
+         * O pulsar: uma estrela de nêutrons feita de caracteres pequenos e de pontos de luz. A luz
+         * escolhe o caractere, e a projeção mantém as letras na vertical.
+         * ---------------------------------------------------------------------------------------- */
+
+        /** Os caracteres, do mais leve ao mais denso, e depois os traços das linhas do campo. */
+        const RAMP = ' .:;+*x%#@';
+        const CHARS = `${RAMP}-/|\\=~o`;
+        const TAU = Math.PI * 2;
+
+        /**
+         * A luz do Verbo: sete tintas do brilho (da mais apagada à mais quente), três neutras para as
+         * estrelas de longe e a poeira, os tons dos clarões e as cores do corpo da esfera.
+         */
+        const WARM = {
+          inks: [
+            '#ae4018',
+            '#e75313',
+            '#ff7322',
+            '#ff913b',
+            '#ffb06a',
+            '#ffd49a',
+            '#fff6d8',
+            '#9e98a8',
+            '#e9e6e1',
+            '#af8eb1',
+          ],
+          haze: '255,83,12',
+          glow: '255,81,0',
+          pole: '255,110,26',
+          spark: '255,106,28',
+          rim: '255,90,0',
+          sphere: ['#0c0808', '#241008', '#5f2008', '#ca4611'],
+        };
+
+        /** A mesma luz na cor de um agente: escurece para a sombra e clareia até quase branco. */
+        function toneOf(hex) {
+          const value = hex.trim().replace('#', '');
+          const base = [0, 2, 4].map((at) => parseInt(value.slice(at, at + 2), 16));
+          if (value.length !== 6 || base.some(Number.isNaN)) return WARM;
+          const mix = (to, t) => base.map((channel) => round(channel + (to - channel) * t));
+          const css = (color) => `rgb(${color.join(',')})`;
+          const text = (color) => color.join(',');
+          return {
+            inks: [
+              css(mix(0, 0.42)),
+              css(mix(0, 0.16)),
+              css(base),
+              css(mix(255, 0.16)),
+              css(mix(255, 0.36)),
+              css(mix(255, 0.6)),
+              css(mix(255, 0.88)),
+              '#9e98a8',
+              '#e9e6e1',
+              css(mix(255, 0.3)),
+            ],
+            haze: text(mix(0, 0.08)),
+            glow: text(base),
+            pole: text(mix(255, 0.12)),
+            spark: text(mix(255, 0.1)),
+            rim: text(base),
+            sphere: [css(mix(0, 0.95)), css(mix(0, 0.87)), css(mix(0, 0.66)), css(mix(0, 0.24))],
+          };
+        }
+
+        /** Uma fonte de números com semente: as mesmas partículas toda vez, sem sorteio. */
+        function noiseSource(seed) {
+          let state = seed;
+          return () => {
+            state = (Math.imul(1664525, state) + 1013904223) >>> 0;
+            return state / 4294967296;
+          };
+        }
+
+        /**
+         * O alfabeto de uma luz, pintado uma vez por tamanho: uma linha por tinta, uma coluna por
+         * caractere. Devolve quem desenha um caractere num ponto, na tinta e no tamanho pedidos.
+         */
+        function atlasOf(size, res, inks) {
+          const sheet = doc.createElement('canvas');
+          const k = ceil(1.42 * size * res);
+          sheet.width = k * CHARS.length;
+          sheet.height = k * inks.length;
+          const pen = sheet.getContext('2d');
+          pen.font = `520 ${size * res}px "Geist Mono Variable", ui-monospace, monospace`;
+          pen.textAlign = 'center';
+          pen.textBaseline = 'middle';
+          inks.forEach((ink, row) => {
+            pen.fillStyle = ink;
+            for (let i = 1; i < CHARS.length; i += 1)
+              pen.fillText(CHARS[i], (i + 0.5) * k, (row + 0.53) * k);
+          });
+          return (ctx, x, y, id, col, m = 1) => {
+            const p = (k * m) / res;
+            ctx.drawImage(sheet, id * k, col * k, k, k, x - p / 2, y - p / 2, p, p);
+          };
+        }
+
+        /** Um clarão redondo, que se apaga para fora. */
+        function aureole(ctx, x, y, r, color, alpha) {
+          const glow = ctx.createRadialGradient(x, y, 0, x, y, r);
+          glow.addColorStop(0, `rgba(${color},${alpha})`);
+          glow.addColorStop(0.45, `rgba(${color},${alpha * 0.45})`);
+          glow.addColorStop(1, `rgba(${color},0)`);
+          ctx.globalAlpha = 1;
+          ctx.fillStyle = glow;
+          ctx.fillRect(x - r, y - r, 2 * r, 2 * r);
+        }
+
+        /** Os anéis do disco, em raios da estrela. */
+        const RINGS = [
+          1.19, 1.33, 1.51, 1.62, 1.73, 1.8, 1.82, 1.88, 2.05, 2.14, 2.28, 2.36, 2.52, 2.62, 2.79,
+          3.08,
+        ];
+        /** Numa estrela pequena (a de um agente), só alguns anéis: todos juntos virariam um borrão. */
+        const FEW = [1, 4, 6, 9, 11, 13, 15];
+        /** Os quatro pontos de luz que percorrem o disco: o anel de cada um e de onde ele parte. */
+        const SPARKS = [
+          [2.79, 0.72],
+          [2.36, 2.75],
+          [2.62, 4.6],
+          [1.8, 3.4],
+        ];
+
+        /**
+         * O que a rolagem faz com as estrelas: a paralaxe. O céu fica mais longe que a página: a estrela
+         * do fundo sobe mais devagar que o texto ao longo de cada capítulo, as estrelas de longe mais
+         * devagar ainda, e a estrela de cada agente desliza por trás da janela dela. A estrela anda
+         * sempre inteira.
+         */
+        /** O quanto da tela a estrela do fundo sobe ao longo de um capítulo (para cada lado). */
+        const DEPTH = 0.15;
+        /** A fração da rolagem que as estrelas de longe acompanham. */
+        const FAR = 0.06;
+        /** O quanto a estrela de um agente desliza dentro da janela dela. */
+        const WINDOW = 0.26;
+
+        class Star {
+          constructor(host, options) {
+            this.host = host;
+            this.o = {
+              x: 0.5,
+              y: 0.5,
+              zoom: 1,
+              tone: WARM,
+              wide: false,
+              scale: 1,
+              font: 6,
+              seed: 427,
+              time: 0,
+              turn: 0,
+              fade: 0,
+              ...options,
+            };
+            this.canvas = doc.createElement('canvas');
+            host.prepend(this.canvas);
+            this.g = this.canvas.getContext('2d');
+            this.time = this.o.time;
+            this.aimX = 0;
+            this.aimY = 0;
+            // O tempo real em que ela andou (segundos): é ele que marca o pulso, sem a rolagem.
+            this.clock = 0;
+            this.last = 0;
+            this.visible = true;
+            this.stale = true;
+            this.w = 0;
+            this.h = 0;
+          }
+
+          /** Ajusta a tela ao lugar dela, escolhe o tamanho da estrela e da letra e gera as partículas. */
+          fit(force = false) {
+            const w = this.host.clientWidth;
+            const h = this.host.clientHeight;
+            if (!w || !h) return;
+            if (!force && w === this.w && h === this.h) return;
+            const { o } = this;
+            // A estrela do fundo cobre a janela inteira: a densidade da tela tem teto, para não pesar.
+            const dpr = o.wide ? min(2, window.devicePixelRatio || 1, sqrt(4100000 / (w * h))) : 2;
+            this.canvas.width = round(w * dpr);
+            this.canvas.height = round(h * dpr);
+            this.w = w;
+            this.h = h;
+            if (o.wide) {
+              const narrow = w < 900;
+              this.r = narrow ? min(0.194 * w, 0.245 * h) : min(0.102 * w, 0.208 * h);
+              this.font = min(13, max(narrow ? 8.2 : 9.8, this.r * 0.081));
+              this.unit = 1;
+            } else {
+              this.r = o.scale * 0.2 * min(w, h);
+              this.font = max(o.font, this.r * 0.081);
+              this.unit = clamp(this.r / 100, 0.35, 1);
+            }
+            this.glyph = atlasOf(this.font, max(1.5, dpr), o.tone.inks);
+            this.build();
+            this.onFit?.();
+            this.draw();
+          }
+
+          /** As partículas, no espaço da estrela (o raio dela vale 1), com uma semente estável. */
+          build() {
+            const { w, h, r, font } = this;
+            const rand = noiseSource(this.o.seed);
+            // Quanto menor a estrela, menos partículas: a de um agente tem uma fração das do fundo.
+            const lots = r >= 75 ? clamp(r / 135) * 0.64 + 0.36 : 0.716 * (r / 75) ** 1.7;
+            const stars = [];
+            for (let i = 0; i < (w * h) / 1730; i += 1) {
+              const x = rand() * w;
+              const y = rand() * h;
+              const v = rand();
+              const a = rand();
+              const hue = rand();
+              stars.push({
+                x,
+                y,
+                op: 0.15 + 0.62 * a,
+                glyph: v < 0.045 ? 4 : v < 0.075 ? 5 : v < 0.21 ? 1 : 0,
+                col: hue < 0.4 ? 2 : hue < 0.93 ? 7 : 8,
+                size: 0.6 + rand() * 0.94,
+                p: rand() * TAU,
+              });
+            }
+            const dust = [];
+            for (let i = 0; i < 1400 * lots; i += 1) {
+              const a = rand() * TAU;
+              const d = 1.01 + rand() ** 1.8 * 1.96;
+              const v = rand();
+              dust.push({
+                x: cos(a) * d * 1.19,
+                y: sin(a) * d,
+                k: v < 0.09 ? 4 : v < 0.17 ? 2 : v < 0.36 ? 1 : 0,
+                col: rand() < 0.9 ? 2 : 9,
+                p: rand() * TAU,
+                alpha: (0.16 + rand() * 0.74) * (1 - (d - 1) * 0.43),
+              });
+            }
+            // Face visível da esfera. O espaço entre as células acompanha a letra.
+            const core = [];
+            const dx = (font * 0.636) / r;
+            const dy = (font * 0.887) / r;
+            for (let y = -1; y <= 1; y += dy) {
+              for (let x = -1; x <= 1; x += dx) {
+                const d2 = x * x + y * y;
+                if (d2 >= 1) continue;
+                const z = sqrt(1 - d2);
+                core.push({
+                  x,
+                  y,
+                  z,
+                  lon: Math.atan2(x, z),
+                  lat: Math.asin(y),
+                  v: rand(),
+                  j: rand(),
+                });
+              }
+            }
+            const corona = [];
+            for (let i = 0; i < 1200 * lots; i += 1) {
+              const a = rand() * TAU;
+              const d = 1 + (rand() - 0.26) * rand() ** 3 * 0.27;
+              corona.push({
+                x: d * cos(a),
+                y: d * sin(a),
+                p: a,
+                k: rand(),
+                b: rand(),
+                val: rand(),
+              });
+            }
+            const points = [];
+            for (let i = 0; i < 2600 * lots; i += 1) {
+              const v = rand();
+              const d =
+                v < 0.18
+                  ? 1.13 + rand() * 1.87
+                  : v < 0.7
+                    ? 1.81 + (rand() - 0.5) * rand() * 0.41
+                    : 2.34 + (rand() - 0.5) * rand() * 0.57;
+              points.push({
+                d,
+                az: rand() * TAU,
+                p: rand(),
+                wave: rand() - 0.5,
+                j: rand(),
+                s: rand(),
+              });
+            }
+            const jets = [];
+            for (let i = 0; i < 1450 * lots; i += 1) {
+              jets.push({
+                a: rand(),
+                k: rand(),
+                h: rand() * TAU,
+                z: rand(),
+                b: rand(),
+                v: rand(),
+                s: i % 2 ? 1 : -1,
+              });
+            }
+            Object.assign(this, { stars, dust, core, corona, points, jets });
+          }
+
+          draw() {
+            if (!this.w) return;
+            const { g, w, h, r, font, glyph, unit, o } = this;
+            const { tone } = o;
+            const { inks } = tone;
+            const t = this.time;
+            const scroll = o.turn;
+            const xAim = this.aimX;
+            const yAim = this.aimY;
+            const small = unit < 0.8;
+            const thin = small ? 0.5 : 0.68;
+            const grainSize = small ? max(0.62, unit) : 1;
+            // O pulso bate no tempo real: a rolagem adianta o movimento, não o ritmo do clarão.
+            const pulse = o.time + this.clock;
+            const beat = (0.5 + 0.5 * cos(pulse * 1.4)) ** 5;
+            const theta = -0.355 + 0.034 * sin(0.35 * t) + scroll * 0.28 + xAim * 0.045;
+            const s = sin(theta);
+            const c = cos(theta);
+            const incl = 0.3 + 0.055 * sin(t * 0.24) + yAim * 0.055;
+            const back = sqrt(1 - incl * incl);
+            const az = 0.22 * t + 0.9 + scroll * 1.4;
+            const beta = 0.18;
+            // O eixo magnético, inclinado em relação ao de rotação, girando em volta dele.
+            const mpX = sin(beta) * cos(az);
+            const mpY = -cos(beta) * back + sin(beta) * sin(az) * incl;
+            const mpZ = cos(beta) * incl + sin(beta) * sin(az) * back;
+            const pole = Math.atan2(mpX, -mpY);
+            const px = cos(pole);
+            const py = sin(pole);
+            const X = (x, y) => r * (x * c - y * s);
+            const Y = (x, y) => r * (x * s + y * c);
+            // O que cai fora da tela não é desenhado (a estrela do fundo passa capítulos inteiros na borda).
+            let originX = 0;
+            let originY = 0;
+            let zoom = 1;
+            const out = (x, y) => {
+              const ax = originX + x * zoom;
+              const ay = originY + y * zoom;
+              return ax < -18 || ay < -18 || ax > w + 18 || ay > h + 18;
+            };
+            const square = (x, y, col, alpha, side) => {
+              if (out(x, y)) return;
+              g.globalAlpha = clamp(alpha);
+              g.fillStyle = inks[col];
+              g.fillRect(x - side / 2, y - side / 2, side, side);
+            };
+            const pixel = (x, y, col, alpha, side) => square(x, y, col, alpha, side * grainSize);
+            const trace = (x, y, id, col, alpha, size = 1) => {
+              if (alpha <= 0.023 || out(x, y)) return;
+              g.globalAlpha = clamp(alpha);
+              glyph(g, x, y, id, col, size);
+            };
+            const line = (x, y, x2, y2, col, alpha, width) => {
+              g.globalAlpha = clamp(alpha);
+              g.strokeStyle = inks[col];
+              g.lineWidth = width;
+              g.beginPath();
+              g.moveTo(x, y);
+              g.lineTo(x2, y2);
+              g.stroke();
+            };
+
+            g.setTransform(this.canvas.width / w, 0, 0, this.canvas.height / h, 0, 0);
+            g.globalAlpha = 1;
+            g.clearRect(0, 0, w, h);
+            // As estrelas de longe: pontos e, aqui e ali, um caractere.
+            // Perto da estrela algumas viram caracteres; longe dela (onde mora o texto da página), só pontos.
+            const nearX = o.x * w;
+            const nearY = o.y * h;
+            const reach = (r * 4.4 * o.zoom) ** 2;
+            // Com a paralaxe elas sobem devagar com a rolagem, e as que saem por cima voltam por baixo.
+            const drift = o.drift ?? 0;
+            for (const p of this.stars) {
+              const op = p.op * (0.82 + 0.18 * sin(t * 0.7 + p.p));
+              const far = (((p.y - drift) % h) + h) % h;
+              if (p.glyph && (p.x - nearX) ** 2 + (far - nearY) ** 2 < reach)
+                trace(p.x, far, p.glyph, p.col, op, p.size * 0.97);
+              else pixel(p.x, far, p.col, op, p.size);
+            }
+            zoom = o.zoom;
+            originX = o.x * w + xAim * 6;
+            originY = o.y * h + yAim * 5;
+            const scaleX = this.canvas.width / w;
+            const scaleY = this.canvas.height / h;
+            g.setTransform(scaleX * zoom, 0, 0, scaleY * zoom, scaleX * originX, scaleY * originY);
+            aureole(g, 0, 0, r * 3.2, tone.haze, 0.094);
+            aureole(g, 0, 0, r * 1.5, tone.glow, 0.19 + beat * 0.05);
+            for (const p of this.dust) {
+              const x = X(p.x, p.y);
+              const y = Y(p.x, p.y);
+              const alpha = p.alpha * (0.8 + 0.2 * sin(t + p.p));
+              if (p.k) trace(x, y, p.k, p.col, alpha, 0.86);
+              else pixel(x, y, p.col, alpha, 1.15);
+            }
+            // Meridianos do campo magnético. Atrás da estrela, os traços perdem luz.
+            for (let shell = 0; shell < 3; shell += 1) {
+              for (let arc = 0; arc < 9; arc += 1) {
+                const phi = (arc * TAU) / 9 + shell * 0.42 + t * 0.052 + scroll * 0.4;
+                const a = cos(phi);
+                const b = sin(phi);
+                const extent = 1.43 + 0.48 * shell;
+                const steps = ceil(((3.1 + shell * 0.63) * r) / 4.3);
+                const wire = arc % 2 === shell % 2;
+                let lastX = 0;
+                let lastY = 0;
+                let mark = 0;
+                if (wire) g.beginPath();
+                for (let i = 0; i <= steps; i += 1) {
+                  const u = i / steps;
+                  const th = Math.PI * u;
+                  const k = sin(th);
+                  const q = cos(th);
+                  const radial = extent * k * k;
+                  const f = -q * (1 + (1.42 + shell * 0.43) * k);
+                  const across = radial * a;
+                  const along = f * sqrt(1 - mpZ * mpZ) + radial * b * mpZ;
+                  const xx = px * across - py * along;
+                  const yy = py * across + px * along;
+                  const x = X(xx, yy);
+                  const y = Y(xx, yy);
+                  const z = b * radial - f * mpZ;
+                  const alpha =
+                    (z < 0 ? 0.38 : 0.82) *
+                    (1 - 0.17 * shell) *
+                    (0.82 + 0.18 * cos(u * 18 - t * 1.15 + phi * 6));
+                  if (i > 0) {
+                    const stepX = x - lastX;
+                    const stepY = y - lastY;
+                    mark += sqrt(stepX * stepX + stepY * stepY);
+                    if (mark > font * 0.73) {
+                      // O traço acompanha a direção da linha: - / | \
+                      const id =
+                        abs(stepX) > abs(stepY) * 1.9
+                          ? 10
+                          : abs(stepY) > abs(stepX) * 2.7
+                            ? 12
+                            : stepX * stepY < 0
+                              ? 11
+                              : 13;
+                      const head = cos(u * 8 - t * 0.62 + phi * 9 + shell * 3);
+                      trace(
+                        x,
+                        y,
+                        head > 0.96 ? 4 : i % 3 ? 1 : id,
+                        head > 0.94 ? 4 : 2,
+                        alpha * (head > 0.92 ? 1.35 : 0.9),
+                        0.85,
+                      );
+                      mark = 0;
+                    }
+                    if (wire) g.lineTo(x, y);
+                  }
+                  if (wire && i === 0) g.moveTo(x, y);
+                  lastX = x;
+                  lastY = y;
+                }
+                if (wire) {
+                  g.globalAlpha = (b < 0 ? 0.14 : 0.27) * (1 - 0.17 * shell);
+                  g.strokeStyle = inks[2];
+                  g.lineWidth = thin;
+                  g.stroke();
+                }
+              }
+            }
+            // Os jatos se abrem ao se afastar dos polos.
+            for (const sign of [-1, 1]) {
+              const vx = X(py, -px) * sign;
+              const vy = Y(py, -px) * sign;
+              aureole(g, vx * 0.91, vy * 0.91, r * 0.49, tone.pole, 0.42 + beat * 0.19);
+              line(vx * 0.89, vy * 0.89, vx * 3.65, vy * 3.65, 3, 0.33, thin);
+              for (let i = 0; i < 8; i += 1) {
+                const off = (i - 3.5) * 0.01;
+                line(
+                  vx * 0.86 + vy * off,
+                  vy * 0.86 - vx * off,
+                  vx * 2.47 + vy * off * 6,
+                  vy * 2.47 - vx * off * 6,
+                  2,
+                  0.14,
+                  thin * 0.95,
+                );
+              }
+            }
+            for (const m of this.jets) {
+              const p = (m.a + t * (0.041 + 0.034 * m.z)) % 1;
+              const along = 0.82 + p * 2.72;
+              const spread = 0.044 + 0.29 * p;
+              const offset =
+                spread * (m.k - 0.5) * 2 * (0.36 + m.b * 1.88) + sin(along * 9 - t + m.h) * 0.025;
+              const a = m.s * along;
+              const b = m.s * offset;
+              const x = X(a * py + b * px, -a * px + b * py);
+              const y = Y(a * py + b * px, -a * px + b * py);
+              const level =
+                (1 - p) ** 1.47 *
+                (0.45 + m.v * 0.9) *
+                (1.3 - 0.58 * abs(offset / spread)) *
+                (1 + beat * 0.35);
+              const col = level > 1.56 ? 6 : level > 1.14 ? 5 : level > 0.74 ? 3 : 2;
+              if (m.z < 0.5) pixel(x, y, col, level * 0.82, 1 + m.v * 1.05);
+              else
+                trace(
+                  x,
+                  y,
+                  m.v < 0.12 ? 13 : max(1, min(9, floor(7 * level * m.z))),
+                  col,
+                  level,
+                  0.7 + 0.41 * m.b,
+                );
+            }
+            // O disco: os anéis e as partículas que giram neles, a metade de trás e depois a da frente.
+            const disk = (front) => {
+              const from = front ? 0 : Math.PI;
+              RINGS.forEach((d, i) => {
+                if (small && !FEW.includes(i)) return;
+                g.save();
+                g.rotate(theta);
+                g.beginPath();
+                g.ellipse(0, 0, r * d, r * d * incl, 0, from, from + Math.PI);
+                g.strokeStyle = inks[i % 3 === 0 ? 4 : 2];
+                g.lineWidth = i === 6 ? thin * 1.47 : thin;
+                g.globalAlpha =
+                  (front ? 0.64 : 0.34) * (i === 6 || i === 11 ? 1 : 0.46) * (i > 11 ? 0.56 : 1);
+                if (i === 1 || i === 10 || i === 15) g.setLineDash([1, 5]);
+                g.stroke();
+                g.restore();
+              });
+              for (const m of this.points) {
+                const phi = m.az + (t * 0.104) / m.d ** 1.5;
+                const z = sin(phi);
+                if (z >= 0 !== front) continue;
+                const off = (0.13 * m.p + 0.007) * m.wave;
+                const a = m.d * cos(phi);
+                const b = m.d * z * incl + off;
+                const x = X(a, b);
+                const y = Y(a, b);
+                const heat =
+                  clamp((3 - m.d) / 1.1) * (0.8 + 0.25 * cos(phi * 7 + t * 0.44 + m.d * 22));
+                const bright = (0.45 + m.j * 0.75) * (front ? 1 : 0.66) * (0.52 + 0.55 * heat);
+                const col = heat > 0.71 && m.p < 0.3 ? 5 : m.p < 0.49 ? 3 : 2;
+                if (m.s < 0.47) pixel(x, y, col, bright, 1.25 + heat * 0.44);
+                else
+                  trace(
+                    x,
+                    y,
+                    m.j > 0.88 ? 4 : m.p > 0.63 ? 1 : m.j > 0.54 ? 10 : 2,
+                    col,
+                    bright,
+                    0.71 + 0.43 * m.s,
+                  );
+              }
+              SPARKS.forEach(([d, start], i) => {
+                const phi = ((0.16 * t) / (1 + i * 0.16) + start) % TAU;
+                if (phi < Math.PI !== front) return;
+                const x = X(d * cos(phi), incl * d * sin(phi));
+                const y = Y(d * cos(phi), incl * d * sin(phi));
+                aureole(g, x, y, 14 * unit, tone.spark, 0.5);
+                square(x, y, 6, 0.97, 3.1 * unit);
+                line(x - 6 * unit, y, x + 6 * unit, y, 4, 0.95, 0.8 * unit);
+                line(x, y - 6 * unit, x, y + 6 * unit, 4, 0.95, 0.8 * unit);
+              });
+            };
+            disk(false);
+            // Superfície em caracteres, luz lateral e borda quente.
+            g.globalAlpha = 1;
+            g.beginPath();
+            g.arc(0, 0, r, 0, TAU);
+            const sphere = g.createRadialGradient(r * 0.24, r * 0.08, 0, 0, 0, r);
+            sphere.addColorStop(0, tone.sphere[0]);
+            sphere.addColorStop(0.65, tone.sphere[1]);
+            sphere.addColorStop(0.94, tone.sphere[2]);
+            sphere.addColorStop(1, tone.sphere[3]);
+            g.fillStyle = sphere;
+            g.fill();
+            aureole(g, -r * 0.48, -r * 0.47, r * 0.91, tone.rim, 0.24 + beat * 0.12);
+            for (const m of this.core) {
+              const lon = m.lon + t * 0.24;
+              const { lat } = m;
+              const wave = sin(10 * lon + lat * 7 + sin(6 * lat + t * 0.35) * 1.8);
+              const fleck =
+                sin(29 * lat + lon * 4 + wave * 1.9) * 0.09 + sin(lon * 11 + wave + lat * 9) * 0.13;
+              const cap = abs(m.x * mpX + m.y * mpY + m.z * mpZ) ** 9;
+              const light = clamp(
+                0.46 -
+                  0.39 * m.x -
+                  0.26 * m.y -
+                  0.19 * m.z +
+                  0.62 * (1 - m.z) ** 2 +
+                  cap * 0.58 +
+                  fleck +
+                  0.38 * (m.v - 0.5) +
+                  beat * 0.1,
+              );
+              const id = min(9, max(1, floor(light * 9 + m.j)));
+              const col =
+                light > 0.96
+                  ? 6
+                  : light > 0.81
+                    ? 5
+                    : light > 0.7
+                      ? 4
+                      : light > 0.6
+                        ? 3
+                        : light > 0.34
+                          ? 2
+                          : 1;
+              trace(X(m.x, m.y), Y(m.x, m.y), id, col, 0.36 + 0.86 * light, 0.99);
+            }
+            for (const p of this.corona) {
+              const x = X(p.x, p.y);
+              const y = Y(p.x, p.y);
+              const light = clamp(
+                0.66 - 0.29 * p.x - 0.22 * p.y + 0.13 * sin(p.p * 7 + t) + p.val * 0.18,
+              );
+              if (p.b < 0.27) trace(x, y, p.k > 0.68 ? 4 : 1, light > 0.83 ? 5 : 3, light, 0.89);
+              else pixel(x, y, light > 0.91 ? 6 : light > 0.7 ? 4 : 2, light, 1.08 + p.k * 0.84);
+            }
+            disk(true);
+            g.setTransform(scaleX, 0, 0, scaleY, 0, 0);
+            g.globalAlpha = 1;
+            // No início, a estrela some para a esquerda, onde fica o texto.
+            if (o.fade > 0.01) {
+              g.globalCompositeOperation = 'destination-out';
+              const veil = g.createLinearGradient(w * 0.43, 0, w * 0.6, 0);
+              veil.addColorStop(0, `rgba(0,0,0,${o.fade})`);
+              veil.addColorStop(1, 'rgba(0,0,0,0)');
+              g.fillStyle = veil;
+              g.fillRect(0, 0, w * 0.6, h);
+              g.globalCompositeOperation = 'source-over';
+            }
+            this.onDraw?.(pulse);
+          }
+        }
+
+        /* ------------------------------------------------------------------------------------------
+         * O céu: a estrela do fundo, que muda de lugar a cada capítulo, e as estrelas dos agentes.
+         * ---------------------------------------------------------------------------------------- */
+
+        const stars = [];
+        const chapters = $$('[data-chapter]');
+        /** As paradas da estrela do fundo: cada capítulo e, no fim, o rodapé. */
+        const stops = [...chapters, $('[data-footer]')].filter(Boolean);
+        const skyHost = $('[data-sky]');
+        let sky = null;
+
+        /**
+         * Onde a estrela do fundo fica em cada parada: x, y (frações da tela), aproximação, brilho e o
+         * quanto ela se apaga no caminho até ali (para não passar acesa por cima do texto quando troca
+         * de lado).
+         */
+        const VIEWS = {
+          wide: [
+            [0.75, 0.496, 1, 1, 0],
+            [0.97, 0.93, 1.1, 0.6, 0],
+            [0.5, 1.24, 1.15, 0.5, 0.2],
+            [0.985, 0.62, 1, 0.5, 0.5],
+            [-0.12, 0.72, 1, 0.45, 0.9],
+            [1.0, 0.16, 0.95, 0.5, 0.9],
+            [-0.12, 0.3, 1, 0.45, 0.9],
+            [0.86, 0.92, 1, 0.5, 0.6],
+            [1.0, 0.86, 1, 0.45, 0.6],
+            [0.5, 0.35, 0.9, 1, 0.5],
+          ],
+          narrow: [
+            [0.5, 0.25, 1, 0.95, 0],
+            [0.94, 0.9, 1.2, 0.4, 0],
+            [0.5, 1.18, 1.3, 0.4, 0.2],
+            [1.0, 0.2, 1, 0.34, 0.5],
+            [0.0, 0.86, 1, 0.34, 0.9],
+            [1.0, 0.12, 1, 0.34, 0.9],
+            [0.0, 0.16, 1, 0.34, 0.9],
+            [0.9, 0.94, 1, 0.34, 0.6],
+            [1.0, 0.9, 1, 0.34, 0.6],
+            [0.5, 0.3, 1, 0.95, 0.5],
+          ],
+        };
+
+        const view = {
+          now: VIEWS.wide[0].slice(0, 4),
+          intro: motion ? 0 : 1,
+          settled: false,
+        };
+        const seen = { y: -1, height: -1, width: -1, chapter: -1, meter: -1, at: 0 };
+        /** Para onde o ponteiro aponta (de -1 a 1): a estrela do fundo se inclina de leve para ele. */
+        const aim = { x: 0, y: 0 };
+
+        const RUNNING = [
+          'servidor local no ar',
+          'polaris recebeu um pedido',
+          'subindo o sandbox de cada tarefa',
+          'lendo .verbo/sandbox.yaml',
+          'polaris delegou a tarefa à linha',
+          'evals do rigel rodando',
+          'fila de testes andando',
+          'vega confere a tela no navegador',
+          'pull request aberto, em rascunho',
+        ];
+
+        const railLinks = $$('.rail a');
+        const chapterName = $('[data-chapter-name]');
+        const chapterGlyph = $('[data-chapter-glyph]');
+        const runningText = $('[data-running]');
+        const meter = $('[data-meter]');
+        const limit = $('[data-limit]');
+
+        function setChapter(index) {
+          if (index === seen.chapter) return;
+          seen.chapter = index;
+          const chapter = chapters[index];
+          railLinks.forEach((link, at) => {
+            if (at === index) link.setAttribute('aria-current', 'true');
+            else link.removeAttribute('aria-current');
+            link.classList.toggle('is-past', at < index);
+          });
+          if (chapterName) chapterName.textContent = chapter.dataset.name;
+          if (chapterGlyph) chapterGlyph.textContent = chapter.dataset.glyph;
+          if (runningText) runningText.textContent = RUNNING[index] ?? RUNNING[0];
+        }
+
+        function setMeter(progress) {
+          const percent = round(progress * 100);
+          if (percent === seen.meter || !meter) return;
+          seen.meter = percent;
+          const filled = round(progress * 10);
+          meter.innerHTML = `[<b>${'#'.repeat(filled)}</b>${'.'.repeat(10 - filled)}] ${String(percent).padStart(3)}%`;
+        }
+
+        function setSandboxes(count) {
+          if (limit) limit.innerHTML = `sandboxes <b>${count}</b>/8`;
+        }
+
+        /** O capítulo à mostra, o quanto já foi rolado e para onde a estrela do fundo vai. */
+        function track() {
+          const y = window.scrollY;
+          const height = window.innerHeight;
+          const width = window.innerWidth;
+          const moved = y !== seen.y || height !== seen.height || width !== seen.width;
+          if (!moved && view.settled && view.intro >= 1) return;
+          if (moved) seen.at = performance.now();
+          seen.y = y;
+          seen.height = height;
+          seen.width = width;
+          const boxes = stops.map((stop) => stop.getBoundingClientRect());
+          const tops = boxes.map((box) => box.top);
+          let active = 0;
+          chapters.forEach((chapter, index) => {
+            if (tops[index] <= height * 0.5) active = index;
+          });
+          setChapter(active);
+          const most = root.scrollHeight - height;
+          const progress = most > 0 ? clamp(y / most) : 0;
+          setMeter(progress);
+          if (!sky || !motion) return;
+          const views = width < 900 ? VIEWS.narrow : VIEWS.wide;
+          // Paralaxe: do começo ao fim de um capítulo a estrela sobe um pouco, mais devagar que o texto.
+          const lift = (index) => {
+            const span = boxes[index].height + height * 0.3;
+            return DEPTH * (1 - 2 * clamp((height * 0.92 - tops[index]) / span));
+          };
+          const target = views[0].slice(0, 4);
+          target[1] += lift(0);
+          let leaving = 0;
+          for (let index = 1; index < tops.length; index += 1) {
+            const t = ease(clamp((height * 0.72 - tops[index]) / (height * 0.52)));
+            if (index === 1) leaving = t;
+            if (t <= 0) break;
+            const to = views[index].slice(0, 4);
+            to[1] += lift(index);
+            for (let k = 0; k < 4; k += 1) target[k] = lerp(target[k], to[k], t);
+            target[3] *= 1 - views[index][4] * 4 * t * (1 - t);
+          }
+          let gap = 0;
+          for (let k = 0; k < 4; k += 1) {
+            const delta = target[k] - view.now[k];
+            view.now[k] += delta * 0.14;
+            gap = max(gap, abs(delta));
+          }
+          sky.o.x = view.now[0];
+          sky.o.y = view.now[1];
+          sky.o.zoom = view.now[2];
+          view.settled = gap < 0.0015;
+          // A rolagem também gira o eixo da estrela, devagar, da primeira à última tela.
+          sky.o.turn = progress * 1.6;
+          sky.o.drift = y * FAR;
+          sky.o.fade = width < 900 ? 0 : 1 - leaving;
+          if (moved || !view.settled) sky.stale = true;
+          skyHost.style.opacity = (view.now[3] * view.intro).toFixed(3);
+        }
+
+        function frame(now) {
+          requestAnimationFrame(frame);
+          if (doc.hidden) return;
+          track();
+          for (const star of stars) {
+            if (!star.visible || !star.w) continue;
+            // Com a página rolando (ou o ponteiro andando), as estrelas são desenhadas mais vezes: a
+            // rolagem as muda de lugar, e o movimento tem de sair liso.
+            const lively = !view.settled || now - seen.at < 550;
+            const every = star === sky ? 33 : 46;
+            if (now - star.last < (lively ? every : 75)) continue;
+            // Paralaxe: a estrela de um agente fica atrás da janela dela, e desliza quando a janela anda.
+            if (star !== sky && lively) {
+              const box = star.host.getBoundingClientRect();
+              const place = 0.5 - ((box.top + box.height / 2) / window.innerHeight - 0.5) * WINDOW;
+              if (abs(place - star.o.y) > 0.002) star.stale = true;
+              star.o.y = place;
+            }
+            // Pausada, a estrela só é redesenhada quando muda de lugar (a do fundo, ao rolar a página).
+            if (!play.on && !star.stale) continue;
+            if (play.on) {
+              star.clock += min(0.1, (now - star.last) / 1000);
+              star.time = star.o.time + star.clock;
+              if (star === sky) {
+                star.aimX += (aim.x - star.aimX) * 0.09;
+                star.aimY += (aim.y - star.aimY) * 0.09;
+              }
+            }
+            star.last = now;
+            star.stale = false;
+            star.draw();
+          }
+        }
+
+        function fitStars(force = false) {
+          stars.forEach((star) => star.fit(force));
+        }
+
+        function makeStars() {
+          const first = VIEWS[window.innerWidth < 900 ? 'narrow' : 'wide'][0];
+          sky = new Star(skyHost, {
+            x: first[0],
+            y: first[1],
+            zoom: first[2],
+            wide: true,
+            fade: window.innerWidth < 900 ? 0 : 1,
+          });
+          // O tamanho do desenho no início (a esfera, o disco e os jatos), para a mira ficar em volta dele.
+          sky.onFit = () => root.style.setProperty('--star-r', `${round(sky.r * 2.57)}px`);
+          const pulse = $('[data-pulse]');
+          if (pulse) {
+            // O pulso no monitor passa uma vez a cada batida da estrela.
+            sky.onDraw = (time) => {
+              let path = '';
+              for (let x = 0; x <= 96; x += 3) {
+                const t = ((x + time * 21.39) % 96) - 48;
+                const reach = (2 + 13 * exp(-t * t * 0.01)) * (0.72 + 0.28 * cos(t * 0.86));
+                path += `M${x} ${(16 - reach).toFixed(2)}v${(2 * reach).toFixed(2)}`;
+              }
+              pulse.setAttribute('d', path);
+            };
+          }
+          stars.push(sky);
+          if (!motion) root.classList.add('still');
+          const hosts = new Map();
+          $$('[data-star]').forEach((host, index) => {
+            const data = host.dataset;
+            const star = new Star(host, {
+              scale: Number(data.scale) || 1,
+              font: Number(data.size) || 6,
+              time: Number(data.time) || 0,
+              seed: 427 + index * 131,
+              tone: toneOf(getComputedStyle(host).getPropertyValue('--agent')),
+            });
+            star.visible = !motion;
+            stars.push(star);
+            hosts.set(host, star);
+          });
+          if ('IntersectionObserver' in window && motion) {
+            const watcher = new IntersectionObserver(
+              (entries) =>
+                entries.forEach((entry) => {
+                  const star = hosts.get(entry.target);
+                  star.visible = entry.isIntersecting;
+                  star.stale = true;
+                }),
+              { rootMargin: '80px' },
+            );
+            hosts.forEach((star, host) => watcher.observe(host));
+          } else {
+            hosts.forEach((star) => {
+              star.visible = true;
+            });
+          }
+          if ('ResizeObserver' in window) {
+            const sizes = new ResizeObserver(() => fitStars());
+            stars.forEach((star) => sizes.observe(star.host));
+          }
+          window.addEventListener('resize', () => fitStars());
+          if (motion && matchMedia('(pointer: fine)').matches) {
+            window.addEventListener(
+              'pointermove',
+              (event) => {
+                if (event.pointerType !== 'mouse' || !play.on) return;
+                aim.x = (event.clientX / window.innerWidth) * 2 - 1;
+                aim.y = (event.clientY / window.innerHeight) * 2 - 1;
+                seen.at = performance.now();
+              },
+              { passive: true },
+            );
+            doc.documentElement.addEventListener('pointerleave', () => {
+              aim.x = 0;
+              aim.y = 0;
+            });
+          }
+          fitStars();
+        }
+
+        /* ------------------------------------------------------------------------------------------
+         * As peças da página.
+         * ---------------------------------------------------------------------------------------- */
+
+        /** Um número estável tirado do texto: o mesmo agente mexe os olhos sempre do mesmo jeito. */
+        function hashOf(seed) {
+          return Array.from(seed).reduce((hash, char) => (hash * 31 + char.charCodeAt(0)) >>> 0, 7);
+        }
+
+        /** Os jeitos de estudar o trabalho (quatro, cada um em cinco fases: o tempo e o atraso de cada). */
+        const STUDIES = {
+          a: [
+            [9.4, -2.1],
+            [9.8, -6.4],
+            [10.3, -0.7],
+            [10.7, -8.2],
+            [11.2, -4.6],
+          ],
+          b: [
+            [10.1, -5.3],
+            [10.6, -1.2],
+            [11, -8.8],
+            [11.5, -3.4],
+            [11.9, -10.1],
+          ],
+          c: [
+            [10.9, -7.6],
+            [11.3, -2.9],
+            [11.8, -10.4],
+            [12.2, -5.7],
+            [12.7, -0.4],
+          ],
+          d: [
+            [11.6, -9.3],
+            [12.1, -3.8],
+            [12.5, -6.6],
+            [13, -11.2],
+            [13.4, -1.9],
+          ],
+        };
+        const FOCUSES = [
+          ['eyes-focus-a', 5.3, -3.1],
+          ['eyes-focus-b', 6.7, -0.7],
+          ['eyes-focus-c', 8.1, -5.2],
+        ];
+        const BLINKS = [
+          ['blink', 4.6, -0.4],
+          ['blink-twice', 5.8, -2.1],
+          ['blink', 3.4, -1.3],
+          ['blink-twice', 7.1, -3.7],
+        ];
+
+        /**
+         * Os olhos de quem trabalha, como no app: ovais, com a pálpebra de cima baixa. O rosto inteiro
+         * estuda o trabalho (lê, pensa, acha), as pálpebras apertam e soltam, e ele pisca. Cada camada tira
+         * a variante dela de uma fatia do slug do agente, para dois nunca andarem juntos.
+         */
+        function faces() {
+          const eyes =
+            '<svg viewBox="0 0 28 28"><g class="study"><g class="focus"><g class="blink">' +
+            '<path d="M8.15 11.15A2.6 4 0 1 0 13 11.75Z"/><path d="M19.85 11.15A2.6 4 0 1 1 15 11.75Z"/>' +
+            '</g></g></g></svg>';
+          $$('.face').forEach((face) => {
+            face.innerHTML = eyes;
+            if (!motion) return;
+            const hash = hashOf(face.dataset.agent || 'agente');
+            const way = 'abcd'[floor((hash % 20) / 5)];
+            const [time, delay] = STUDIES[way][(hash % 20) % 5];
+            $('.study', face).style.animation =
+              `eyes-study-${way} ${time}s cubic-bezier(0.3, 0, 0.15, 1) ${delay}s infinite`;
+            const [focus, focusTime, focusDelay] = FOCUSES[floor(hash / 20) % FOCUSES.length];
+            $('.focus', face).style.animation =
+              `${focus} ${focusTime}s ease-in-out ${focusDelay}s infinite`;
+            const [blink, blinkTime, blinkDelay] = BLINKS[floor(hash / 60) % BLINKS.length];
+            $('.blink', face).style.animation =
+              `${blink} ${blinkTime}s ease-in-out ${blinkDelay}s infinite`;
+          });
+        }
+
+        /** Parte o texto em palavras (com a máscara, ou soltas), sem perder a marcação de dentro. */
+        function splitWords(element, masked) {
+          const words = [];
+          const walk = (node) => {
+            Array.from(node.childNodes).forEach((child) => {
+              if (child.nodeType === 1 && child.tagName !== 'BR') walk(child);
+              if (child.nodeType !== 3) return;
+              const pieces = doc.createDocumentFragment();
+              child.textContent.split(/(\s+)/).forEach((part) => {
+                if (part === '') return;
+                if (part.trim() === '') {
+                  pieces.appendChild(doc.createTextNode(' '));
+                  return;
+                }
+                const word = doc.createElement('span');
+                word.textContent = part;
+                words.push(word);
+                if (!masked) {
+                  word.className = 'scrub-word';
+                  pieces.appendChild(word);
+                  return;
+                }
+                word.className = 'split-word';
+                const mask = doc.createElement('span');
+                mask.className = 'split-word-mask';
+                mask.appendChild(word);
+                pieces.appendChild(mask);
+              });
+              node.replaceChild(pieces, child);
+            });
+          };
+          walk(element);
+          return words;
+        }
+
+        /** As cores de um YAML, pelo realce de sintaxe do tema. */
+        function highlight() {
+          const safe = (text) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+          const value = (text) => {
+            if (text.trim() === '') return text;
+            if (/^\s*(true|false)\s*$/.test(text)) return `<span class="b">${text}</span>`;
+            if (/^\s*\d+\s*$/.test(text)) return `<span class="n">${text}</span>`;
+            const marked = safe(text).replace(/(\$\{[A-Z_]+\})/g, '<span class="v">$1</span>');
+            return `<span class="s">${marked}</span>`;
+          };
+          $$('[data-yaml]').forEach((pre) => {
+            pre.innerHTML = pre.textContent
+              .split('\n')
+              .map((line) => {
+                if (/^\s*(#|---\s*$)/.test(line)) return `<span class="c">${safe(line)}</span>`;
+                const pair = line.match(/^(\s*(?:-\s+)?)([A-Za-z_][\w.-]*)(:)(\s.*|)$/);
+                if (pair)
+                  return `${pair[1]}<span class="k">${pair[2]}</span>${pair[3]}${value(pair[4])}`;
+                const item = line.match(/^(\s*-\s+)(.*)$/);
+                return item ? item[1] + value(item[2]) : safe(line);
+              })
+              .join('\n');
+          });
+        }
+
+        /** As abas de uma janela: uma à mostra por vez, com as setas do teclado. */
+        function tabs() {
+          $$('[data-files]').forEach((box) => {
+            const buttons = $$('[role="tab"]', box);
+            const select = (chosen, focus) => {
+              buttons.forEach((button) => {
+                const on = button === chosen;
+                button.setAttribute('aria-selected', String(on));
+                button.tabIndex = on ? 0 : -1;
+                const panel = doc.getElementById(button.getAttribute('aria-controls'));
+                panel.toggleAttribute('data-off', !on);
+                panel.setAttribute('aria-hidden', String(!on));
+              });
+              if (focus) chosen.focus();
+            };
+            buttons.forEach((button, index) => {
+              button.addEventListener('click', () => select(button, false));
+              button.addEventListener('keydown', (event) => {
+                const step = { ArrowRight: 1, ArrowLeft: -1 }[event.key];
+                if (!step) return;
+                event.preventDefault();
+                select(buttons[(index + step + buttons.length) % buttons.length], true);
+              });
+            });
+            select(buttons[0], false);
+          });
+        }
+
+        /** Um trabalho que só anda enquanto o lugar dele está na tela, a aba à mostra e nada pausado. */
+        function whileVisible(element, work, every) {
+          let timer = 0;
+          let visible = false;
+          const sync = () => {
+            const on = visible && !doc.hidden;
+            if (on && !timer) {
+              timer = setInterval(() => {
+                if (play.on) work();
+              }, every);
+            }
+            if (!on && timer) {
+              clearInterval(timer);
+              timer = 0;
+            }
+          };
+          new IntersectionObserver(([entry]) => {
+            visible = entry.isIntersecting;
+            sync();
+          }).observe(element);
+          doc.addEventListener('visibilitychange', sync);
+        }
+
+        /** O botão do início: pausa (ou religa) tudo o que anda sozinho na página. */
+        function motionToggle() {
+          const button = $('[data-motion]');
+          const icon = $('[data-motion-icon]');
+          if (!button || !icon || !motion) return;
+          button.hidden = false;
+          const sync = () => {
+            const label = play.on ? 'Pausar animações' : 'Ativar animações';
+            button.setAttribute('aria-label', label);
+            button.title = label;
+            icon.setAttribute('d', play.on ? 'M9 6v12M15 6v12' : 'M8 5.5v13l11-6.5z');
+            root.classList.toggle('paused', !play.on);
+          };
+          button.addEventListener('click', () => {
+            play.on = !play.on;
+            sync();
+          });
+          sync();
+        }
+
+        /** O sandbox de uma tarefa, desenhado pelo quanto da subida já passou (de 0 a 1). */
+        function cellOf(element) {
+          const { branch, id } = element.dataset;
+          const ports = element.dataset.ports.split(',');
+          const seed = parseInt(id, 16);
+          const field = (name) => $(`[data-f="${name}"]`, element);
+          const rows = {
+            worktree: field('worktree'),
+            setup: field('setup'),
+            p0: field('p0'),
+            p1: field('p1'),
+            p2: field('p2'),
+            compose: field('compose'),
+          };
+          const state = $('[data-state]', element);
+          const dot = $('.dot', state);
+          const label = $('span', state);
+          const starHost = $('[data-star]', element);
+          const drawn = new Map();
+          const set = (node, html, on) => {
+            if (drawn.get(node) !== html) {
+              drawn.set(node, html);
+              node.innerHTML = html;
+            }
+            node.parentElement.classList.toggle('is-off', !on);
+          };
+          /** A porta ainda sendo reservada passa por várias da faixa do Verbo antes de ficar com a dela. */
+          const port = (ratio, real, tick) => {
+            if (ratio >= 1) return real;
+            if (ratio <= 0) return '-----';
+            return String(20000 + ((seed * 7919 + tick * 104729) % 12000));
+          };
+          let phase = -1;
+          return {
+            element,
+            render(q) {
+              const tick = floor(q * 90);
+              const typed = clamp(q / 0.16);
+              const shown = branch.slice(0, ceil(branch.length * typed));
+              set(rows.worktree, q > 0 ? shown + (typed < 1 ? '_' : '') : '', q > 0);
+              const setup = clamp((q - 0.16) / 0.2);
+              const filled = round(setup * 10);
+              set(
+                rows.setup,
+                `[${'#'.repeat(filled)}${'.'.repeat(10 - filled)}] pnpm install${setup >= 1 ? '  <b>ok</b>' : ''}`,
+                setup > 0,
+              );
+              const up = q >= 0.9;
+              const [first, second, third] = [0.38, 0.5, 0.62].map((from) =>
+                clamp((q - from) / 0.14),
+              );
+              const answer = (text) => (up ? `  <b>${text}</b>` : '  espera');
+              set(
+                rows.p0,
+                `<i>${port(first, ports[0], tick)}</i>${first >= 1 ? answer('responde') : ''}`,
+                first > 0,
+              );
+              set(
+                rows.p1,
+                `<i>${port(second, ports[1], tick + 3)}</i>${second >= 1 ? answer('/health 200') : ''}`,
+                second > 0,
+              );
+              set(
+                rows.p2,
+                `<i>${port(third, ports[2], tick + 7)}</i>${third >= 1 ? `  app_${id}` : ''}`,
+                third > 0,
+              );
+              set(rows.compose, q > 0.74 ? `verbo-${id}` : '', q > 0.74);
+              const next = q <= 0 ? 0 : q < 0.36 ? 1 : up ? 3 : 2;
+              if (next !== phase) {
+                phase = next;
+                label.textContent = ['na fila', 'preparando', 'subindo', 'no ar'][next];
+                dot.className = `dot${next === 3 ? ' dot--on' : next > 0 ? ' dot--pending' : ''}`;
+              }
+              // A estrela do agente acende enquanto o sandbox dele sobe.
+              starHost.style.opacity = clamp((q - 0.3) / 0.6).toFixed(3);
+            },
+          };
+        }
+
+        /** A cena do isolamento: da branch base saem as worktrees, e cada sandbox sobe sozinho. */
+        function isolation() {
+          const pin = $('[data-pin]');
+          if (!pin) return;
+          const cells = $$('[data-cell]', pin).map(cellOf);
+          const trunk = $('[data-trunk]', pin);
+          const foot = $('[data-scene-foot]', pin);
+          let lines = ['', '', ''];
+          const proxy = { p: motion ? 0 : 1 };
+
+          /** O tronco: a base e, em cima do meio de cada sandbox, a bifurcação da worktree dele. */
+          const layout = () => {
+            const box = trunk.getBoundingClientRect();
+            if (!box.width) return;
+            const probe = doc.createElement('span');
+            probe.textContent = 'MMMMMMMMMM';
+            trunk.textContent = '';
+            trunk.appendChild(probe);
+            const char = probe.getBoundingClientRect().width / 10;
+            trunk.textContent = '';
+            if (!char) return;
+            const forks = cells.map(({ element }) => {
+              const cell = element.getBoundingClientRect();
+              return round((cell.left + cell.width / 2 - box.left) / char);
+            });
+            const label = 'base ';
+            lines = ['', '', ''];
+            for (let col = 0; col <= forks[forks.length - 1]; col += 1) {
+              const fork = forks.includes(col);
+              lines[0] += col < label.length ? label[col] : fork ? '+' : '-';
+              lines[1] += fork ? '|' : ' ';
+              lines[2] += fork ? 'v' : ' ';
+            }
+          };
+
+          const render = () => {
+            const { p } = proxy;
+            const drawn = ease(clamp(p / 0.14));
+            trunk.textContent = lines
+              .map((line) => line.slice(0, ceil(line.length * drawn)))
+              .join('\n');
+            let up = 0;
+            cells.forEach((cell, index) => {
+              const q = clamp((p - 0.08 - index * 0.2) / 0.44);
+              cell.render(q);
+              if (q >= 0.9) up += 1;
+            });
+            foot.style.opacity = (0.3 + 0.7 * clamp((p - 0.84) / 0.1)).toFixed(3);
+            setSandboxes(up);
+          };
+
+          const refresh = () => {
+            layout();
+            render();
+          };
+
+          if (!motion) {
+            refresh();
+            window.addEventListener('resize', refresh);
+            return;
+          }
+
+          const media = gsap.matchMedia();
+          media.add('(min-width: 900px) and (min-height: 740px)', () => {
+            root.classList.add('has-pin');
+            gsap.to(proxy, {
+              p: 1,
+              ease: 'none',
+              onUpdate: render,
+              scrollTrigger: {
+                trigger: pin,
+                start: () => `top top+=${barTop()}`,
+                end: '+=240%',
+                pin: true,
+                scrub: 0.8,
+                anticipatePin: 1,
+                invalidateOnRefresh: true,
+                // A cena presa empurra o que vem depois: as posições dela são calculadas antes das outras.
+                refreshPriority: 1,
+                onRefresh: refresh,
+              },
+            });
+            return () => root.classList.remove('has-pin');
+          });
+          media.add('(max-width: 899px), (max-height: 739px)', () => {
+            gsap.to(proxy, {
+              p: 1,
+              ease: 'none',
+              onUpdate: render,
+              scrollTrigger: {
+                trigger: '[data-cells]',
+                start: 'top 82%',
+                end: 'bottom 62%',
+                scrub: 0.8,
+                onRefresh: refresh,
+              },
+            });
+          });
+          refresh();
+        }
+
+        /** A rodada de evals, tocada uma vez quando a janela aparece (e de novo pelo botão). */
+        function evals() {
+          const term = $('[data-evals]');
+          const replay = $('[data-replay]');
+          if (!term || !motion) return;
+          const NAMES = [
+            'Commits na branch',
+            'Política de diff',
+            'Estrutura',
+            'Tipos',
+            'Lint',
+            'Formato',
+            'Código morto',
+            'Duplicação',
+            'Testes',
+          ];
+          term.style.minHeight = `${term.offsetHeight}px`;
+          term.innerHTML = '<span class="dim">esperando o agente terminar</span>';
+          let run = 0;
+          const wait = (ms) => new Promise((done) => setTimeout(done, ms));
+          const put = (html) => {
+            const line = doc.createElement('span');
+            line.innerHTML = html;
+            term.append(line, '\n');
+            return line;
+          };
+          const playback = async () => {
+            run += 1;
+            const mine = run;
+            replay.hidden = true;
+            term.textContent = '';
+            for (let turn = 1; turn <= 2; turn += 1) {
+              put(`<span class="dim">rodada ${turn} de 3</span>`);
+              for (const name of NAMES) {
+                const row = put('');
+                for (let spin = 0; spin < 3; spin += 1) {
+                  row.innerHTML = `  <span class="hot">${'-\\|/'[spin]}    </span>  ${name}`;
+                  await wait(70);
+                  if (mine !== run) return;
+                }
+                const failed = turn === 1 && name === 'Lint';
+                row.innerHTML = failed
+                  ? `  <span class="bad">falha</span>  ${name.padEnd(19)}<span class="dim">2 erros</span>`
+                  : `  <span class="ok">ok   </span>  ${name}`;
+                await wait(failed ? 420 : 50);
+                if (mine !== run) return;
+              }
+              if (turn === 1) {
+                put(
+                  '<span class="hot">a saída da falha volta ao agente, e ele trabalha de novo</span>',
+                );
+                put('');
+                await wait(950);
+                if (mine !== run) return;
+              }
+            }
+            put('<span class="ok">tarefa concluída: 9 de 9 evals passaram</span>');
+            replay.hidden = false;
+          };
+          replay.addEventListener('click', playback);
+          ScrollTrigger.create({ trigger: term, start: 'top 70%', once: true, onEnter: playback });
+        }
+
+        /** A fila de testes andando: duas vagas, quem espera e quem voltou do cache. */
+        function queue() {
+          const term = $('[data-queue]');
+          if (!term || !motion) return;
+          const POOL = ['rigel', 'altair', 'vega', 'polaris', 'deneb', 'spica'];
+          const slots = [
+            { who: 'rigel', p: 0.69, speed: 0.019, hold: 0 },
+            { who: 'altair', p: 0.25, speed: 0.013, hold: 0 },
+          ];
+          const waiting = ['vega', 'polaris'];
+          let last = 'deneb    veio do cache, sem ocupar vaga';
+          let asked = 0;
+          const busy = (name) => waiting.includes(name) || slots.some((slot) => slot.who === name);
+          const free = () =>
+            POOL.find((name, index) => index >= asked % POOL.length && !busy(name)) ??
+            POOL.find((name) => !busy(name));
+          const bar = (p) => {
+            const filled = round(clamp(p) * 16);
+            return `[${'#'.repeat(filled)}${'.'.repeat(16 - filled)}]`;
+          };
+          const step = () => {
+            slots.forEach((slot) => {
+              if (slot.hold > 0) {
+                slot.hold -= 1;
+                if (slot.hold > 0) return;
+                last = `${slot.who.padEnd(8)} passou em todas as baterias`;
+                slot.who = waiting.shift();
+                slot.p = 0;
+                asked += 1;
+                slot.speed = 0.011 + ((asked * 37) % 11) / 1000;
+                let name = free();
+                // Um pedido com o mesmo código de uma execução que já passou volta do cache, sem vaga.
+                if (asked % 3 === 0) {
+                  last = `${name.padEnd(8)} veio do cache, sem ocupar vaga`;
+                  asked += 1;
+                  name = free();
+                }
+                waiting.push(name);
+                return;
+              }
+              slot.p += slot.speed;
+              if (slot.p >= 1) {
+                slot.p = 1;
+                slot.hold = 7;
+              }
+            });
+            const lines = slots.map((slot, index) => {
+              const tail =
+                slot.hold > 0
+                  ? '<span class="ok">passou</span>'
+                  : `${String(round(slot.p * 100)).padStart(3)}%`;
+              return `vaga ${index + 1}  ${slot.who.padEnd(8)} <span class="hot">${bar(slot.p)}</span>  ${tail}`;
+            });
+            term.innerHTML = [
+              '<span class="dim">tests:</span>',
+              '<span class="dim">  parallel: 2</span>',
+              '',
+              ...lines,
+              `fila    ${waiting.join(', ')}`,
+              `<span class="dim">último  ${last}</span>`,
+            ].join('\n');
+          };
+          whileVisible(term, step, 150);
+        }
+
+        /** Um caractere aceso: o da rampa, na tinta do brilho dele (de 0, apagado, a 1, quente). */
+        const lit = (glyph, heat = (glyph - 1) / 8) =>
+          `<span style="color:${WARM.inks[round(clamp(heat) * 6)]}">${RAMP[glyph]}</span>`;
+
+        /** A onda do ditado por voz: cada caractere da rampa na cor do próprio brilho. */
+        function wave() {
+          const element = $('[data-wave]');
+          if (!element) return;
+          let time = 0;
+          const draw = () => {
+            time += 0.34;
+            let html = '';
+            for (let index = 0; index < 34; index += 1) {
+              const level = 0.5 + 0.5 * sin(index * 0.55 + time) * sin(index * 0.17 - time * 0.6);
+              html += lit(1 + round(clamp(level) * 8));
+            }
+            element.innerHTML = html;
+          };
+          draw();
+          if (motion) whileVisible(element, draw, 110);
+        }
+
+        /**
+         * O nome do app nos mesmos caracteres pequenos da estrela: as letras desenhadas numa tela e lidas
+         * célula a célula, e um feixe que as atravessa, deixando por onde passa os caracteres mais densos
+         * e mais quentes.
+         */
+        function wordmark() {
+          const host = $('[data-wordmark]');
+          if (!host) return;
+          const TEXT = 'VERBO ADE';
+          const canvas = doc.createElement('canvas');
+          host.appendChild(canvas);
+          const g = canvas.getContext('2d');
+          let w = 0;
+          let h = 0;
+          let cols = 0;
+          let rows = 0;
+          let cw = 0;
+          let ch = 0;
+          let cover = null;
+          let grit = null;
+          let glyph = null;
+
+          const build = () => {
+            w = host.clientWidth;
+            if (!w) return;
+            // A letra é a da estrela: pequena, e menor ainda nas telas estreitas.
+            const font = w < 600 ? 5 : 7;
+            cw = font * 0.636;
+            ch = font * 0.887;
+            cols = floor(w / cw);
+            const stepX = 4;
+            const stepY = round((stepX * ch) / cw);
+            const raster = doc.createElement('canvas');
+            raster.width = cols * stepX;
+            const face = (pixels) => `800 ${pixels}px "Geist Variable", system-ui, sans-serif`;
+            let pen = raster.getContext('2d', { willReadFrequently: true });
+            pen.font = face(100);
+            const pixels = (100 * raster.width * 0.985) / pen.measureText(TEXT).width;
+            rows = ceil((pixels * 0.78) / stepY) + 1;
+            raster.height = rows * stepY;
+            pen = raster.getContext('2d', { willReadFrequently: true });
+            pen.font = face(pixels);
+            pen.fillStyle = '#fff';
+            pen.fillText(TEXT, raster.width * 0.0075, pixels * 0.745 + stepY * 0.5);
+            const { data } = pen.getImageData(0, 0, raster.width, raster.height);
+            cover = new Float32Array(cols * rows);
+            grit = new Float32Array(cols * rows * 2);
+            const rand = noiseSource(162);
+            for (let row = 0; row < rows; row += 1) {
+              for (let col = 0; col < cols; col += 1) {
+                let total = 0;
+                for (let y = 0; y < stepY; y += 1) {
+                  for (let x = 0; x < stepX; x += 1) {
+                    total += data[((row * stepY + y) * raster.width + col * stepX + x) * 4 + 3];
+                  }
+                }
+                const index = row * cols + col;
+                cover[index] = total / (stepX * stepY * 255);
+                grit[index * 2] = rand();
+                grit[index * 2 + 1] = rand();
+              }
+            }
+            h = rows * ch;
+            host.style.height = `${h.toFixed(1)}px`;
+            canvas.width = round(w * 2);
+            canvas.height = round(h * 2);
+            glyph = atlasOf(font, 2, WARM.inks);
+          };
+
+          const draw = (seconds) => {
+            if (!cover) return;
+            const at = ((seconds * 0.17) % 1.7) - 0.35;
+            g.setTransform(canvas.width / w, 0, 0, canvas.height / h, 0, 0);
+            g.globalAlpha = 1;
+            g.clearRect(0, 0, w, h);
+            // O clarão do feixe, por trás das letras.
+            g.save();
+            g.translate(at * w, h / 2);
+            g.scale(1, 0.36);
+            aureole(g, 0, 0, h * 1.4, WARM.glow, 0.15);
+            g.restore();
+            for (let row = 0; row < rows; row += 1) {
+              for (let col = 0; col < cols; col += 1) {
+                const index = row * cols + col;
+                const amount = cover[index];
+                if (amount < 0.12) continue;
+                const across = col / cols + (row / rows) * 0.1;
+                const beam = exp(-(((across - at) / 0.085) ** 2));
+                const light = clamp(amount * (0.58 + 0.2 * grit[index * 2] + 0.5 * beam));
+                const id = min(9, max(1, floor(light * 9 + grit[index * 2 + 1])));
+                const ink =
+                  light > 0.96
+                    ? 6
+                    : light > 0.81
+                      ? 5
+                      : light > 0.7
+                        ? 4
+                        : light > 0.6
+                          ? 3
+                          : light > 0.34
+                            ? 2
+                            : 1;
+                g.globalAlpha = clamp(0.36 + 0.86 * light);
+                glyph(g, (col + 0.5) * cw, (row + 0.5) * ch, id, ink, 0.99);
+              }
+            }
+            g.globalAlpha = 1;
+          };
+
+          const refresh = () => {
+            build();
+            draw(3.4);
+          };
+          refresh();
+          window.addEventListener('resize', refresh);
+          doc.fonts?.ready.then(refresh);
+          if (motion) whileVisible(host, () => draw(performance.now() / 1000), 84);
+        }
+
+        /* ------------------------------------------------------------------------------------------
+         * O movimento: a rolagem suave, as revelações e as cenas presas à rolagem.
+         * ---------------------------------------------------------------------------------------- */
+
+        function reveals() {
+          $$('[data-split-reveal]').forEach((element) => {
+            gsap.fromTo(
+              splitWords(element, true),
+              { yPercent: 112, autoAlpha: 0 },
+              {
+                yPercent: 0,
+                autoAlpha: 1,
+                duration: 0.95,
+                ease: 'power4.out',
+                stagger: 0.05,
+                scrollTrigger: { trigger: element, start: 'top 86%', once: true },
+              },
+            );
+          });
+
+          $$('[data-reveal]').forEach((group) => {
+            const self = group.dataset.reveal === 'self';
+            const items = self
+              ? [group]
+              : $$('[data-reveal-item]', group).filter(
+                  (item) => item.closest('[data-reveal]') === group,
+                );
+            if (items.length === 0) return;
+            const timeline = gsap.timeline({
+              scrollTrigger: { trigger: group, start: 'top 86%', once: true },
+            });
+            items.forEach((item, index) => {
+              // Uma janela de vidro não ganha desfoque próprio: ele apagaria o desfoque do fundo dela.
+              const plain = self || item.dataset.revealItem === 'plain';
+              const from = { y: 36, autoAlpha: 0 };
+              const to = {
+                y: 0,
+                autoAlpha: 1,
+                duration: 1,
+                ease: 'power4.out',
+                clearProps: 'transform',
+              };
+              if (!plain) {
+                from.filter = 'blur(8px)';
+                to.filter = 'blur(0px)';
+                to.clearProps = 'transform,filter';
+              }
+              timeline.fromTo(item, from, to, index * 0.08);
+            });
+          });
+
+          $$('[data-scrub-words]').forEach((element) => {
+            gsap.fromTo(
+              splitWords(element, false),
+              { opacity: 0.16 },
+              {
+                opacity: 1,
+                ease: 'none',
+                stagger: 0.4,
+                scrollTrigger: {
+                  trigger: element,
+                  start: 'top 82%',
+                  end: 'bottom 50%',
+                  scrub: 0.9,
+                },
+              },
+            );
+          });
+        }
+
+        /** As camadas que andam em outro passo: o texto do início sobe e se apaga; o rodapé chega devagar. */
+        function parallax() {
+          const copy = $('[data-hero-copy]');
+          if (copy) {
+            gsap.to(copy, {
+              y: () => -window.innerHeight * 0.14,
+              opacity: 0.15,
+              ease: 'none',
+              scrollTrigger: {
+                trigger: '#inicio',
+                start: 'top top',
+                end: 'bottom top',
+                scrub: 1,
+                invalidateOnRefresh: true,
+              },
+            });
+          }
+          const mark = $('[data-wordmark]');
+          if (mark) {
+            gsap.fromTo(
+              mark,
+              { yPercent: -22, autoAlpha: 0.35 },
+              {
+                yPercent: 0,
+                autoAlpha: 1,
+                ease: 'none',
+                scrollTrigger: {
+                  trigger: '[data-footer]',
+                  start: 'top bottom',
+                  end: 'top 45%',
+                  scrub: 1,
+                },
+              },
+            );
+          }
+        }
+
+        /** A pilha de cartões dos agentes: o que chega cobre o anterior, que recua. */
+        function stack() {
+          const media = gsap.matchMedia();
+          media.add('(min-width: 900px) and (min-height: 620px)', () => {
+            root.classList.add('has-stack');
+            const cards = $$('[data-stack-card]');
+            cards.forEach((card, index) => {
+              card.style.setProperty('--i', String(index));
+              const next = cards[index + 1];
+              if (!next) return;
+              gsap.to(card, {
+                scale: 0.92 + index * 0.012,
+                '--shade': 0.66,
+                y: -18,
+                ease: 'none',
+                scrollTrigger: {
+                  trigger: next,
+                  start: 'top 80%',
+                  end: 'top 24%',
+                  scrub: true,
+                  invalidateOnRefresh: true,
+                },
+              });
+            });
+            return () => root.classList.remove('has-stack');
+          });
+        }
+
+        /** A entrada do início: o título sobe de trás da máscara e o resto chega em seguida. */
+        function intro() {
+          const timeline = gsap.timeline({ defaults: { ease: 'power4.out' } });
+          const title = $('[data-hero-title]');
+          if (title) {
+            timeline.fromTo(
+              splitWords(title, true),
+              { yPercent: 115 },
+              { yPercent: 0, duration: 1.15, stagger: 0.07 },
+              0,
+            );
+          }
+          timeline
+            .fromTo(
+              '[data-intro]',
+              { y: 28, autoAlpha: 0, filter: 'blur(8px)' },
+              {
+                y: 0,
+                autoAlpha: 1,
+                filter: 'blur(0px)',
+                duration: 1,
+                stagger: 0.09,
+                clearProps: 'filter',
+              },
+              0.28,
+            )
+            .fromTo(
+              '.titlebar, .rail, .statusbar',
+              { autoAlpha: 0 },
+              { autoAlpha: 1, duration: 0.9 },
+              0.3,
+            )
+            .fromTo(view, { intro: 0 }, { intro: 1, duration: 1.9, ease: 'power2.out' }, 0);
+          return timeline;
+        }
+
+        /** O carregamento: a barra acende caractere a caractere, a tela sobe e o início entra. */
+        function boot(lenis) {
+          const loader = $('[data-preloader]');
+          if (!loader) return;
+          if (!motion) {
+            loader.remove();
+            return;
+          }
+          const bar = $('[data-preloader-bar]');
+          const line = $('[data-preloader-line]');
+          const WIDTH = 28;
+          const LINES = [
+            'subindo o servidor',
+            'reservando as portas',
+            'conferindo a saúde',
+            'no ar',
+          ];
+          const state = { p: 0 };
+          const draw = () => {
+            // A ponta chega em faíscas leves; atrás dela a barra fica densa e quente, e esfria na cauda.
+            const head = state.p * (WIDTH + 4);
+            let html = '';
+            for (let index = 0; index < WIDTH; index += 1) {
+              const depth = head - index;
+              if (depth <= 0) {
+                html += ' ';
+                continue;
+              }
+              const glyph = min(9, ceil(depth * 2.2));
+              html += lit(glyph, min(glyph - 1, 8.6 - max(0, depth - 4) * 0.32) / 8);
+            }
+            bar.innerHTML = `[${html}]`;
+            line.textContent = LINES[state.p >= 1 ? 3 : floor(state.p * 3)];
+          };
+          let done = false;
+          const finish = () => {
+            if (done) return;
+            done = true;
+            loader.remove();
+            root.classList.remove('is-booting');
+            lenis?.start();
+            ScrollTrigger.refresh();
+          };
+          root.classList.add('is-booting');
+          lenis?.stop();
+          const timeline = gsap.timeline({ onComplete: finish });
+          timeline
+            .to(state, { p: 1, duration: 1.15, ease: 'power2.inOut', onUpdate: draw })
+            .to(loader, { yPercent: -100, duration: 0.85, ease: 'power4.inOut' }, '+=0.2')
+            .add(() => {
+              root.classList.remove('is-booting');
+              lenis?.start();
+            }, '-=0.3')
+            .add(intro(), '-=0.6');
+          // Se algo segurar a animação, a página abre do mesmo jeito.
+          setTimeout(() => timeline.progress(1), 6000);
+        }
+
+        /** Os links de dentro da página levam ao capítulo com a rolagem suave. */
+        function anchors(lenis) {
+          doc.addEventListener('click', (event) => {
+            const link = event.target.closest?.('a[href^="#"]');
+            if (!link) return;
+            const target = doc.getElementById(link.getAttribute('href').slice(1));
+            if (!target) return;
+            event.preventDefault();
+            if (lenis) lenis.scrollTo(target, { offset: -barTop() + 1, duration: 1.3 });
+            else target.scrollIntoView();
+          });
+        }
+
+        function start() {
+          faces();
+          highlight();
+          tabs();
+          makeStars();
+
+          let lenis = null;
+          if (motion) {
+            gsap.registerPlugin(ScrollTrigger);
+            ScrollTrigger.config({ ignoreMobileResize: true });
+            root.classList.add('motion');
+            // Sem o Lenis (se só ele não carregou), a página segue com a rolagem do navegador.
+            if (typeof Lenis !== 'undefined') {
+              lenis = new Lenis({ lerp: 0.08, smoothWheel: true, wheelMultiplier: 0.9 });
+              lenis.on('scroll', ScrollTrigger.update);
+              gsap.ticker.add((time) => lenis.raf(time * 1000));
+              gsap.ticker.lagSmoothing(0);
+            }
+            reveals();
+            parallax();
+            stack();
+          }
+
+          isolation();
+          evals();
+          queue();
+          wave();
+          wordmark();
+          motionToggle();
+          anchors(lenis);
+          boot(lenis);
+
+          if (motion) {
+            requestAnimationFrame(frame);
+            window.addEventListener('load', () => ScrollTrigger.refresh());
+          } else {
+            track();
+            window.addEventListener('scroll', () => track(), { passive: true });
+            window.addEventListener('resize', () => track());
+          }
+          // Com as fontes prontas, o alfabeto das estrelas é pintado de novo, na letra certa.
+          doc.fonts?.ready.then(() => {
+            fitStars(true);
+            if (motion) ScrollTrigger.refresh();
+          });
+        }
+
+        try {
+          start();
+        } catch (error) {
+          // Com qualquer falha, a página fica parada e inteira à mostra.
+          root.classList.add('failed');
+          root.classList.remove('is-booting');
+          $('[data-preloader]')?.remove();
+          console.error(error);
+        }
+      })();
+    </script>
+  </body>
+</html>

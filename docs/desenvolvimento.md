@@ -18,6 +18,7 @@ src/
   preload/   a ponte segura: expõe window.verbo a partir dos contratos
   renderer/  UI em React: módulos com views, components e hooks
 tools/quality/  os gates de qualidade (estrutura, testes, política de diff…)
+site/           a página de apresentação do projeto: um HTML só, sem build
 ```
 
 A arquitetura e as regras que a sustentam estão em [docs/qualidade.md](qualidade.md); as pastas do usuário (agentes, contas, isolamento), em [docs/pastas-do-usuario.md](pastas-do-usuario.md); o servidor (boot, o servidor sem interface, as máquinas remotas, segurança), em [docs/servidor.md](servidor.md); a branch base e os sandboxes dos projetos, em [docs/sandboxes.md](sandboxes.md); o navegador embutido (a janela dele e as ferramentas `browser_*` dos agentes), em [docs/navegador.md](navegador.md); o empacotamento e a atualização automática, em [docs/atualizacao.md](atualizacao.md); a medição de desempenho da interface (a carga, o build de produção, os cenários e o instrumento), em [docs/desempenho.md](desempenho.md); as tarefas, nas issues do GitHub (o formato, os labels e a fila dos agentes), em [docs/tarefas.md](tarefas.md).
@@ -94,3 +95,14 @@ O servidor do Verbo abre shells; quem fala com ele manda na máquina. Por isso o
 - serve a página sem CORS (`cors: false`): outra origem não lê o token;
 - confere cada chamada contra o contrato (o mesmo `dispatch` do main), e um canal fora dos contratos é recusado;
 - só existe em desenvolvimento: `web.vite.config.mts`, `src/main/web.ts`, `src/renderer/web.html` e `src/renderer/src/web.ts` (com o instrumento de desempenho) não entram no `electron-vite build` nem no app empacotado: o `src` fica de fora do empacotamento, e o `electron-builder.yml` exclui também o `web.vite.config.mts`, o build do modo web (`out/web`, a pasta só dele que o `producao.sh` deixa em `out`) e os scripts e resultados da medição (`.verbo/desempenho/`).
+
+## Página de apresentação
+
+`site/index.html` é a página de apresentação do Verbo ADE: um arquivo só, com os estilos e o script dentro dele, sem build. Para ver, abra o arquivo no navegador.
+
+- **A publicação:** o workflow `pages` (`.github/workflows/pages.yml`) publica a pasta `site/` no GitHub Pages, em `https://jpdovale.github.io/verbo-ade/`, quando ela muda na `main` (a página no ar é a da última versão publicada) ou à mão, pela aba Actions. Para ele funcionar, o Pages do repositório tem de estar ligado com a fonte "GitHub Actions" (Settings > Pages); o ambiente `github-pages` que o GitHub cria só aceita publicação a partir da `main`.
+- **O que vem de fora:** o GSAP, o ScrollTrigger e o Lenis (a rolagem suave) e as fontes Geist vêm do jsDelivr, em versões fixas; os scripts têm a integridade conferida (`integrity`). Sem rede, ou para quem pede menos movimento, a página abre parada e inteira.
+- **Os gates:** o Prettier formata o arquivo inteiro, com os estilos e o script (`pnpm format`). O oxlint, os tipos, o Knip e o jscpd não olham para dentro de um HTML: o script da página não passa por eles.
+- **O app não a leva:** o `electron-builder.yml` deixa `site/` fora do pacote.
+- **O que é cópia do app:** as cores (o tema Verbo Dark do `tokens.css`) e os keyframes dos olhos dos agentes (`eyes-study-*`, `eyes-focus-*`, `blink*`). Mudando lá, mude aqui.
+- **O desenho:** a estrela do fundo, as estrelas dos agentes e o nome no rodapé são caracteres pintados num `<canvas>`. A estrela do fundo muda de lugar a cada capítulo, inteira, e a rolagem a move em paralaxe: o céu fica mais longe que a página, e sobe mais devagar que o texto.
