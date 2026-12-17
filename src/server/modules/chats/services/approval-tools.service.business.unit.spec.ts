@@ -1,11 +1,14 @@
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, test } from 'vitest';
+import type { Agent } from '../../../../shared/schemas/agent.schema';
 import type { Chat } from '../../../../shared/schemas/chat.schema';
 import { FixedMock as FixedClock } from '../../../shared/providers/clock/mocks/fixed.mock';
 import { FsAdapter } from '../../../shared/providers/documents/adapters/fs.adapter';
 import { FixedMock as FixedGit } from '../../../shared/providers/git/mocks/fixed.mock';
+import { FixedMock as FixedHome } from '../../../shared/providers/home/mocks/fixed.mock';
+import { DefinitionsRepository } from '../../agents/repositories/definitions.repository';
 import { TurnsRepository } from '../repositories/turns.repository';
 import { PersonService } from '../../projects/services/person.service';
 import { GrantsRepository } from '../../approvals/repositories/grants.repository';
@@ -51,18 +54,61 @@ const IN_WORKTREE: Chat = {
   worktree: { path: `${LOJA}-banco`, branch: 'feat/banco', from: 'features' },
 };
 
-/** A ferramenta montada como no servidor, com o git dado; as aprovações, numa pasta privada nova. */
-function setup(git = new FixedGit([LOJA], 'Ana Souza', BRANCHES)) {
+/** Um agente do projeto, com a opção de pedir aprovações como tarefa delegada dada. */
+function agentOf(slug: string, option: Pick<Agent, 'requestApproval'>): Agent {
+  return {
+    name: slug,
+    description: '',
+    runtime: CHAT.runtime,
+    slug,
+    systemPrompt: 'Você implementa.',
+    ...option,
+  };
+}
+
+/** A tarefa delegada por Polaris ao agente dado, na cópia de trabalho da branch do banco. */
+function delegated(slug: string): Chat {
+  return {
+    ...IN_WORKTREE,
+    id: 'dev-1',
+    parent: 'polaris-1',
+    subject: { kind: 'agent', slug },
+  };
+}
+
+/** Uma pasta nova, apagada no fim do caso. */
+function folder(): string {
   const dir = mkdtempSync(join(tmpdir(), 'verbo-approval-tools-'));
   roots.push(dir);
+  return dir;
+}
+
+/**
+ * A ferramenta montada como no servidor, com o git dado; as aprovações, numa pasta privada nova; a
+ * `.verbo` do projeto, numa pasta nova, com o agente `dev` (que pede aprovações), o `revisor` (com a
+ * opção desligada), o `leitor` (sem ela) e o `quebrado` (um `agent.md` inválido).
+ */
+function setup(git = new FixedGit([LOJA], 'Ana Souza', BRANCHES)) {
+  const shelf = folder();
   const turns = new TurnsRepository();
-  const approvals = new GrantsRepository(new FsAdapter(dir));
+  const approvals = new GrantsRepository(new FsAdapter(folder()));
+  const definitions = new DefinitionsRepository(
+    new FsAdapter(folder()),
+    new FsAdapter('/'),
+    new FixedHome({ [LOJA]: shelf }),
+  );
+  definitions.write(agentOf('dev', { requestApproval: true }), LOJA);
+  definitions.write(agentOf('revisor', { requestApproval: false }), LOJA);
+  definitions.write(agentOf('leitor', {}), LOJA);
+  mkdirSync(join(shelf, '.verbo/agents/quebrado'), { recursive: true });
+  writeFileSync(join(shelf, '.verbo/agents/quebrado/agent.md'), '---\nversion: 2\n---\nNada.\n');
   const scope = new ScopeService(git, new PersonService(git));
   const tools = new ApprovalToolsService(
     new AskService(turns, new DeadlineService()),
     scope,
     new FixedClock(AT),
     approvals,
+    definitions,
   );
   return { turns, approvals, tools };
 }
@@ -82,7 +128,7 @@ function settle(): Promise<void> {
 }
 
 describe('ApprovalToolsService', () => {
-  test('[APTOOL-BUS-U01] only the person’s chats in a project ask for approvals: no tool for delegated tasks, subagents or chats outside a project', () => {
+  test('[APTOOL-BUS-U01] the person’s chats in a project ask for approvals, and delegated tasks only of an agent with the option: no tool for other delegated tasks, subagents or chats outside a project', () => {
     const w = setup();
     expect(w.tools.execute(CHAT).map((tool) => tool.name)).toStrictEqual(['request_approval']);
     expect(w.tools.execute(IN_WORKTREE).map((tool) => tool.name)).toStrictEqual([
@@ -94,6 +140,10 @@ describe('ApprovalToolsService', () => {
     ).toStrictEqual([]);
     const { project: _project, ...free } = CHAT;
     expect(w.tools.execute(free)).toStrictEqual([]);
+    expect(w.tools.execute(delegated('leitor'))).toStrictEqual([]);
+    expect(w.tools.execute(delegated('dev')).map((tool) => tool.name)).toStrictEqual([
+      'request_approval',
+    ]);
   });
 
   test('[APTOOL-BUS-U02] the person sees the items of the branch and only what she checks is recorded, with who, when and in which chat', async () => {
@@ -196,5 +246,59 @@ describe('ApprovalToolsService', () => {
     expect(await request(w, IN_WORKTREE, { items: [] })).toBe(
       'Diga os itens a aprovar, como o eval os escreve.',
     );
+  });
+
+  test('[APTOOL-BUS-U07] the delegated task of an agent with the option asks in its own chat, and only what the person checks is recorded, in that chat', async () => {
+    const w = setup();
+    const answered = request(w, delegated('dev'), { items: [SPEC, LOCK] });
+    await settle();
+    expect(w.turns.pending('dev-1')).toStrictEqual({
+      id: 'ask-1',
+      ask: { kind: 'approval', branch: 'feat/banco', items: [SPEC, LOCK] },
+    });
+    expect(w.turns.pending('polaris-1')).toBeNull();
+    w.turns.answer('dev-1', 'ask-1', { kind: 'approval', approved: [LOCK] });
+    expect(await answered).toBe(
+      [
+        `ana-souza aprovou, na branch feat/banco:\n- ${LOCK}`,
+        RECORDED,
+        `Sem aprovação (continuam reprovando; não contorne):\n- ${SPEC}`,
+      ].join('\n\n'),
+    );
+    expect(w.approvals.list(LOJA, 'feat/banco')).toStrictEqual({
+      ok: true,
+      value: [{ by: 'ana-souza', at: AT, chat: 'dev-1', items: [LOCK] }],
+    });
+  });
+
+  test('[APTOOL-BUS-U08] a subagent never asks, even of an agent with the option', () => {
+    const w = setup();
+    expect(
+      w.tools.execute({ ...delegated('dev'), subagent: { caller: 'dev-1', label: 'parte' } }),
+    ).toStrictEqual([]);
+  });
+
+  test('[APTOOL-BUS-U09] a delegated task of an agent that is not in the project, or whose agent.md is invalid, does not ask', () => {
+    const w = setup();
+    expect(w.tools.execute(delegated('nada'))).toStrictEqual([]);
+    expect(w.tools.execute(delegated('quebrado'))).toStrictEqual([]);
+  });
+
+  test('[APTOOL-BUS-U10] a delegated task of an agent with the option turned off does not ask', () => {
+    const w = setup();
+    expect(w.tools.execute(delegated('revisor'))).toStrictEqual([]);
+  });
+
+  test('[APTOOL-BUS-U11] a delegated task of a room does not ask, even with the slug of an agent with the option', () => {
+    const w = setup();
+    expect(
+      w.tools.execute({ ...delegated('dev'), subject: { kind: 'room', slug: 'dev' } }),
+    ).toStrictEqual([]);
+  });
+
+  test('[APTOOL-BUS-U12] a delegated task outside a project does not ask, even of an agent with the option', () => {
+    const w = setup();
+    const { project: _project, ...free } = delegated('dev');
+    expect(w.tools.execute(free)).toStrictEqual([]);
   });
 });

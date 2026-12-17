@@ -1684,6 +1684,15 @@
       },
       "level": "unit"
     },
+    "src/renderer/src/modules/agents/components/approval.component.tsx": {
+      "code": "APPROV",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
     "src/renderer/src/modules/agents/components/creator.component.tsx": {
       "code": "CREATO",
       "categories": {

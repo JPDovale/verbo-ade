@@ -69,6 +69,11 @@ const agentFrontmatterSchema = z.strictObject({
     .optional(),
   /** Quantas rodadas de trabalho ele tem para os evals passarem (1 a 10; `DEFAULT_ATTEMPTS` sem ele). */
   attempts: z.number().int().min(1).max(10).optional(),
+  /**
+   * O agente pode pedir à pessoa a aprovação de itens (`request_approval`) também quando roda como
+   * tarefa delegada num projeto. Ausente ou `false`, ele não pode.
+   */
+  requestApproval: z.boolean().optional(),
 });
 
 /**

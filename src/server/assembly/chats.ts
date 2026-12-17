@@ -203,6 +203,7 @@ function toolsOf(
   const { guard, workplace, own } = needs.sandboxes;
   const { create, reach, rounds, tasks } = chat;
   const { scope, grants } = needs.approvals;
+  const { definitions } = needs.agents;
   return new ToolsService(
     new DelegateService(
       reach,
@@ -219,7 +220,7 @@ function toolsOf(
         transcripts,
         turn.follow,
       ),
-      new ApprovalToolsService(turn.asks, scope, base.clock, grants),
+      new ApprovalToolsService(turn.asks, scope, base.clock, grants, definitions),
     ),
     bench,
   );

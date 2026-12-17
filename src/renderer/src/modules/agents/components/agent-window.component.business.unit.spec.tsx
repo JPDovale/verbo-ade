@@ -38,8 +38,8 @@ beforeEach(() => {
   );
 });
 
-/** A janela do agente na pasta pessoal, anotando o que ela grava. */
-function opened(refusal: string | null = null) {
+/** A janela do agente (na pasta pessoal, sem o projeto), anotando o que ela grava. */
+function opened(refusal: string | null = null, project: string | undefined = undefined) {
   const saved: Agent[] = [];
   const { container } = render(
     <AgentWindowComponent
@@ -51,7 +51,7 @@ function opened(refusal: string | null = null) {
         saved.push(agent);
         return Promise.resolve(refusal);
       }}
-      project={undefined}
+      project={project}
     />,
   );
   return { saved, view: within(container) };
@@ -90,5 +90,24 @@ describe('AgentWindowComponent', () => {
     fireEvent.change(view.getByLabelText('Name'), { target: { value: 'Outra' } });
     fireEvent.click(view.getByRole('button', { name: 'Save' }));
     expect(await view.findByText('O arquivo mudou por fora.')).toBeInstanceOf(HTMLParagraphElement);
+  });
+
+  test('[AGWIND-BUS-U03] the option to ask for approvals as a delegated task shows only for an agent of a project, and saving writes it', async () => {
+    document.documentElement.lang = 'en';
+    const personal = opened();
+    expect(await personal.view.findByText('Opus 5.5')).toBeInstanceOf(HTMLSpanElement);
+    fireEvent.click(personal.view.getByRole('button', { name: 'Settings' }));
+    expect(personal.view.getByText('MCP servers').tagName).toBe('P');
+    expect(personal.view.queryByText('Approval from the person')).toBeNull();
+    const { view, saved } = opened(null, '/projetos/loja');
+    expect(await view.findByText('Opus 5.5')).toBeInstanceOf(HTMLSpanElement);
+    fireEvent.click(view.getByRole('button', { name: 'Settings' }));
+    expect(view.getByText('Approval from the person').tagName).toBe('P');
+    fireEvent.click(
+      view.getByRole('switch', { name: 'Ask for approval also as a delegated task' }),
+    );
+    fireEvent.click(view.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(saved).toHaveLength(1));
+    expect(saved[0]).toStrictEqual({ ...VEGA, requestApproval: true });
   });
 });

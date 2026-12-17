@@ -13,6 +13,7 @@ import { SectionComponent as TriggersComponent } from '../../triggers/components
 import { useEditor, type AgentEditor } from '../hooks/use-editor.hook';
 import { useWording } from '../hooks/use-wording.hook';
 import { AccessComponent } from './access.component';
+import { ApprovalComponent } from './approval.component';
 import { EvalsComponent } from './evals.component';
 import { ExecutionComponent } from './execution.component';
 import { IdentityComponent } from './identity.component';
@@ -155,6 +156,7 @@ export function AgentWindowComponent(props: AgentWindowProps): ReactElement {
           {project !== undefined && seats && <RuntimeComponent agent={agent} mine={seats.mine} />}
           <RulesComponent editor={draft} />
           <AccessComponent editor={draft} />
+          {project !== undefined && <ApprovalComponent editor={draft} />}
           <EvalsComponent evals={editor.evals} />
           {project !== undefined && (
             <TriggersComponent agent={agent} onOpen={props.onOpen} project={project} />

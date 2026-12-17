@@ -47,6 +47,10 @@ export const ptCatalog: Wording = {
   rulesShort: { ask: 'Modo', allow: 'Liberada', deny: 'Bloqueada' },
   chooseTools: 'Escolher as ferramentas',
   newEval: 'Novo eval',
+  approval: 'Aprovação da pessoa',
+  approvalLabel: 'Pedir aprovação também como tarefa delegada',
+  approvalHint:
+    'Com a opção, o agente pode pedir à pessoa, numa tarefa delegada, a aprovação de itens que um eval aponta. Só o que a pessoa marcar fica aprovado. Subagentes nunca pedem.',
   tabNames: {
     chat: 'Chat',
     sandbox: 'Sandbox',
