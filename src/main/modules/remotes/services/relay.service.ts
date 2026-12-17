@@ -8,6 +8,7 @@ import { ok, type Result } from '../../../../shared/kernel/result';
 import { LOCAL_MACHINE } from '../../../../shared/schemas/remote.schema';
 import type { FleetProvider } from '../../../shared/providers/fleet/fleet.provider';
 import type { IpcProvider } from '../../../shared/providers/ipc/ipc.provider';
+import type { AlignService } from './align.service';
 import type { SyncService } from './sync.service';
 
 /** O que foi feito de um evento: passado às janelas, ou deixado de lado. */
@@ -29,8 +30,8 @@ const ALWAYS: ReadonlySet<string> = new Set(
 /**
  * Os canais em que o servidor de uma máquina remota nunca fala às janelas, nem em foco: os que são
  * só do servidor desta máquina (a transcrição, a lista de máquinas) e os do processo principal (as
- * atualizações do app, o navegador embutido). Os de `host` nem chegam aqui vindos de um servidor: a
- * conexão os deixa de lado, e o `host:restored` que passa é o dela mesma, quando entra.
+ * atualizações do app, o navegador embutido). Dos de `host`, só o `host:upgrading` vem de um
+ * servidor: a conexão deixa os outros de lado, e o `host:restored` que passa é o dela mesma.
  */
 const NEVER_REMOTE: ReadonlySet<string> = new Set(
   [
@@ -48,17 +49,28 @@ const RESYNC: ReadonlySet<string> = new Set([
 ]);
 
 /**
+ * O que, vindo do servidor de uma máquina remota, pede o alinhamento da versão dele com a da
+ * interface: a conexão entrou (ou voltou), ou a sincronização de lá andou.
+ */
+const ALIGN: ReadonlySet<string> = new Set([
+  hostEvents.restored.channel,
+  hostEvents.upgrading.channel,
+]);
+
+/**
  * O que fazer com um evento que o servidor de uma máquina empurrou: os da máquina em foco vão às
  * janelas (menos, de uma remota, os canais que nunca são dela); os da local fora de foco, só os de
  * transcrição, os da lista de máquinas e a volta da conexão; o resto fica de lado (as janelas
  * mostram uma máquina por vez). Quando a conexão local entra, e quando a lista de máquinas muda
- * nela, as conexões são reconciliadas.
+ * nela, as conexões são reconciliadas; quando a de uma remota entra, e a cada passo da
+ * sincronização dela, a versão do servidor de lá é alinhada com a da interface.
  */
 export class RelayService {
   constructor(
     private readonly fleet: FleetProvider,
     private readonly ipc: IpcProvider,
     private readonly sync: SyncService,
+    private readonly align: AlignService,
   ) {}
 
   async execute(
@@ -68,6 +80,12 @@ export class RelayService {
   ): Promise<Result<Relayed, AppError>> {
     const relayed = this.relay(machine, channel, data);
     if (machine === LOCAL_MACHINE && RESYNC.has(channel)) await this.sync.execute();
+    if (machine !== LOCAL_MACHINE && ALIGN.has(channel))
+      await this.align.execute(
+        channel === hostEvents.upgrading.channel
+          ? { machine, cause: 'upgrading', data }
+          : { machine, cause: 'restored' },
+      );
     return relayed;
   }
 

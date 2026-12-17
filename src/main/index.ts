@@ -24,12 +24,14 @@ import { PilotService } from './modules/browser/services/pilot.service';
 import { PlaceService } from './modules/browser/services/place.service';
 import { SelectService as SelectTabService } from './modules/browser/services/select.service';
 import { StateService as BrowserStateService } from './modules/browser/services/state.service';
+import { AlignHandler } from './modules/remotes/handlers/align.handler';
 import { FocusHandler } from './modules/remotes/handlers/focus.handler';
 import { OverviewHandler } from './modules/remotes/handlers/overview.handler';
 import { ProbeHandler } from './modules/remotes/handlers/probe.handler';
 import { ProjectsHandler } from './modules/remotes/handlers/projects.handler';
 import { ReconnectHandler } from './modules/remotes/handlers/reconnect.handler';
 import { TrustHandler } from './modules/remotes/handlers/trust.handler';
+import { AlignService } from './modules/remotes/services/align.service';
 import { AnnounceService } from './modules/remotes/services/announce.service';
 import { FocusService } from './modules/remotes/services/focus.service';
 import { OverviewService } from './modules/remotes/services/overview.service';
@@ -273,7 +275,8 @@ interface Machines {
  * As máquinas: a frota (a conexão local e uma por máquina remota, cada uma por um túnel de `ssh`), o
  * foco e os eventos. As janelas recebem os eventos da máquina em foco (e os de transcrição e da lista
  * de máquinas, que são sempre da local), e são avisadas quando o foco ou alguma conexão muda. A lista
- * das remotas é lida no servidor local quando a conexão com ele entra e quando ela muda.
+ * das remotas é lida no servidor local quando a conexão com ele entra e quando ela muda. O servidor
+ * sem interface de cada remota é mantido na versão deste app (em desenvolvimento, nenhum).
  */
 function machineHandlers(link: WebsocketAdapter, ipc: ElectronAdapter, secret: string): Machines {
   const known = join(secret, 'known_hosts');
@@ -285,8 +288,10 @@ function machineHandlers(link: WebsocketAdapter, ipc: ElectronAdapter, secret: s
     local: link,
     name: hostname(),
     open: (remote) => remoteLine(tunnel, remote),
+    release: { version: app.getVersion(), development: is.dev },
   });
-  const relay = new RelayService(fleet, ipc, new SyncService(fleet));
+  const align = new AlignService(fleet, new TimeoutAdapter());
+  const relay = new RelayService(fleet, ipc, new SyncService(fleet), align);
   const announce = new AnnounceService(ipc);
   fleet.listen((machine, channel, data) => void relay.execute(machine, channel, data));
   fleet.watch((change) => {
@@ -299,6 +304,7 @@ function machineHandlers(link: WebsocketAdapter, ipc: ElectronAdapter, secret: s
       new TrustHandler(new TrustService(tunnel)),
       new FocusHandler(new FocusService(fleet)),
       new ReconnectHandler(new ReconnectService(fleet)),
+      new AlignHandler(align),
       new ProjectsHandler(new ProjectsService(fleet)),
     ],
     route: new RouteService(fleet),
