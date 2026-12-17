@@ -56,38 +56,43 @@ const FADES = {
  */
 
 /**
- * Para onde o olhar vai enquanto trabalha: os pontos que ele fixa, as pausas e as sacadas. Quatro
- * caminhos, cada um em cinco fases (o tempo e o atraso de cada uma), para quase nunca dois agentes
- * olharem juntos.
+ * Como ele estuda o trabalho, com o rosto inteiro: o olhar fixa pontos e salta entre eles, lê (passos
+ * curtos para um lado e a volta de uma vez), para pensando (o olhar sobe para um lado e fica, a
+ * cabeça de lado) e acha (um pulinho ou o rosto que avança), inclinando e chegando perto em parte do
+ * ciclo. Quatro jeitos, cada um em cinco fases (o tempo e o atraso de cada uma), para quase nunca
+ * dois agentes lerem, pensarem ou acharem juntos.
  */
-const GAZES = [
-  'motion-safe:animate-eyes-gaze-a1',
-  'motion-safe:animate-eyes-gaze-a2',
-  'motion-safe:animate-eyes-gaze-a3',
-  'motion-safe:animate-eyes-gaze-a4',
-  'motion-safe:animate-eyes-gaze-a5',
-  'motion-safe:animate-eyes-gaze-b1',
-  'motion-safe:animate-eyes-gaze-b2',
-  'motion-safe:animate-eyes-gaze-b3',
-  'motion-safe:animate-eyes-gaze-b4',
-  'motion-safe:animate-eyes-gaze-b5',
-  'motion-safe:animate-eyes-gaze-c1',
-  'motion-safe:animate-eyes-gaze-c2',
-  'motion-safe:animate-eyes-gaze-c3',
-  'motion-safe:animate-eyes-gaze-c4',
-  'motion-safe:animate-eyes-gaze-c5',
-  'motion-safe:animate-eyes-gaze-d1',
-  'motion-safe:animate-eyes-gaze-d2',
-  'motion-safe:animate-eyes-gaze-d3',
-  'motion-safe:animate-eyes-gaze-d4',
-  'motion-safe:animate-eyes-gaze-d5',
+const STUDIES = [
+  'origin-center motion-safe:animate-eyes-study-a1',
+  'origin-center motion-safe:animate-eyes-study-a2',
+  'origin-center motion-safe:animate-eyes-study-a3',
+  'origin-center motion-safe:animate-eyes-study-a4',
+  'origin-center motion-safe:animate-eyes-study-a5',
+  'origin-center motion-safe:animate-eyes-study-b1',
+  'origin-center motion-safe:animate-eyes-study-b2',
+  'origin-center motion-safe:animate-eyes-study-b3',
+  'origin-center motion-safe:animate-eyes-study-b4',
+  'origin-center motion-safe:animate-eyes-study-b5',
+  'origin-center motion-safe:animate-eyes-study-c1',
+  'origin-center motion-safe:animate-eyes-study-c2',
+  'origin-center motion-safe:animate-eyes-study-c3',
+  'origin-center motion-safe:animate-eyes-study-c4',
+  'origin-center motion-safe:animate-eyes-study-c5',
+  'origin-center motion-safe:animate-eyes-study-d1',
+  'origin-center motion-safe:animate-eyes-study-d2',
+  'origin-center motion-safe:animate-eyes-study-d3',
+  'origin-center motion-safe:animate-eyes-study-d4',
+  'origin-center motion-safe:animate-eyes-study-d5',
 ] as const;
 
-/** Como ele se concentra enquanto trabalha: as pálpebras apertando, às vezes um squash. */
+/**
+ * Como ele se concentra enquanto trabalha: as pálpebras apertam e soltam, às vezes com um squash e
+ * um stretch curtos, como quem pega o fio de novo.
+ */
 const FOCUSES = [
-  'origin-center transform-fill motion-safe:animate-eyes-focus-a',
-  'origin-center transform-fill motion-safe:animate-eyes-focus-b',
-  'origin-center transform-fill motion-safe:animate-eyes-focus-c',
+  'origin-center motion-safe:animate-eyes-focus-a',
+  'origin-center motion-safe:animate-eyes-focus-b',
+  'origin-center motion-safe:animate-eyes-focus-c',
 ] as const;
 
 /**
@@ -139,22 +144,28 @@ function hashOf(seed: string): number {
 }
 
 /**
- * Os olhos de quem trabalha (estreitos: olhando pontos diferentes, concentrados e piscando) ou
- * pergunta (inclinados: curiosos, chamando a pessoa e piscando). Cada camada é um grupo próprio: o
- * transform do CSS tomaria o lugar da inclinação, que fica num grupo sem animação.
+ * Os olhos de quem trabalha ou pergunta: os mesmos olhos ovais, da mesma largura. Trabalhando, a
+ * pálpebra de cima desce e se inclina para o nariz (o topo do oval é reto, cortado na própria forma),
+ * e eles leem, pensam, acham, se concentram e piscam; perguntando, abertos e inclinados, curiosos,
+ * chamam a pessoa e piscam. Cada camada é um grupo próprio: o transform do CSS tomaria o lugar da
+ * inclinação, que fica num grupo sem animação. Trabalhando, os olhos ficam no centro da caixa, e o
+ * rosto e a concentração giram e escalam em torno dele (a origem da caixa): medir o grupo a cada
+ * quadro (transform-fill) custaria caro, porque o que está dentro dele se mexe.
  */
 function Eyes({ asking, seed }: { readonly asking: boolean; readonly seed: string }): ReactElement {
   const hash = hashOf(seed);
   if (!asking)
     return (
       <svg aria-hidden className="size-full" fill="currentColor" viewBox="0 0 28 28">
-        <g className={GAZES[hash % GAZES.length]}>
-          <g className={FOCUSES[Math.floor(hash / GAZES.length) % FOCUSES.length]}>
+        <g className={STUDIES[hash % STUDIES.length]}>
+          <g className={FOCUSES[Math.floor(hash / STUDIES.length) % FOCUSES.length]}>
             <g
-              className={BLINKS[Math.floor(hash / (GAZES.length * FOCUSES.length)) % BLINKS.length]}
+              className={
+                BLINKS[Math.floor(hash / (STUDIES.length * FOCUSES.length)) % BLINKS.length]
+              }
             >
-              <ellipse cx="10.5" cy="14" rx="3" ry="1.8" />
-              <ellipse cx="17.5" cy="14" rx="3" ry="1.8" />
+              <path d="M8.15 11.15A2.6 4 0 1 0 13 11.75Z" />
+              <path d="M19.85 11.15A2.6 4 0 1 1 15 11.75Z" />
             </g>
           </g>
         </g>

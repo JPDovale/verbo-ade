@@ -1,20 +1,171 @@
-import { describe, expect, test } from 'vitest';
-import { fail } from '../../../../../shared/kernel/result';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, describe, expect, test, vi } from 'vitest';
+import { fail, ok } from '../../../../../shared/kernel/result';
 import { SherpaOnnxAdapter } from './sherpa-onnx.adapter';
+
+const roots: string[] = [];
+
+afterEach(() => {
+  vi.useRealTimers();
+  roots.splice(0).forEach((dir) => rmSync(dir, { recursive: true, force: true }));
+});
+
+/** Os arquivos de um modelo que não está na máquina. */
+const MISSING = {
+  encoder: '/sem/modelo/encoder.int8.onnx',
+  decoder: '/sem/modelo/decoder.int8.onnx',
+  joiner: '/sem/modelo/joiner.int8.onnx',
+  tokens: '/sem/modelo/tokens.txt',
+};
+
+/** Os quatro arquivos do modelo, de mentira, numa pasta temporária. */
+function model() {
+  const dir = mkdtempSync(join(tmpdir(), 'verbo-sherpa-'));
+  roots.push(dir);
+  const files = {
+    encoder: join(dir, 'encoder.int8.onnx'),
+    decoder: join(dir, 'decoder.int8.onnx'),
+    joiner: join(dir, 'joiner.int8.onnx'),
+    tokens: join(dir, 'tokens.txt'),
+  };
+  Object.values(files).forEach((path) => writeFileSync(path, 'x'));
+  return files;
+}
+
+/** Um fluxo do addon de mentira: guarda quantas amostras recebeu. */
+class Stream {
+  size = 0;
+
+  acceptWaveform(wave: { readonly samples: Float32Array }): void {
+    this.size = wave.samples.length;
+  }
+}
+
+/**
+ * O addon do sherpa-onnx de mentira: anota cada modelo carregado e cada decodificação (o começo e o
+ * fim, pelo tamanho do trecho), e segura cada decodificação até `finish`. O texto de um trecho é o
+ * tamanho dele.
+ */
+function sherpa() {
+  const log: string[] = [];
+  const held: (() => void)[] = [];
+  class OfflineRecognizer {
+    static createAsync(): Promise<OfflineRecognizer> {
+      log.push('load');
+      return Promise.resolve(new OfflineRecognizer());
+    }
+
+    createStream(): Stream {
+      return new Stream();
+    }
+
+    decodeAsync(stream: Stream): Promise<{ readonly text: string }> {
+      log.push(`start ${String(stream.size)}`);
+      return new Promise((resolve) => {
+        held.push(() => {
+          log.push(`end ${String(stream.size)}`);
+          resolve({ text: `t${String(stream.size)}` });
+        });
+      });
+    }
+  }
+  return {
+    native: () => ({ OfflineRecognizer }),
+    log,
+    finish: () => held.shift()?.(),
+  };
+}
+
+/** Um minuto, em ms. */
+const MINUTE = 60_000;
 
 describe('SherpaOnnxAdapter', () => {
   test('[SHERPA-BUS-U01] says which file of the model is missing, without loading anything', async () => {
-    const files = {
-      encoder: '/sem/modelo/encoder.int8.onnx',
-      decoder: '/sem/modelo/decoder.int8.onnx',
-      joiner: '/sem/modelo/joiner.int8.onnx',
-      tokens: '/sem/modelo/tokens.txt',
-    };
-    expect(await new SherpaOnnxAdapter(1).transcribe(files, [], 16_000)).toStrictEqual(
+    expect(
+      await new SherpaOnnxAdapter(1, sherpa().native).transcribe(MISSING, [], 16_000),
+    ).toStrictEqual(
       fail({
         code: 'model-missing',
         message: 'Falta um arquivo do modelo: /sem/modelo/encoder.int8.onnx',
       }),
     );
+  });
+
+  test('[SHERPA-BUS-U02] loading with a missing file of the model says which, without loading anything', async () => {
+    const fake = sherpa();
+    expect([
+      await new SherpaOnnxAdapter(1, fake.native).load(MISSING, 16_000),
+      fake.log,
+    ]).toStrictEqual([
+      fail({
+        code: 'model-missing',
+        message: 'Falta um arquivo do modelo: /sem/modelo/encoder.int8.onnx',
+      }),
+      [],
+    ]);
+  });
+
+  test('[SHERPA-BUS-U03] two transcriptions at the same time decode one after the other', async () => {
+    vi.useFakeTimers();
+    const fake = sherpa();
+    const files = model();
+    const adapter = new SherpaOnnxAdapter(1, fake.native);
+    const rest = adapter.transcribe(files, [new Int16Array(3)], 16_000);
+    const background = adapter.transcribe(files, [new Int16Array(5)], 16_000);
+    await vi.advanceTimersByTimeAsync(0);
+    const during = [...fake.log];
+    fake.finish();
+    await vi.advanceTimersByTimeAsync(0);
+    fake.finish();
+    expect([during, await rest, await background, fake.log]).toStrictEqual([
+      ['load', 'start 3'],
+      ok('t3'),
+      ok('t5'),
+      ['load', 'start 3', 'end 3', 'start 5', 'end 5'],
+    ]);
+  });
+
+  test('[SHERPA-BUS-U04] a transcription longer than 3 minutes keeps the model loaded', async () => {
+    vi.useFakeTimers();
+    const fake = sherpa();
+    const files = model();
+    const adapter = new SherpaOnnxAdapter(1, fake.native);
+    const long = adapter.transcribe(files, [new Int16Array(3)], 16_000);
+    await vi.advanceTimersByTimeAsync(4 * MINUTE);
+    const during = vi.getTimerCount();
+    fake.finish();
+    const heard = await long;
+    const next = adapter.transcribe(files, [new Int16Array(5)], 16_000);
+    await vi.advanceTimersByTimeAsync(0);
+    fake.finish();
+    expect([during, heard, await next, fake.log]).toStrictEqual([
+      0,
+      ok('t3'),
+      ok('t5'),
+      ['load', 'start 3', 'end 3', 'start 5', 'end 5'],
+    ]);
+  });
+
+  test('[SHERPA-BUS-U05] loading again after 2 minutes renews the deadline of the model', async () => {
+    vi.useFakeTimers();
+    const fake = sherpa();
+    const files = model();
+    const adapter = new SherpaOnnxAdapter(1, fake.native);
+    const first = await adapter.load(files, 16_000);
+    await vi.advanceTimersByTimeAsync(2 * MINUTE);
+    await adapter.load(files, 16_000);
+    await vi.advanceTimersByTimeAsync(2 * MINUTE);
+    const atFour = [vi.getTimerCount(), [...fake.log]];
+    await vi.advanceTimersByTimeAsync(MINUTE);
+    const atFive = vi.getTimerCount();
+    await adapter.load(files, 16_000);
+    expect([first, atFour, atFive, fake.log]).toStrictEqual([
+      ok(files),
+      [1, ['load']],
+      0,
+      ['load', 'load'],
+    ]);
   });
 });

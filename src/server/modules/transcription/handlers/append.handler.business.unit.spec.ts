@@ -4,9 +4,12 @@ import { join } from 'node:path';
 import { afterEach, describe, expect, test } from 'vitest';
 import { ok } from '../../../../shared/kernel/result';
 import { FsAdapter } from '../../../shared/providers/documents/adapters/fs.adapter';
+import { ScriptedMock as ScriptedSpeech } from '../../../shared/providers/speech/mocks/scripted.mock';
+import { HeardRepository } from '../repositories/heard.repository';
 import { ModelRepository } from '../repositories/model.repository';
 import { RecordingsRepository } from '../repositories/recordings.repository';
 import { AppendService } from '../services/append.service';
+import { ListenService } from '../services/listen.service';
 import { AppendHandler } from './append.handler';
 
 const roots: string[] = [];
@@ -48,7 +51,12 @@ function recorded<W extends ReturnType<typeof world>>(w: W): W {
 describe('AppendHandler (business)', () => {
   test('[APPEND-BUS-U01] keeps the piece of audio on disk, in order', async () => {
     const w = recorded(world());
-    const handler = new AppendHandler(new AppendService(w.recordings));
+    const handler = new AppendHandler(
+      new AppendService(
+        w.recordings,
+        new ListenService(w.recordings, w.model, new HeardRepository(), new ScriptedSpeech()),
+      ),
+    );
     expect([
       await handler.handle({ id: 'rec-t1', sequence: 1, data: 'AQACAA==' }),
       w.recordings.chunks('rec-t1'),
