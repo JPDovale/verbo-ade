@@ -40,15 +40,17 @@ describe('StateRepository', () => {
     const state = new StateRepository(new FsAdapter(dir));
     expect(state.handle(LOJA, 'revisao', '2026-12-01T09:00:00.000Z')).toStrictEqual({
       ok: true,
-      value: { handled: '2026-12-01T09:00:00.000Z', runs: [] },
+      value: { armed: false, handled: '2026-12-01T09:00:00.000Z', runs: [] },
     });
     expect(state.read(LOJA, 'revisao')).toStrictEqual({
       ok: true,
-      value: { handled: '2026-12-01T09:00:00.000Z', runs: [] },
+      value: { armed: false, handled: '2026-12-01T09:00:00.000Z', runs: [] },
     });
     expect(JSON.parse(readFileSync(join(dir, 'triggers.json'), 'utf8'))).toStrictEqual({
-      version: 1,
-      triggers: { 'revisao@/projetos/loja': { handled: '2026-12-01T09:00:00.000Z', runs: [] } },
+      version: 2,
+      triggers: {
+        'revisao@/projetos/loja': { armed: false, handled: '2026-12-01T09:00:00.000Z', runs: [] },
+      },
     });
   });
 
@@ -58,11 +60,11 @@ describe('StateRepository', () => {
     const second = runOf('2026-12-02T09:00:00.000Z', 'c2');
     expect(state.record(LOJA, 'revisao', first)).toStrictEqual({
       ok: true,
-      value: { handled: '2026-12-01T09:00:00.000Z', runs: [first] },
+      value: { armed: false, handled: '2026-12-01T09:00:00.000Z', runs: [first] },
     });
     expect(state.record(LOJA, 'revisao', second)).toStrictEqual({
       ok: true,
-      value: { handled: '2026-12-01T09:00:00.000Z', runs: [second, first] },
+      value: { armed: false, handled: '2026-12-01T09:00:00.000Z', runs: [second, first] },
     });
   });
 
@@ -72,7 +74,7 @@ describe('StateRepository', () => {
     state.record(LOJA, 'revisao', run);
     expect(state.handle(LOJA, 'revisao', '2026-12-02T09:00:00.000Z')).toStrictEqual({
       ok: true,
-      value: { handled: '2026-12-02T09:00:00.000Z', runs: [run] },
+      value: { armed: false, handled: '2026-12-02T09:00:00.000Z', runs: [run] },
     });
   });
 
@@ -84,7 +86,11 @@ describe('StateRepository', () => {
     runs.forEach((run) => state.record(LOJA, 'revisao', run));
     expect(state.read(LOJA, 'revisao')).toStrictEqual({
       ok: true,
-      value: { handled: '2026-12-01T09:00:00.000Z', runs: runs.toReversed().slice(0, 20) },
+      value: {
+        armed: false,
+        handled: '2026-12-01T09:00:00.000Z',
+        runs: runs.toReversed().slice(0, 20),
+      },
     });
   });
 
@@ -97,6 +103,7 @@ describe('StateRepository', () => {
     expect(state.fault(LOJA, 'revisao', 'c1', 'A conta caiu.')).toStrictEqual({
       ok: true,
       value: {
+        armed: false,
         handled: '2026-12-01T09:00:00.000Z',
         runs: [second, { ...first, error: 'A conta caiu.' }],
       },
@@ -118,11 +125,11 @@ describe('StateRepository', () => {
     const state = new StateRepository(new FsAdapter(folder()));
     state.handle(LOJA, 'revisao', '2026-12-01T09:00:00.000Z');
     state.handle('/projetos/blog', 'revisao', '2026-12-01T10:00:00.000Z');
-    expect(state.forget(LOJA, 'revisao')).toStrictEqual({ ok: true, value: true });
+    expect(state.forget(LOJA, 'revisao')).toStrictEqual({ ok: true, value: 1 });
     expect(state.read(LOJA, 'revisao')).toStrictEqual({ ok: true, value: null });
     expect(state.read('/projetos/blog', 'revisao')).toStrictEqual({
       ok: true,
-      value: { handled: '2026-12-01T10:00:00.000Z', runs: [] },
+      value: { armed: false, handled: '2026-12-01T10:00:00.000Z', runs: [] },
     });
   });
 
@@ -133,7 +140,137 @@ describe('StateRepository', () => {
       ok: false,
       error: {
         code: 'invalid-trigger-state',
-        message: 'triggers.json: version: Invalid input: expected 1',
+        message: 'triggers.json: version: Invalid input: expected 2',
+      },
+    });
+  });
+
+  test('[TGSTAR-BUS-U10] a file of version 1 migrates with this machine on in every entry it had, and is written back as version 2', () => {
+    const dir = folder();
+    const run = runOf('2026-11-30T09:00:00.000Z', 'c1');
+    writeFileSync(
+      join(dir, 'triggers.json'),
+      JSON.stringify({
+        version: 1,
+        triggers: {
+          'revisao@/projetos/loja': { handled: '2026-12-01T09:00:00.000Z', runs: [run] },
+          'varredura@/projetos/blog': { handled: '2026-12-01T10:00:00.000Z', runs: [] },
+        },
+      }),
+    );
+    const state = new StateRepository(new FsAdapter(dir));
+    expect(state.read(LOJA, 'revisao')).toStrictEqual({
+      ok: true,
+      value: { armed: true, handled: '2026-12-01T09:00:00.000Z', runs: [run] },
+    });
+    expect(state.read(LOJA, 'nunca')).toStrictEqual({ ok: true, value: null });
+    state.handle(LOJA, 'revisao', '2026-12-02T09:00:00.000Z');
+    expect(JSON.parse(readFileSync(join(dir, 'triggers.json'), 'utf8'))).toStrictEqual({
+      version: 2,
+      triggers: {
+        'revisao@/projetos/loja': {
+          armed: true,
+          handled: '2026-12-02T09:00:00.000Z',
+          runs: [run],
+        },
+        'varredura@/projetos/blog': {
+          armed: true,
+          handled: '2026-12-01T10:00:00.000Z',
+          runs: [],
+        },
+      },
+    });
+  });
+
+  test('[TGSTAR-BUS-U11] a run by hand on a trigger this machine never armed is recorded with the machine still off', () => {
+    const state = new StateRepository(new FsAdapter(folder()));
+    const run = { ...runOf('2026-12-01T09:00:00.000Z', 'c1'), manual: true };
+    expect(state.record(LOJA, 'revisao', run)).toStrictEqual({
+      ok: true,
+      value: { armed: false, handled: '2026-12-01T09:00:00.000Z', runs: [run] },
+    });
+  });
+
+  test('[TGSTAR-BUS-U12] handling a slot, recording a run and writing a fault keep the flag of the machine', () => {
+    const state = new StateRepository(new FsAdapter(folder()));
+    const run = runOf('2026-12-02T09:00:00.000Z', 'c1');
+    state.arm(LOJA, 'revisao', true, '2026-12-01T08:00:00.000Z');
+    expect(state.handle(LOJA, 'revisao', '2026-12-01T09:00:00.000Z')).toStrictEqual({
+      ok: true,
+      value: { armed: true, handled: '2026-12-01T09:00:00.000Z', runs: [] },
+    });
+    expect(state.record(LOJA, 'revisao', run)).toStrictEqual({
+      ok: true,
+      value: { armed: true, handled: '2026-12-01T09:00:00.000Z', runs: [run] },
+    });
+    expect(state.fault(LOJA, 'revisao', 'c1', 'A conta caiu.')).toStrictEqual({
+      ok: true,
+      value: {
+        armed: true,
+        handled: '2026-12-01T09:00:00.000Z',
+        runs: [{ ...run, error: 'A conta caiu.' }],
+      },
+    });
+  });
+
+  test('[TGSTAR-BUS-U13] arming creates the missing entry from the time given; arming again or off keeps the count and the runs', () => {
+    const state = new StateRepository(new FsAdapter(folder()));
+    expect(state.arm(LOJA, 'revisao', true, '2026-12-01T08:00:00.000Z')).toStrictEqual({
+      ok: true,
+      value: { armed: true, handled: '2026-12-01T08:00:00.000Z', runs: [] },
+    });
+    const run = runOf('2026-12-01T09:00:00.000Z', 'c1');
+    state.record(LOJA, 'revisao', run);
+    expect(state.arm(LOJA, 'revisao', false, '2026-12-02T08:00:00.000Z')).toStrictEqual({
+      ok: true,
+      value: { armed: false, handled: '2026-12-01T08:00:00.000Z', runs: [run] },
+    });
+    expect(state.arm(LOJA, 'revisao', true, '2026-12-03T08:00:00.000Z')).toStrictEqual({
+      ok: true,
+      value: { armed: true, handled: '2026-12-01T08:00:00.000Z', runs: [run] },
+    });
+  });
+
+  test('[TGSTAR-BUS-U14] forgetting a folder takes only the triggers whose folder is exactly it', () => {
+    const state = new StateRepository(new FsAdapter(folder()));
+    state.arm(LOJA, 'revisao', true, '2026-12-01T08:00:00.000Z');
+    state.arm(LOJA, 'varredura', false, '2026-12-01T08:00:00.000Z');
+    state.arm('/projetos/loja-2', 'revisao', true, '2026-12-01T08:00:00.000Z');
+    state.arm('/outro/projetos/loja', 'revisao', true, '2026-12-01T08:00:00.000Z');
+    state.arm('/projetos/blog', 'revisao', true, '2026-12-01T08:00:00.000Z');
+    expect(state.forget(LOJA)).toStrictEqual({ ok: true, value: 2 });
+    expect(state.read(LOJA, 'revisao')).toStrictEqual({ ok: true, value: null });
+    expect(state.read(LOJA, 'varredura')).toStrictEqual({ ok: true, value: null });
+    const kept = {
+      ok: true,
+      value: { armed: true, handled: '2026-12-01T08:00:00.000Z', runs: [] },
+    };
+    expect(state.read('/projetos/loja-2', 'revisao')).toStrictEqual(kept);
+    expect(state.read('/outro/projetos/loja', 'revisao')).toStrictEqual(kept);
+    expect(state.read('/projetos/blog', 'revisao')).toStrictEqual(kept);
+  });
+
+  test('[TGSTAR-BUS-U15] forgetting a folder with nothing of it forgets none and writes nothing', () => {
+    const dir = folder();
+    expect(new StateRepository(new FsAdapter(dir)).forget(LOJA)).toStrictEqual({
+      ok: true,
+      value: 0,
+    });
+    expect(existsSync(join(dir, 'triggers.json'))).toBe(false);
+  });
+
+  test('[TGSTAR-BUS-U16] an entry without the flag of the machine in a file of version 2 is an error that names it', () => {
+    const dir = folder();
+    writeFileSync(
+      join(dir, 'triggers.json'),
+      '{"version":2,"triggers":{"revisao@/projetos/loja":{"handled":"x","runs":[]}}}',
+    );
+    expect(new StateRepository(new FsAdapter(dir)).forget(LOJA)).toStrictEqual({
+      ok: false,
+      error: {
+        code: 'invalid-trigger-state',
+        message:
+          'triggers.json: triggers.revisao@/projetos/loja.armed: Invalid input: expected boolean, received undefined',
       },
     });
   });

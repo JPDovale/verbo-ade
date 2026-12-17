@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, test } from 'vitest';
@@ -43,23 +43,39 @@ function world(
   const repo = folder();
   const disk = new FsAdapter('/');
   const files = new FilesRepository(disk);
-  const state = new StateRepository(new FsAdapter(folder()));
   const people = new PeopleRepository(disk);
   const turns = new TurnsRepository();
-  const scan = new ScanService(
-    new FilesRepository(new FaultyMock(disk, failures(repo))),
-    new PersonService(new GitMock([repo], author)),
-    people,
-    new RunsService(state, turns),
-  );
-  return { repo, files, state, people, turns, scan };
+  /** Uma máquina com o mesmo projeto e a mesma pessoa: a pasta privada dela e a leitura dali. */
+  const machine = () => {
+    const dir = folder();
+    const state = new StateRepository(new FsAdapter(dir));
+    const scan = new ScanService(
+      new FilesRepository(new FaultyMock(disk, failures(repo))),
+      new PersonService(new GitMock([repo], author)),
+      people,
+      new RunsService(state, turns),
+    );
+    return { dir, state, scan };
+  };
+  return { repo, files, people, turns, machine, ...machine() };
 }
+
+/** O que a leitura diz de cada gatilho: o slug, se dispara nesta máquina e se está ligado para a pessoa. */
+async function gates(scan: ScanService, repo: string) {
+  const scanned = await scan.execute(repo, NOW);
+  return (
+    scanned.ok && scanned.value.triggers.map(({ slug, armed, person }) => [slug, armed, person])
+  );
+}
+
+const AT = '2026-12-01T08:00:00.000Z';
 
 describe('ScanService', () => {
   test('[TGSCNS-BUS-U01] each trigger of the project comes with whether it is armed, the next slot and the runs', async () => {
     const w = world();
     w.files.write(w.repo, 'revisao', DAILY);
     w.people.arm(w.repo, 'ana-souza', 'revisao', true);
+    w.state.arm(w.repo, 'revisao', true, AT);
     const run = {
       scheduled: '2026-11-30T09:00:00.000Z',
       at: '2026-11-30T09:00:01.000Z',
@@ -78,6 +94,7 @@ describe('ScanService', () => {
             slug: 'revisao',
             ...DAILY,
             armed: true,
+            person: true,
             next: '2026-12-01T09:00:00.000Z',
             running: true,
             runs: [run],
@@ -97,14 +114,12 @@ describe('ScanService', () => {
     ]);
   });
 
-  test('[TGSCNS-BUS-U03] without a git user.name nothing is armed', async () => {
+  test('[TGSCNS-BUS-U03] without a git user.name nothing is armed, even on for this machine', async () => {
     const w = world(null);
     w.files.write(w.repo, 'revisao', DAILY);
     w.people.arm(w.repo, 'ana-souza', 'revisao', true);
-    const scanned = await w.scan.execute(w.repo, NOW);
-    expect(scanned.ok && scanned.value.triggers.map((trigger) => trigger.armed)).toStrictEqual([
-      false,
-    ]);
+    w.state.arm(w.repo, 'revisao', true, AT);
+    expect(await gates(w.scan, w.repo)).toStrictEqual([['revisao', false, false]]);
   });
 
   test('[TGSCNS-BUS-U04] a folder of triggers that cannot be read comes back', async () => {
@@ -130,6 +145,7 @@ describe('ScanService', () => {
             slug: 'prs',
             ...pulls,
             armed: false,
+            person: false,
             next: null,
             running: false,
             runs: [],
@@ -137,6 +153,72 @@ describe('ScanService', () => {
         ],
         invalid: [],
       },
+    });
+  });
+
+  test('[TGSCNS-BUS-U06] a trigger fires here only when on for the person and on this machine', async () => {
+    const w = world();
+    w.files.write(w.repo, 'ambos', DAILY);
+    w.files.write(w.repo, 'pessoa', DAILY);
+    w.files.write(w.repo, 'maquina', DAILY);
+    w.files.write(w.repo, 'nenhum', DAILY);
+    w.people.arm(w.repo, 'ana-souza', 'ambos', true);
+    w.people.arm(w.repo, 'ana-souza', 'pessoa', true);
+    w.state.arm(w.repo, 'ambos', true, AT);
+    w.state.arm(w.repo, 'maquina', true, AT);
+    w.state.arm(w.repo, 'nenhum', false, AT);
+    expect(await gates(w.scan, w.repo)).toStrictEqual([
+      ['ambos', true, true],
+      ['maquina', false, false],
+      ['nenhum', false, false],
+      ['pessoa', false, true],
+    ]);
+  });
+
+  test('[TGSCNS-BUS-U07] two machines: armed on A fires only on A; off on B leaves A; off for the person stops both; on again brings back only A', async () => {
+    const w = world();
+    const a = w.machine();
+    const b = w.machine();
+    w.files.write(w.repo, 'revisao', DAILY);
+    w.people.arm(w.repo, 'ana-souza', 'revisao', true);
+    a.state.arm(w.repo, 'revisao', true, AT);
+    expect([await gates(a.scan, w.repo), await gates(b.scan, w.repo)]).toStrictEqual([
+      [['revisao', true, true]],
+      [['revisao', false, true]],
+    ]);
+    b.state.arm(w.repo, 'revisao', true, AT);
+    expect(await gates(b.scan, w.repo)).toStrictEqual([['revisao', true, true]]);
+    b.state.arm(w.repo, 'revisao', false, AT);
+    expect([await gates(a.scan, w.repo), await gates(b.scan, w.repo)]).toStrictEqual([
+      [['revisao', true, true]],
+      [['revisao', false, true]],
+    ]);
+    w.people.arm(w.repo, 'ana-souza', 'revisao', false);
+    expect([await gates(a.scan, w.repo), await gates(b.scan, w.repo)]).toStrictEqual([
+      [['revisao', false, false]],
+      [['revisao', false, false]],
+    ]);
+    w.people.arm(w.repo, 'ana-souza', 'revisao', true);
+    expect([await gates(a.scan, w.repo), await gates(b.scan, w.repo)]).toStrictEqual([
+      [['revisao', true, true]],
+      [['revisao', false, true]],
+    ]);
+  });
+
+  test('[TGSCNS-BUS-U08] an entry migrated from version 1 for a trigger the person never armed does not fire', async () => {
+    const w = world();
+    w.files.write(w.repo, 'revisao', DAILY);
+    writeFileSync(
+      join(w.dir, 'triggers.json'),
+      JSON.stringify({
+        version: 1,
+        triggers: { [`revisao@${w.repo}`]: { handled: AT, runs: [] } },
+      }),
+    );
+    expect(await gates(w.scan, w.repo)).toStrictEqual([['revisao', false, false]]);
+    expect(w.state.read(w.repo, 'revisao')).toStrictEqual({
+      ok: true,
+      value: { armed: true, handled: AT, runs: [] },
     });
   });
 });

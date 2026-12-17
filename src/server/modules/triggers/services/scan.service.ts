@@ -26,8 +26,13 @@ function nextOf(found: Found, now: number): string | null {
 }
 
 /**
- * Os gatilhos de um projeto, no instante dado: cada um com o que o arquivo diz, se ele dispara para
- * a pessoa, o próximo horário e as últimas execuções daqui.
+ * Os gatilhos de um projeto, no instante dado: cada um com o que o arquivo diz, se ele dispara nesta
+ * máquina, se está ligado para a pessoa, o próximo horário e as últimas execuções daqui.
+ *
+ * É o único ponto da interseção das duas portas: `armed` = ligado para a pessoa (o arquivo dela em
+ * `.verbo/people/`) ∧ ligado nesta máquina (o flag do estado, que vem com as execuções daqui). Quem
+ * decide se um gatilho dispara (o agendador, a fila dos pull requests) lê só `Trigger.armed`, nunca
+ * as portas.
  */
 export class ScanService {
   constructor(
@@ -46,10 +51,12 @@ export class ScanService {
     for (const found of folder.value.triggers) {
       const runs = this.runs.execute(project, found.slug);
       if (!runs.ok) return runs;
+      const person = armed.value.includes(found.slug);
       triggers.push({
         project,
         ...found,
-        armed: armed.value.includes(found.slug),
+        armed: person && runs.value.machine,
+        person,
         next: nextOf(found, now),
         running: runs.value.running,
         runs: runs.value.runs,

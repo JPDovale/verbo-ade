@@ -88,13 +88,14 @@ function world() {
   };
 }
 
-/** O gatilho `revisao` como a interface o mostra, ligado ou não. */
-function revisao(repo: string, armed: boolean) {
+/** O gatilho `revisao` como a interface o mostra: se dispara aqui e se está ligado para a pessoa. */
+function revisao(repo: string, armed: boolean, person = armed) {
   return {
     project: repo,
     slug: 'revisao',
     ...DAILY,
     armed,
+    person,
     next: '2026-12-01T09:00:00.000Z',
     running: false,
     runs: [],
@@ -102,7 +103,7 @@ function revisao(repo: string, armed: boolean) {
 }
 
 describe('ArmHandler', () => {
-  test('[TGARMH-BUS-U01] arms the trigger for the person, and disarms it', async () => {
+  test('[TGARMH-BUS-U01] without a scope, as the app of before: arms both gates, and disarms it for the person', async () => {
     const w = world();
     expect(await dispatch(w.arm, { project: w.repo, slug: 'revisao', on: true })).toStrictEqual({
       ok: true,
@@ -113,6 +114,27 @@ describe('ArmHandler', () => {
       ok: true,
       value: revisao(w.repo, false),
     });
+    expect(w.people.armed(w.repo, 'ana-souza')).toStrictEqual({ ok: true, value: [] });
+  });
+
+  test('[TGARMH-BUS-U02] with the machine scope, disarming turns it off only here; arming again brings it back', async () => {
+    const w = world();
+    await dispatch(w.arm, { project: w.repo, slug: 'revisao', on: true, scope: 'machine' });
+    expect(
+      await dispatch(w.arm, { project: w.repo, slug: 'revisao', on: false, scope: 'machine' }),
+    ).toStrictEqual({ ok: true, value: revisao(w.repo, false, true) });
+    expect(w.people.armed(w.repo, 'ana-souza')).toStrictEqual({ ok: true, value: ['revisao'] });
+    expect(
+      await dispatch(w.arm, { project: w.repo, slug: 'revisao', on: true, scope: 'machine' }),
+    ).toStrictEqual({ ok: true, value: revisao(w.repo, true) });
+  });
+
+  test('[TGARMH-BUS-U03] with the person scope, disarming turns it off for the person', async () => {
+    const w = world();
+    await dispatch(w.arm, { project: w.repo, slug: 'revisao', on: true, scope: 'person' });
+    expect(
+      await dispatch(w.arm, { project: w.repo, slug: 'revisao', on: false, scope: 'person' }),
+    ).toStrictEqual({ ok: true, value: revisao(w.repo, false) });
     expect(w.people.armed(w.repo, 'ana-souza')).toStrictEqual({ ok: true, value: [] });
   });
 });

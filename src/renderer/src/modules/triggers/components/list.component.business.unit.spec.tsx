@@ -49,7 +49,7 @@ function libraryOf(error?: AppError) {
     triggers: [REVIEW],
     save: (project, file, slug) => answer({ save: project, file, slug }),
     remove: (project, slug) => answer({ remove: project, slug }),
-    arm: (project, slug, on) => answer({ arm: project, slug, on }),
+    arm: (project, slug, on, scope) => answer({ arm: project, slug, on, scope }),
     fire: (project, slug) => answer({ fire: project, slug }),
   };
   return { calls, library };
@@ -82,12 +82,12 @@ describe('ListComponent (triggers)', () => {
   test('[TGLIST-BUS-U02] the actions of a row go to the triggers of the project', async () => {
     const { calls, library } = libraryOf();
     const { view } = list([REVIEW], library);
-    fireEvent.click(view.getByLabelText('On for you, on this machine'));
+    fireEvent.click(view.getByLabelText('On on this machine'));
     fireEvent.click(view.getByRole('button', { name: 'Run Review now' }));
     fireEvent.click(view.getByRole('button', { name: 'Remove Review' }));
     await waitFor(() =>
       expect(calls).toStrictEqual([
-        { arm: '/home/ana/loja', slug: 'revisao', on: false },
+        { arm: '/home/ana/loja', slug: 'revisao', on: false, scope: 'machine' },
         { fire: '/home/ana/loja', slug: 'revisao' },
         { remove: '/home/ana/loja', slug: 'revisao' },
       ]),
