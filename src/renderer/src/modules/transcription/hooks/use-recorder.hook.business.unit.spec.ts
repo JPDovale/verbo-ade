@@ -1,11 +1,30 @@
-import { act, cleanup, renderHook } from '@testing-library/react';
+import { act, cleanup, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, test } from 'vitest';
 import { verboContracts } from '../../../../../shared/bridge/verbo.bridge';
+import { transcriptionEvents } from '../../../../../shared/contracts/transcription.contract';
 import { bridgeOf } from '../../../../../shared/kernel/bridge';
+import { Bus } from '../../../../../shared/kernel/bus';
 import { fail, ok } from '../../../../../shared/kernel/result';
 import { useRecorder } from './use-recorder.hook';
 
 afterEach(cleanup);
+
+/** Os avisos do servidor que a ponte reparte. */
+const bus = new Bus();
+
+/** O texto que o servidor já ouviu de uma gravação, como ele avisa. */
+function serverHeard(id: string, text: string): void {
+  bus.emit(transcriptionEvents.heard.channel, { id, text });
+}
+
+/** Uma resposta do servidor que só chega quando a spec a entrega. */
+function held(): { readonly answer: Promise<unknown>; readonly deliver: (value: unknown) => void } {
+  const parts: { deliver: (value: unknown) => void } = { deliver: () => {} };
+  const answer = new Promise<unknown>((resolve) => {
+    parts.deliver = resolve;
+  });
+  return { answer, deliver: (value) => parts.deliver(value) };
+}
 
 interface Call {
   readonly channel: string;
@@ -15,10 +34,14 @@ interface Call {
 /** A ponte de verdade, com o servidor respondendo por canal e anotando cada chamada. */
 function serverAnswering(answers: Record<string, unknown>): Call[] {
   const calls: Call[] = [];
-  window.verbo = bridgeOf(verboContracts, (channel, input) => {
-    calls.push({ channel, input });
-    return Promise.resolve(answers[channel]);
-  });
+  window.verbo = bridgeOf(
+    verboContracts,
+    (channel, input) => {
+      calls.push({ channel, input });
+      return Promise.resolve(answers[channel]);
+    },
+    bus.subscribe,
+  );
   return calls;
 }
 
@@ -126,10 +149,10 @@ describe('useRecorder', () => {
     const heard: string[] = [];
     const failures: string[] = [];
     const { result } = renderHook(() =>
-      useRecorder(
-        (text) => heard.push(text),
-        (message) => failures.push(message),
-      ),
+      useRecorder({
+        onText: (text) => heard.push(text),
+        onFailure: (message) => failures.push(message),
+      }),
     );
     await act(() => result.current.start());
     act(() => audio.processors[0]?.onaudioprocess?.(frame(32_000, 0)));
@@ -161,10 +184,10 @@ describe('useRecorder', () => {
     serverAnswering({ 'transcription:start': ok(RECORDING) });
     const failures: string[] = [];
     const { result } = renderHook(() =>
-      useRecorder(
-        () => {},
-        (message) => failures.push(message),
-      ),
+      useRecorder({
+        onText: () => {},
+        onFailure: (message) => failures.push(message),
+      }),
     );
     await act(() => result.current.start());
     expect([result.current.state, failures]).toStrictEqual([
@@ -181,10 +204,10 @@ describe('useRecorder', () => {
     });
     const failures: string[] = [];
     const { result } = renderHook(() =>
-      useRecorder(
-        () => {},
-        (message) => failures.push(message),
-      ),
+      useRecorder({
+        onText: () => {},
+        onFailure: (message) => failures.push(message),
+      }),
     );
     await act(() => result.current.start());
     await act(() => result.current.stop());
@@ -201,10 +224,10 @@ describe('useRecorder', () => {
     const renders: string[] = [];
     const { result } = renderHook(() => {
       renders.push('render');
-      return useRecorder(
-        () => {},
-        () => {},
-      );
+      return useRecorder({
+        onText: () => {},
+        onFailure: () => {},
+      });
     });
     const before = result.current.level();
     await act(() => result.current.start());
@@ -236,24 +259,263 @@ describe('useRecorder', () => {
       'transcription:transcribe': ok({ ...RECORDING, status: 'transcribed', text: '' }),
     });
     const stopped = renderHook(() =>
-      useRecorder(
-        () => {},
-        () => {},
-      ),
+      useRecorder({
+        onText: () => {},
+        onFailure: () => {},
+      }),
     );
     await act(() => stopped.result.current.start());
     await act(() => stopped.result.current.stop());
     const unpluggedOnStop = audio.unplugged;
     const closed = renderHook(() =>
-      useRecorder(
-        () => {},
-        () => {},
-      ),
+      useRecorder({
+        onText: () => {},
+        onFailure: () => {},
+      }),
     );
     await act(() => closed.result.current.start());
     closed.unmount();
     expect([unpluggedOnStop, audio.unplugged, audio.stopped, audio.closed]).toStrictEqual([
       1, 2, 2, 2,
+    ]);
+  });
+
+  test('[USER0-BUS-U06] gives the text heard of its own recording while it records, and nothing before nor after', async () => {
+    browserAudio(microphone);
+    serverAnswering({
+      'transcription:start': ok(RECORDING),
+      'transcription:transcribe': ok({ ...RECORDING, status: 'transcribed', text: 'olá mundo' }),
+    });
+    const partials: string[] = [];
+    const { result } = renderHook(() =>
+      useRecorder({
+        onPartial: (text) => partials.push(text),
+        onText: () => {},
+        onFailure: () => {},
+      }),
+    );
+    act(() => serverHeard('rec-t1', 'antes'));
+    await act(() => result.current.start());
+    act(() => serverHeard('rec-t1', 'olá'));
+    act(() => serverHeard('rec-t2', 'de outra gravação'));
+    act(() => serverHeard('rec-t1', 'olá mundo'));
+    await act(() => result.current.stop());
+    act(() => serverHeard('rec-t1', 'depois'));
+    expect(partials).toStrictEqual(['olá', 'olá mundo']);
+  });
+
+  test('[USER0-BUS-U07] with two recorders on screen, only the one that started gets the text heard', async () => {
+    browserAudio(microphone);
+    serverAnswering({ 'transcription:start': ok(RECORDING) });
+    const first: string[] = [];
+    const second: string[] = [];
+    const one = renderHook(() =>
+      useRecorder({ onPartial: (text) => first.push(text), onText: () => {}, onFailure: () => {} }),
+    );
+    renderHook(() =>
+      useRecorder({
+        onPartial: (text) => second.push(text),
+        onText: () => {},
+        onFailure: () => {},
+      }),
+    );
+    await act(() => one.result.current.start());
+    act(() => serverHeard('rec-t1', 'olá'));
+    expect([first, second]).toStrictEqual([['olá'], []]);
+  });
+
+  test('[USER0-BUS-U08] cancelling tells at once, lets go of the microphone, does not transcribe and cancels after the pieces on the way', async () => {
+    browserAudio(microphone);
+    const appended = held();
+    const calls = serverAnswering({
+      'transcription:start': ok(RECORDING),
+      'transcription:append': appended.answer,
+      'transcription:cancel': ok({ ...RECORDING, status: 'interrupted' }),
+    });
+    const told: string[] = [];
+    const { result } = renderHook(() =>
+      useRecorder({
+        onStart: () => told.push('start'),
+        onPartial: (text) => told.push(text),
+        onText: (text) => told.push(`text ${text}`),
+        onCancel: () => told.push('cancel'),
+        onFailure: (message) => told.push(message),
+      }),
+    );
+    await act(() => result.current.start());
+    act(() => audio.processors[0]?.onaudioprocess?.(frame(4096, 0.5)));
+    const cancelling = { done: Promise.resolve() };
+    act(() => {
+      cancelling.done = result.current.cancel();
+    });
+    await waitFor(() =>
+      expect(calls.map((call) => call.channel)).toStrictEqual([
+        'transcription:start',
+        'transcription:append',
+      ]),
+    );
+    const during = [
+      result.current.state,
+      [...told],
+      audio.stopped,
+      calls.map((call) => call.channel),
+    ];
+    act(() => serverHeard('rec-t1', 'tarde'));
+    await act(async () => {
+      appended.deliver(ok({ ...RECORDING, seconds: 0.256 }));
+      await cancelling.done;
+    });
+    expect(during).toStrictEqual([
+      { step: 'idle' },
+      ['start', 'cancel'],
+      1,
+      ['transcription:start', 'transcription:append'],
+    ]);
+    expect([calls.map((call) => call.channel), calls.at(-1)?.input, told]).toStrictEqual([
+      ['transcription:start', 'transcription:append', 'transcription:cancel'],
+      { id: 'rec-t1' },
+      ['start', 'cancel'],
+    ]);
+  });
+
+  test('[USER0-BUS-U09] a server that does not know how to cancel is not a failure', async () => {
+    browserAudio(microphone);
+    serverAnswering({
+      'transcription:start': ok(RECORDING),
+      'transcription:cancel': fail({
+        code: 'unknown-channel',
+        message: 'O servidor não atende transcription:cancel.',
+      }),
+    });
+    const told: string[] = [];
+    const { result } = renderHook(() =>
+      useRecorder({
+        onText: () => {},
+        onCancel: () => told.push('cancel'),
+        onFailure: (message) => told.push(message),
+      }),
+    );
+    await act(() => result.current.start());
+    await act(() => result.current.cancel());
+    expect([result.current.state, told]).toStrictEqual([{ step: 'idle' }, ['cancel']]);
+  });
+
+  test('[USER0-BUS-U10] any other failure of cancelling says why, with the dictation already cancelled', async () => {
+    browserAudio(microphone);
+    serverAnswering({
+      'transcription:start': ok(RECORDING),
+      'transcription:cancel': fail({ code: 'io-failed', message: 'disco cheio' }),
+    });
+    const told: string[] = [];
+    const { result } = renderHook(() =>
+      useRecorder({
+        onText: () => {},
+        onCancel: () => told.push('cancel'),
+        onFailure: (message) => told.push(message),
+      }),
+    );
+    await act(() => result.current.start());
+    await act(() => result.current.cancel());
+    expect([result.current.state, told]).toStrictEqual([
+      { step: 'idle' },
+      ['cancel', 'disco cheio'],
+    ]);
+  });
+
+  test('[USER0-BUS-U11] a final text that is empty still comes, to end the dictation', async () => {
+    browserAudio(microphone);
+    serverAnswering({
+      'transcription:start': ok(RECORDING),
+      'transcription:transcribe': ok({ ...RECORDING, status: 'transcribed', text: '' }),
+    });
+    const texts: string[] = [];
+    const { result } = renderHook(() =>
+      useRecorder({ onText: (text) => texts.push(text), onFailure: () => {} }),
+    );
+    await act(() => result.current.start());
+    await act(() => result.current.stop());
+    expect(texts).toStrictEqual(['']);
+  });
+
+  test('[USER0-BUS-U12] closing the screen while recording cancels the recording after the pieces, telling nothing', async () => {
+    browserAudio(microphone);
+    const calls = serverAnswering({
+      'transcription:start': ok(RECORDING),
+      'transcription:append': ok({ ...RECORDING, seconds: 0.256 }),
+      'transcription:cancel': ok({ ...RECORDING, status: 'interrupted' }),
+    });
+    const told: string[] = [];
+    const { result, unmount } = renderHook(() =>
+      useRecorder({
+        onPartial: (text) => told.push(text),
+        onText: (text) => told.push(text),
+        onCancel: () => told.push('cancel'),
+        onFailure: (message) => told.push(message),
+      }),
+    );
+    await act(() => result.current.start());
+    act(() => audio.processors[0]?.onaudioprocess?.(frame(4096, 0.5)));
+    unmount();
+    serverHeard('rec-t1', 'tarde');
+    await waitFor(() => expect(calls.at(-1)?.channel).toBe('transcription:cancel'));
+    expect([
+      calls.map((call) => call.channel),
+      calls.at(-1)?.input,
+      told,
+      audio.stopped,
+    ]).toStrictEqual([
+      ['transcription:start', 'transcription:append', 'transcription:cancel'],
+      { id: 'rec-t1' },
+      [],
+      1,
+    ]);
+  });
+
+  test('[USER0-BUS-U13] closing the screen while transcribing cancels nothing and tells nothing', async () => {
+    browserAudio(microphone);
+    const transcribed = held();
+    const calls = serverAnswering({
+      'transcription:start': ok(RECORDING),
+      'transcription:transcribe': transcribed.answer,
+    });
+    const told: string[] = [];
+    const { result, unmount } = renderHook(() =>
+      useRecorder({
+        onText: (text) => told.push(text),
+        onCancel: () => told.push('cancel'),
+        onFailure: (message) => told.push(message),
+      }),
+    );
+    await act(() => result.current.start());
+    const stopping = { done: Promise.resolve() };
+    act(() => {
+      stopping.done = result.current.stop();
+    });
+    await waitFor(() => expect(calls.at(-1)?.channel).toBe('transcription:transcribe'));
+    unmount();
+    transcribed.deliver(ok({ ...RECORDING, status: 'transcribed', text: 'olá' }));
+    await stopping.done;
+    expect([calls.map((call) => call.channel), told]).toStrictEqual([
+      ['transcription:start', 'transcription:transcribe'],
+      [],
+    ]);
+  });
+
+  test('[USER0-BUS-U14] the start is told before the microphone opens, and a microphone that fails says why', async () => {
+    browserAudio(() => Promise.reject(new Error('Permission denied')));
+    serverAnswering({ 'transcription:start': ok(RECORDING) });
+    const told: string[] = [];
+    const { result } = renderHook(() =>
+      useRecorder({
+        onStart: () => told.push('start'),
+        onText: () => {},
+        onFailure: (message) => told.push(message),
+      }),
+    );
+    await act(() => result.current.start());
+    expect([result.current.state, told]).toStrictEqual([
+      { step: 'idle' },
+      ['start', 'Permission denied'],
     ]);
   });
 });

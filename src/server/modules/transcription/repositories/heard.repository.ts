@@ -1,5 +1,7 @@
+import { transcriptionEvents } from '../../../../shared/contracts/transcription.contract';
 import type { AppError } from '../../../../shared/kernel/error';
 import type { Result } from '../../../../shared/kernel/result';
+import type { TransportProvider } from '../../../shared/providers/transport/transport.provider';
 
 /** O que já se ouviu da gravação no ar. */
 interface Listening {
@@ -41,10 +43,12 @@ function joined(first: Int16Array, second: Int16Array): Int16Array {
  * O que já se ouviu da gravação no ar, só na memória (nada vai para o disco): os pedaços juntados,
  * o trecho em aberto, os trechos fechados que esperam o modelo, o que está com ele e os textos. Guarda
  * no máximo uma gravação: juntar o pedaço de outra descarta a anterior, e descartar não deixa
- * referência nenhuma às amostras nem aos textos dela.
+ * referência nenhuma às amostras nem aos textos dela. Cada texto guardado é avisado aos clientes.
  */
 export class HeardRepository {
   private readonly listening = new Map<string, Listening>();
+
+  constructor(private readonly transport?: TransportProvider) {}
 
   /**
    * Junta as amostras de um pedaço ao fim do trecho em aberto e devolve o trecho; um pedaço repetido
@@ -86,12 +90,20 @@ export class HeardRepository {
     if (listening !== undefined) listening.hearing = hearing;
   }
 
-  /** Guarda o texto do trecho que voltou do modelo (num estado que já não vale, não guarda nada). */
+  /**
+   * Guarda o texto do trecho que voltou do modelo e avisa os clientes de todo o texto ouvido até aqui
+   * (`transcription:heard`); num estado que já não vale, ou que já saiu, não guarda nem avisa nada.
+   */
   keep(id: string, text: string): void {
     const listening = this.listening.get(id);
     if (listening === undefined || !listening.valid) return;
     listening.texts.push(text);
     listening.hearing = undefined;
+    this.transport?.publish(
+      transcriptionEvents.heard,
+      { id, text: listening.texts.filter((heard) => heard !== '').join(' ') },
+      id,
+    );
   }
 
   /** O estado deixa de valer (a transcrição vai ler o disco): as amostras e os textos saem. */

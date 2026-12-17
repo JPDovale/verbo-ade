@@ -9,7 +9,12 @@ import {
 import { hostEvents } from '../../../../../shared/contracts/host.contract';
 import { remotesEvents } from '../../../../../shared/contracts/remotes.contract';
 import type { MachineUsage } from '../../../../../shared/schemas/machine.schema';
-import { LOCAL_MACHINE, type MachineView } from '../../../../../shared/schemas/remote.schema';
+import {
+  LOCAL_MACHINE,
+  type MachineAccount,
+  type MachineJobs,
+  type MachineView,
+} from '../../../../../shared/schemas/remote.schema';
 import { useSample } from '../../../shared/hooks/use-sample.hook';
 
 /** Onde a máquina em foco fica guardada neste aparelho (o id dela). */
@@ -26,10 +31,11 @@ const EVERY = 2000;
 const PATIENCE = 2;
 
 /**
- * Uma máquina como a faixa, a barra e as Configurações a mostram: sem o uso, que muda a cada leitura
- * (ele vai pelos medidores, só para quem o desenha), e sem o foco, que é o desta interface.
+ * Uma máquina como a faixa, a barra e as Configurações a mostram: sem o uso, os limites e as contas,
+ * que mudam a cada leitura (eles vão pelos medidores, só para quem os desenha), e sem o foco, que é
+ * o desta interface.
  */
-export type Machine = Omit<MachineView, 'usage' | 'focused'>;
+export type Machine = Omit<MachineView, 'usage' | 'focused' | 'jobs' | 'accounts'>;
 
 /**
  * O que a árvore de uma máquina faz ao montar: escolher um contexto dela, abrir uma pasta nela, ou
@@ -41,12 +47,22 @@ type Entry =
   | { readonly kind: 'manage' };
 
 /**
- * O uso de cada máquina (pelo id; `null`, sem leitura), fora do estado do React: só quem assina (a
+ * O que os medidores dizem de uma máquina: o uso (`null`, sem leitura) e, quando já foram lidos, os
+ * limites de testes e de sandboxes, com a ocupação, e as contas dela.
+ */
+export interface Reading {
+  readonly usage: MachineUsage | null;
+  readonly jobs?: MachineJobs;
+  readonly accounts?: readonly MachineAccount[];
+}
+
+/**
+ * O que os medidores dizem de cada máquina (pelo id), fora do estado do React: só quem assina (a
  * barra de status) redesenha a cada leitura.
  */
 export interface Gauges {
   readonly subscribe: (listener: () => void) => () => void;
-  readonly read: () => ReadonlyMap<string, MachineUsage | null>;
+  readonly read: () => ReadonlyMap<string, Reading>;
 }
 
 export interface Fleet {
@@ -64,6 +80,12 @@ export interface Fleet {
    * enquanto o foco troca (nada dela pode estar na tela).
    */
   readonly focused: string | undefined;
+  /**
+   * A máquina para onde o foco vai, enquanto `focused` é `undefined` porque o processo principal ainda
+   * não confirmou a troca: a faixa a destaca no lugar da em foco. `undefined` fora de uma troca (e na
+   * espera pela remota lembrada, ao abrir: aí o foco não está indo a lugar nenhum ainda).
+   */
+  readonly arriving: string | undefined;
   /** O que a árvore da máquina em foco faz ao montar, quando o foco veio com um pedido. */
   readonly entry: Entry | undefined;
   readonly gauges: Gauges;
@@ -101,10 +123,22 @@ interface Meter extends Gauges {
   readonly put: (machines: readonly MachineView[]) => void;
 }
 
-/** Os medidores de uma interface: avisam quem assina só quando o uso de alguma máquina muda. */
+/** O que os medidores guardam de uma máquina: o uso e, quando vieram, os limites e as contas. */
+function readingOf({ usage, jobs, accounts }: MachineView): Reading {
+  return {
+    usage,
+    ...(jobs === undefined ? {} : { jobs }),
+    ...(accounts === undefined ? {} : { accounts }),
+  };
+}
+
+/**
+ * Os medidores de uma interface: avisam quem assina só quando o uso, os limites ou as contas de
+ * alguma máquina mudam.
+ */
 function meterOf(): Meter {
   const listeners = new Set<() => void>();
-  let usage: ReadonlyMap<string, MachineUsage | null> = new Map();
+  let readings: ReadonlyMap<string, Reading> = new Map();
   let written = '[]';
   return {
     subscribe: (listener) => {
@@ -113,21 +147,23 @@ function meterOf(): Meter {
         listeners.delete(listener);
       };
     },
-    read: () => usage,
+    read: () => readings,
     put: (machines) => {
-      const entries = machines.map((machine) => [machine.id, machine.usage] as const);
+      const entries = machines.map((machine) => [machine.id, readingOf(machine)] as const);
       const next = JSON.stringify(entries);
       if (next === written) return;
       written = next;
-      usage = new Map(entries);
+      readings = new Map(entries);
       listeners.forEach((listener) => listener());
     },
   };
 }
 
-/** As máquinas sem o que muda a cada leitura. */
+/** As máquinas sem o que muda a cada leitura (o uso, os limites e as contas) e sem o foco. */
 function plainOf(machines: readonly MachineView[]): readonly Machine[] {
-  return machines.map(({ usage: _usage, focused: _focused, ...machine }) => machine);
+  return machines.map(
+    ({ usage: _usage, focused: _focused, jobs: _jobs, accounts: _accounts, ...machine }) => machine,
+  );
 }
 
 /** A leitura nova das máquinas: a mesma de antes, se nada do que se mostra mudou. */
@@ -259,8 +295,8 @@ function useFocus(onAsk: () => void): readonly [Focus, Dispatch<SetStateAction<F
  * para os medidores, e o resto só muda o estado quando muda de verdade. O foco é lembrado neste
  * aparelho: ao abrir, o app só vai sozinho para a remota lembrada quando ela está conectada (espera
  * um instante por ela; senão fica na local, sem esquecê-la, até a pessoa escolher algo). Ao trocar, primeiro a árvore da máquina
- * de antes sai da tela (`focused` fica `undefined`), depois o processo principal troca, e só então a
- * da nova monta: o que uma mostra nunca vaza para a outra. Quando o processo principal aponta para
+ * de antes sai da tela (`focused` fica `undefined`, e `arriving` diz para onde o foco vai), depois o
+ * processo principal troca, e só então a da nova monta: o que uma mostra nunca vaza para a outra. Quando o processo principal aponta para
  * outra máquina que a mostrada, ou a em foco sai da lista, a interface se acerta.
  */
 export function useFleet(every = EVERY): Fleet {
@@ -331,6 +367,7 @@ export function useFleet(every = EVERY): Fleet {
     list: overview.list,
     several: overview.list.some((machine) => !machine.local),
     focused: focus.ready && focus.held === 0 ? focus.machine : undefined,
+    arriving: focus.ready ? undefined : focus.machine,
     entry: focus.entry,
     gauges: meter,
     focus: choose,

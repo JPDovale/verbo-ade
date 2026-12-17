@@ -82,4 +82,29 @@ describe('Area', () => {
     );
     expect(frame.className).toBe('flex min-h-0 min-w-0 basis-0 grow-12 flex-col');
   });
+
+  test('[AREA-BUS-U05] a still frame is born without entering, and staying still is only decided at birth', () => {
+    const { container, rerender } = render(
+      <Area frame still>
+        <span>aba</span>
+      </Area>,
+    );
+    const frame = container.firstElementChild ?? container;
+    expect(frame.className).toBe('flex min-h-0 min-w-0 basis-0 grow-12 flex-col');
+    expect(frame.getAttribute('data-frame')).toBe('true');
+    rerender(
+      <Area frame>
+        <span>aba</span>
+      </Area>,
+    );
+    expect(frame.className).toBe('flex min-h-0 min-w-0 basis-0 grow-12 flex-col');
+    const moving = render(
+      <Area frame still={false}>
+        <span>aba</span>
+      </Area>,
+    );
+    expect(moving.container.firstElementChild?.className).toBe(
+      'flex min-h-0 min-w-0 basis-0 grow-12 flex-col motion-safe:animate-enter',
+    );
+  });
 });

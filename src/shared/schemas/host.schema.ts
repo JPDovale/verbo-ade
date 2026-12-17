@@ -20,6 +20,34 @@ export const hostStatusSchema = z.strictObject({
 });
 
 /**
+ * A versão de uma release do Verbo ADE (`1.2.3`, `1.2.3-beta.1`): vira o nome de uma pasta e parte
+ * de uma URL, então nada além de dígitos, letras, `.` e `-`, sem `..`.
+ */
+export const releaseVersionSchema = z
+  .string()
+  .max(40)
+  .regex(/^\d+\.\d+\.\d+(-(?!.*\.\.)[0-9A-Za-z.-]+)?$/, 'Use uma versão como 1.2.3.');
+
+/** Por que a sincronização falhou. */
+const upgradeErrorSchema = z.strictObject({
+  code: z.enum(['not-found', 'download-failed', 'checksum-mismatch', 'install-failed']),
+  message: z.string(),
+});
+
+/**
+ * Como está a sincronização do servidor sem interface com uma versão: baixando o pacote (com os
+ * bytes que chegaram e o tamanho, quando se sabe), conferindo, instalando, pronta (instalada,
+ * esperando o reinício) ou falhou (com o motivo).
+ */
+export const upgradeSchema = z.strictObject({
+  version: releaseVersionSchema,
+  phase: z.enum(['downloading', 'verifying', 'installing', 'ready', 'failed']),
+  received: z.number().int().nonnegative().nullable(),
+  total: z.number().int().nonnegative().nullable(),
+  error: upgradeErrorSchema.nullable(),
+});
+
+/**
  * Como subir o servidor de fora (o serviço do sistema): o executável, os argumentos e o ambiente.
  */
 const commandSchema = z.strictObject({
@@ -35,6 +63,8 @@ export type HostFile = z.infer<typeof hostFileSchema>;
 export type HostStatus = z.infer<typeof hostStatusSchema>;
 export type LinkState = z.infer<typeof linkStateSchema>;
 export type Command = z.infer<typeof commandSchema>;
+export type Upgrade = z.infer<typeof upgradeSchema>;
+export type UpgradeError = z.infer<typeof upgradeErrorSchema>;
 
 /** Os arquivos salvos deste domínio, cada um com as migrações das versões de antes (nenhuma ainda). */
 export const hostFileStored = storedFile(hostFileSchema, 1, {});

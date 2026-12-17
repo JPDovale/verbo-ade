@@ -7,13 +7,16 @@ import type { ArmService } from '../services/arm.service';
 
 type Operation = typeof triggersContract.arm;
 
-/** `triggers:arm`: liga ou desliga um gatilho para a pessoa, nesta máquina. */
+/**
+ * `triggers:arm`: liga um gatilho para a pessoa e nesta máquina, ou o desliga só nesta máquina
+ * (`scope: 'machine'`) ou para a pessoa (`scope: 'person'`, e sem `scope`, como no app de antes).
+ */
 export class ArmHandler implements Handler {
   readonly contract = triggersContract.arm;
 
   constructor(private readonly service: ArmService) {}
 
   handle(input: InputOf<Operation>): Promise<Result<OutputOf<Operation>, AppError>> {
-    return this.service.execute(input.project, input.slug, input.on);
+    return this.service.execute(input.project, input.slug, input.on, input.scope);
   }
 }

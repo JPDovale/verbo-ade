@@ -3,7 +3,8 @@
 # veio junto, sem precisar de nada instalado na máquina.
 #
 #   verbo-ade-server serve       roda o servidor (o padrão; é o que o serviço do sistema chama)
-#   verbo-ade-server install     instala o serviço do systemd do usuário e sobe o servidor
+#   verbo-ade-server install     instala o serviço do systemd do usuário (pelo `current`, quando o
+#                                pacote é o instalado) e sobe o servidor
 #   verbo-ade-server uninstall   tira o serviço
 #   verbo-ade-server pipe        liga a entrada e a saída ao socket local do servidor (é o que a
 #                                interface de outra máquina chama pelo ssh)
@@ -40,4 +41,15 @@ fi
 
 VERBO_HEADLESS=1
 export VERBO_HEADLESS
+
+# Rodando da versão para onde o `current` aponta (o pacote instalado), o servidor sabe onde ele está:
+# o serviço do systemd passa a subi-lo pelo `current` (trocar o atalho e reiniciar troca a versão), e
+# a interface pode pedir que ele ponha outra versão ao lado. Um pacote rodado de outra pasta, não.
+current=$HOME/.local/share/verbo-ade-server/current
+if [ -d "$current" ] && [ "$(CDPATH='' cd -- "$current" && pwd -P)" = "$here" ]; then
+  VERBO_SERVER_HOME=$current
+  export VERBO_SERVER_HOME
+else
+  unset VERBO_SERVER_HOME
+fi
 exec "$here/bin/node" "$here/out/main/server.js" "$@"

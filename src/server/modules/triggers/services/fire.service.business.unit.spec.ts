@@ -536,7 +536,7 @@ describe('FireService', () => {
     ]);
     expect(w.state.read(w.repo, 'revisao')).toStrictEqual({
       ok: true,
-      value: { handled: NOW, runs: [run] },
+      value: { armed: false, handled: NOW, runs: [run] },
     });
   });
 
@@ -596,6 +596,7 @@ describe('FireService', () => {
     expect(w.state.read(w.repo, 'revisao')).toStrictEqual({
       ok: true,
       value: {
+        armed: false,
         handled: NOW,
         runs: [
           {
@@ -633,6 +634,7 @@ describe('FireService', () => {
       expect(w.state.read(w.repo, 'revisao')).toStrictEqual({
         ok: true,
         value: {
+          armed: false,
           handled: NOW,
           runs: [
             {
@@ -693,7 +695,7 @@ describe('FireService', () => {
     });
     expect(w.state.read(w.repo, 'prs')).toStrictEqual({
       ok: true,
-      value: { handled: NOW, runs: [run] },
+      value: { armed: false, handled: NOW, runs: [run] },
     });
   });
 

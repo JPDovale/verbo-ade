@@ -15,6 +15,7 @@ import { ListService } from '../services/list.service';
 import { LoginService } from '../services/login.service';
 import { RemoveService } from '../services/remove.service';
 import { RemoveHandler } from './remove.handler';
+import { RecordedMock as TransportMock } from '../../../shared/providers/transport/mocks/recorded.mock';
 
 const roots: string[] = [];
 
@@ -44,9 +45,9 @@ function world() {
     github,
     list: new ListService(accounts),
     login: new LoginService(accounts, github, flows, new FixedMock()),
-    finish: new FinishService(flows, github, accounts),
-    cancel: new CancelService(flows, accounts),
-    remove: new RemoveService(accounts),
+    finish: new FinishService(flows, github, accounts, new TransportMock()),
+    cancel: new CancelService(flows, accounts, new TransportMock()),
+    remove: new RemoveService(accounts, new TransportMock()),
   };
 }
 

@@ -2,6 +2,7 @@ import { useCallback } from 'react';
 import { triggersEvents } from '../../../../../shared/contracts/triggers.contract';
 import type { AppError } from '../../../../../shared/kernel/error';
 import type {
+  ArmScope,
   BrokenTrigger,
   Trigger,
   TriggerFile,
@@ -28,8 +29,16 @@ export interface Library {
     slug?: string,
   ) => Promise<AppError | undefined>;
   readonly remove: (project: string, slug: string) => Promise<AppError | undefined>;
-  /** Liga ou desliga o gatilho para a pessoa, nesta máquina. */
-  readonly arm: (project: string, slug: string, on: boolean) => Promise<AppError | undefined>;
+  /**
+   * Liga o gatilho (para a pessoa e nesta máquina) ou o desliga só nesta máquina (`machine`) ou para
+   * a pessoa, em todas (`person`).
+   */
+  readonly arm: (
+    project: string,
+    slug: string,
+    on: boolean,
+    scope: ArmScope,
+  ) => Promise<AppError | undefined>;
   /** Dispara o gatilho agora, fora do horário. */
   readonly fire: (project: string, slug: string) => Promise<AppError | undefined>;
 }
@@ -83,7 +92,8 @@ export function useLibrary(project?: string): Library {
         }),
       ),
     remove: (path, slug) => act(() => window.verbo.triggers.remove({ project: path, slug })),
-    arm: (path, slug, on) => act(() => window.verbo.triggers.arm({ project: path, slug, on })),
+    arm: (path, slug, on, scope) =>
+      act(() => window.verbo.triggers.arm({ project: path, slug, on, scope })),
     fire: (path, slug) => act(() => window.verbo.triggers.fire({ project: path, slug })),
   };
 }

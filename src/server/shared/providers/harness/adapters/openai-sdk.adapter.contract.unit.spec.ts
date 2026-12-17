@@ -1,7 +1,7 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { describe, expect, test, vi } from 'vitest';
+import { assert, describe, expect, test, vi } from 'vitest';
 import { z } from 'zod';
 import type {
   CommandOutput,
@@ -34,11 +34,13 @@ type Script = Readonly<Record<string, readonly string[]>>;
 /**
  * Um app-server de mentira: cada mensagem escrita recebe as linhas do roteiro pela chave dela (o
  * método, ou `reply:<id>` para a resposta a um pedido dele); anota o que foi iniciado, as mensagens
- * escritas e se o processo foi encerrado.
+ * escritas e se o processo foi encerrado. Um CLI que fala sem ser perguntado (o login) diz `said` a
+ * quem começa a escutá-lo.
  */
 function appServer(
   script: Script,
   exit: Promise<Result<CommandOutput, AppError>> = new Promise(() => {}),
+  said = '',
 ) {
   const started: unknown[] = [];
   const written: unknown[] = [];
@@ -52,7 +54,10 @@ function appServer(
     lines.forEach((out) => listeners.forEach((listener) => listener(`${out}\n`)));
   };
   const process: RunningCommand = {
-    onOutput: (listener) => listeners.push(listener),
+    onOutput: (listener) => {
+      listeners.push(listener);
+      listener(said);
+    },
     write: (text) => text.split('\n').filter(Boolean).forEach(reply),
     kill: () => killed.push('kill'),
     exit,
@@ -126,13 +131,15 @@ const unusedSdk: OpenaiSdkOptions['codex'] = () => ({
   startThread: () => ({ run: () => Promise.reject(new Error('só no teste da conta')) }),
 });
 
-function adapter(runner: CommandRunner): OpenaiSdkAdapter {
+/** O adapter das specs; `remote`: o servidor atende a interface de outra máquina. */
+function adapter(runner: CommandRunner, remote = false): OpenaiSdkAdapter {
   return new OpenaiSdkAdapter({
     baseEnv: BASE_ENV,
     longWait: 86_400_000,
     runner,
     codex: unusedSdk,
     binary: '/bin/codex',
+    remote,
   });
 }
 
@@ -519,10 +526,7 @@ describe('OpenaiSdkAdapter.converse (contract)', () => {
     });
     await converse(
       turnScript([first, second, second, ended('completed')]),
-      turnOf({
-        session: 'th-9',
-        onTokens: (tokens) => measured.push(tokens),
-      }),
+      turnOf({ session: 'th-9', onTokens: (tokens) => measured.push(tokens) }),
     );
     expect(measured).toStrictEqual([
       { input: { total: 70, cacheRead: 25, cacheWrite: null }, output: 15 },
@@ -750,5 +754,56 @@ describe('OpenaiSdkAdapter.converse (steer)', () => {
       ok: false,
       error: { code: 'not-steerable', message: 'O Codex recusou: no active turn' },
     });
+  });
+});
+
+/**
+ * A saída de verdade do `codex login --device-auth` 0.172.0, capturada por pipe (como o runner o
+ * roda), com as cores do terminal: o link, a linha que pede o código e o código.
+ */
+const DEVICE_AUTH =
+  "\nWelcome to Codex [v\u001b[90m0.172.0\u001b[0m]\n\u001b[90mOpenAI's command-line coding agent\u001b[0m\n\nFollow these steps to sign in with ChatGPT using device code authorization:\n\n1. Open this link in your browser and sign in to your account\n   \u001b[94mhttps://auth.openai.com/codex/device\u001b[0m\n\n2. Enter this one-time code \u001b[90m(expires in 15 minutes)\u001b[0m\n   \u001b[94m6YYM-NTJZ1\u001b[0m\n\n\u001b[90mContinue only if you started this login in Codex. If a website or another person gave you this code, cancel.\u001b[0m\n\n";
+/** A página do login por dispositivo, a que a saída acima mostra. */
+const DEVICE_PAGE = 'https://auth.openai.com/codex/device';
+/** Como o 0.172.0 termina sem ninguém digitar o código em 15 minutos (`Error logging in: ` e o erro). */
+const DEVICE_EXPIRED = 'Error logging in: device auth timed out after 15 minutes';
+
+describe('OpenaiSdkAdapter.login by device (contract)', () => {
+  test('[CODEX-CTR-U21] for an interface on another machine, runs `codex login --device-auth` in the isolated environment and reads the link and the one-time code of its output; cancel kills it', async () => {
+    const cli = appServer({}, undefined, DEVICE_AUTH);
+    const flow = await adapter(cli.runner, true).login(SUBSCRIPTION);
+    assert(flow.ok);
+    flow.value.cancel();
+    const { url, needsCode, userCode } = flow.value;
+    expect([url, needsCode, userCode]).toStrictEqual([DEVICE_PAGE, false, '6YYM-NTJZ1']);
+    expect(cli.started).toStrictEqual([['/bin/codex', ['login', '--device-auth'], ISOLATED]]);
+    expect(cli.killed).toStrictEqual(['kill']);
+  });
+
+  test('[CODEX-CTR-U22] a code nobody types before the CLI gives up fails the login with the reason of the CLI', async () => {
+    const exit = Promise.withResolvers<Result<CommandOutput, AppError>>();
+    const cli = appServer({}, exit.promise, DEVICE_AUTH);
+    const flow = await adapter(cli.runner, true).login(SUBSCRIPTION);
+    assert(flow.ok);
+    exit.resolve(ok({ code: 1, stdout: DEVICE_AUTH, stderr: `${DEVICE_EXPIRED}\n` }));
+    expect(await flow.value.done).toStrictEqual(
+      fail({ code: 'login-failed', message: `O login não terminou: ${DEVICE_EXPIRED}` }),
+    );
+  });
+
+  test('[CODEX-CTR-U23] an account with an API key has no device login, and nothing runs', async () => {
+    const cli = appServer({}, undefined, DEVICE_AUTH);
+    expect(await adapter(cli.runner, true).login(WITH_KEY)).toStrictEqual(
+      fail({ code: 'login-not-needed', message: 'Esta conta usa uma API key: não há login.' }),
+    );
+    expect(cli.started).toStrictEqual([]);
+  });
+
+  test('[CODEX-CTR-U24] on this machine the login stays `codex login`, without a one-time code', async () => {
+    const cli = appServer({}, undefined, 'Abra https://auth.openai.com/oauth/authorize?a=b\n');
+    const flow = await adapter(cli.runner).login(SUBSCRIPTION);
+    assert(flow.ok);
+    expect(Object.keys(flow.value)).toStrictEqual(['url', 'needsCode', 'answer', 'cancel', 'done']);
+    expect(cli.started).toStrictEqual([['/bin/codex', ['login'], ISOLATED]]);
   });
 });

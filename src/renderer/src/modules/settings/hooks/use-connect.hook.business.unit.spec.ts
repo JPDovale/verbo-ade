@@ -368,4 +368,38 @@ describe('useConnect', () => {
       { channel: 'connections:cancel', input: { id: 'work' } },
     ]);
   });
+
+  test('[STCNTK-BUS-U17] a login by device keeps its one-time code in the browser step and closes once signed in', async () => {
+    const done = held();
+    const device = {
+      id: 'work',
+      url: 'https://auth.example/device',
+      needsCode: false,
+      userCode: 'ABCD-12345',
+    };
+    const calls = mainAnswering({
+      'connections:login': ok(device),
+      'connections:finish': done.answer,
+    });
+    const opened = browserOpening();
+    const { result } = connecting([]);
+    act(() =>
+      result.current.reconnect({
+        id: 'work',
+        provider: 'codex',
+        label: 'Trab',
+        auth: 'subscription',
+      }),
+    );
+    await waitFor(() =>
+      expect(result.current.state).toStrictEqual({ step: 'browser', provider: 'codex', ...device }),
+    );
+    expect(opened).toStrictEqual([['https://auth.example/device', '_blank']]);
+    done.release(ok({ id: 'work', signedIn: true, detail: 'Logado.' }));
+    await waitFor(() => expect(result.current.state).toStrictEqual({ step: 'closed' }));
+    expect(calls).toStrictEqual([
+      { channel: 'connections:login', input: { id: 'work' } },
+      { channel: 'connections:finish', input: { id: 'work' } },
+    ]);
+  });
 });

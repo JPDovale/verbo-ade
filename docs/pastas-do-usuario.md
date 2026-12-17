@@ -269,7 +269,7 @@ Cada conta roda o CLI do provedor com um ambiente próprio:
 - **Claude Code:** `CLAUDE_CONFIG_DIR=connections/<id>/home`; com API key, `ANTHROPIC_API_KEY`.
 - **Codex:** `CODEX_HOME=connections/<id>/home`; com API key, `CODEX_API_KEY` (pelo SDK).
 - Do ambiente do app, nenhuma variável `ANTHROPIC_*`/`CLAUDE_*` (resp. `OPENAI_*`/`CODEX_*`) passa para a conta: nada vaza do app para a conta, nem de uma conta para a outra.
-- O login por assinatura roda o próprio CLI (`claude auth login`, `codex login`) dentro da pasta da conta; o login, o histórico e as sessões ficam lá.
+- O login por assinatura roda o próprio CLI (`claude auth login`, `codex login`; no servidor sem interface, `codex login --device-auth`) dentro da pasta da conta; o login, o histórico e as sessões ficam lá.
 - **GitHub:** `GH_CONFIG_DIR=github/<id>`, e nenhuma variável `GH_*`/`GITHUB_*` do app (um `GH_TOKEN`, por exemplo) passa para o `gh` da conta. O login é o fluxo de dispositivo (`gh auth login --web`, com os escopos de sempre mais `workflow`): sem terminal, o `gh` mostra um código e a página `github.com/login/device`; a janela "Conectar ao GitHub", nas Contas, mostra o código e o link, e a conta fica registrada com o login do GitHub (`gh api user`) quando a pessoa termina. Remover a conta apaga a pasta dela; o token continua valendo no GitHub até a pessoa revogá-lo lá. Precisa do GitHub CLI (`gh`) instalado na máquina do servidor.
 
 Com uma conta do GitHub conectada, todo chat num projeto (o da pessoa e o de cada agente, na cópia de trabalho da tarefa, se ela tem uma) recebe as ferramentas do GitHub, que usam essa conta (a primeira conectada):

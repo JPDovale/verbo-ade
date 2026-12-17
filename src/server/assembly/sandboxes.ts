@@ -79,35 +79,16 @@ import type { Assembled, Base } from './base';
 import type { Machine } from './machine';
 import type { Projects } from './projects';
 import { inheritedEnv, type Env } from '../shared/config/env';
-import { processTree, scriptInterpreter } from './system';
+import { containersConfig, processTree, scriptInterpreter } from './system';
 import { ok } from '../../shared/kernel/result';
 import { YamlAdapter } from '../shared/providers/compose/adapters/yaml.adapter';
-import {
-  DockerCliAdapter,
-  type DockerCliConfig,
-} from '../shared/providers/containers/adapters/docker-cli.adapter';
+import { DockerCliAdapter } from '../shared/providers/containers/adapters/docker-cli.adapter';
 import { FsAdapter } from '../shared/providers/documents/adapters/fs.adapter';
 import { NetAdapter } from '../shared/providers/ports/adapters/net.adapter';
 import { ChildProcessAdapter as SupervisorAdapter } from '../shared/providers/supervisor/adapters/child-process.adapter';
 import { ChildProcessAdapter } from '../shared/providers/processes/adapters/child-process.adapter';
-import { unpacked } from '../../shared/kernel/asar';
 import { background, cycle } from '../../shared/kernel/background';
 import type { Job } from '../../shared/kernel/job';
-
-/**
- * Os containers dos sandboxes: o launcher `docker` deste sistema (estático, em resources/bin), que vai
- * à frente no PATH do sandbox e repassa cada comando a este servidor (`containers`), rodado pelo
- * mesmo binário. O servidor sai num arquivo só (out/main/server.js), dois níveis abaixo da raiz.
- */
-function containersConfig(): DockerCliConfig {
-  const system = process.platform === 'win32' ? 'windows' : 'posix';
-  return {
-    launchers: unpacked(join(import.meta.dirname, '..', '..', 'resources', 'bin', system)),
-    runtime: process.execPath,
-    entry: join(import.meta.dirname, 'server.js'),
-    files: (folder) => new FsAdapter(folder),
-  };
-}
 
 /** Um aviso do docker do sandbox, para quem o chamou. */
 function warn(text: string): void {

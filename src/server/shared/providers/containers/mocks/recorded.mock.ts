@@ -6,7 +6,8 @@ import { ContainersProvider, type Relayed, type Route, type Spent } from '../con
  * Containers de mentira: anota as pastas isoladas (o ambiente que devolve põe `/verbo/bin` à frente
  * no PATH e diz a pasta), os comandos repassados (que rodam como vieram) e as pastas paradas e derrubadas; as portas
  * publicadas por pasta são as dadas (sem elas, nenhuma), o gasto dos containers por pasta, o que
- * a spec puser em `spent` (sem nada, zero), e os serviços no ar, os de `up` (parar anota e os tira).
+ * a spec puser em `spent` (sem nada, zero), os serviços no ar, os de `up` (parar anota e os tira), e
+ * a raiz dos dados, a dada (sem ela, sem contêineres).
  */
 export class RecordedMock extends ContainersProvider {
   readonly isolated: {
@@ -23,8 +24,15 @@ export class RecordedMock extends ContainersProvider {
   readonly up: Record<string, string[]> = {};
   readonly halted: { folder: string; services: readonly string[] }[] = [];
 
-  constructor(private readonly ports: Readonly<Record<string, readonly number[]>> = {}) {
+  constructor(
+    private readonly ports: Readonly<Record<string, readonly number[]>> = {},
+    private readonly data: Result<string | null, AppError> = ok(null),
+  ) {
     super();
+  }
+
+  override root(): Promise<Result<string | null, AppError>> {
+    return Promise.resolve(this.data);
   }
 
   override isolate(

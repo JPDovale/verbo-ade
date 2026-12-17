@@ -7,6 +7,7 @@ import { join, resolve } from 'node:path';
 import type { Connect, Logger, Plugin, PreviewServer } from 'vite';
 import { verboContracts } from '../shared/bridge/verbo.bridge';
 import { hostContract, hostEvents } from '../shared/contracts/host.contract';
+import { cycle } from '../shared/kernel/background';
 import type { Handler } from '../shared/kernel/handler';
 import { unixSocket, windowsPipe } from '../shared/kernel/socket';
 import { CAPABILITIES } from '../shared/schemas/wire.schema';
@@ -22,17 +23,23 @@ import { OpenService } from './modules/browser/services/open.service';
 import { PlaceService } from './modules/browser/services/place.service';
 import { SelectService as SelectTabService } from './modules/browser/services/select.service';
 import { StateService as BrowserStateService } from './modules/browser/services/state.service';
+import { AlignHandler } from './modules/remotes/handlers/align.handler';
 import { FocusHandler } from './modules/remotes/handlers/focus.handler';
+import { MarksHandler } from './modules/remotes/handlers/marks.handler';
 import { OverviewHandler } from './modules/remotes/handlers/overview.handler';
 import { ProbeHandler } from './modules/remotes/handlers/probe.handler';
 import { ProjectsHandler } from './modules/remotes/handlers/projects.handler';
 import { ReconnectHandler } from './modules/remotes/handlers/reconnect.handler';
 import { TrustHandler } from './modules/remotes/handlers/trust.handler';
+import { AlignService } from './modules/remotes/services/align.service';
 import { AnnounceService } from './modules/remotes/services/announce.service';
+import { DetailsService } from './modules/remotes/services/details.service';
 import { FocusService } from './modules/remotes/services/focus.service';
+import { MarksService } from './modules/remotes/services/marks.service';
 import { OverviewService } from './modules/remotes/services/overview.service';
 import { ProbeService } from './modules/remotes/services/probe.service';
 import { ProjectsService } from './modules/remotes/services/projects.service';
+import { RecheckService } from './modules/remotes/services/recheck.service';
 import { ReconnectService } from './modules/remotes/services/reconnect.service';
 import { TrustService } from './modules/remotes/services/trust.service';
 import { VersionsHandler } from './modules/system/handlers/versions.handler';
@@ -66,6 +73,9 @@ const HOST = '127.0.0.1';
 
 /** O caminho do socket das páginas (o gateway) no servidor de desenvolvimento. */
 const GATEWAY = '/__verbo';
+
+/** De quanto em quanto tempo o login das contas da máquina é conferido de novo (5 minutos). */
+const RECHECK_MS = 5 * 60_000;
 
 /** As variáveis do modo web, conferidas; sem elas (ou com as pastas do Verbo instalado), ele não sobe. */
 function webEnv(): WebEnv {
@@ -133,31 +143,69 @@ function localHandlers(project: string): Handler[] {
 /**
  * As máquinas no modo web, que não tem `ssh`: a frota é só a conexão local (a única máquina, sempre
  * em foco) e o túnel não existe, então testar um endereço, confiar numa chave e reconectar são
- * recusados; a lista de máquinas mostra só esta. As páginas são avisadas quando a conexão muda.
+ * recusados; a lista de máquinas mostra só esta. As páginas são avisadas quando a conexão muda, e
+ * quando mudam as marcas das abas, relidas nos eventos da máquina. Os limites e as contas da máquina
+ * são relidos nos eventos dela, e o login das contas é conferido de novo de 5 em 5 minutos, até
+ * `stop` abortar (este modo saindo).
  */
-function machineHandlers(link: WebsocketAdapter, pages: WsAdapter): Handler[] {
-  const fleet = new LinksAdapter({ local: link, name: hostname() });
+function machineHandlers(
+  link: WebsocketAdapter,
+  pages: WsAdapter,
+  project: string,
+  stop: AbortSignal,
+): Handler[] {
+  const fleet = new LinksAdapter({
+    local: link,
+    name: hostname(),
+    release: { version: codeVersion(project), development: true },
+  });
   const tunnel = new AbsentTunnelAdapter();
   const announce = new AnnounceService(pages);
+  const timer = new TimeoutAdapter();
+  const details = new DetailsService(fleet, timer);
+  const recheck = new RecheckService(fleet, details);
+  const marks = new MarksService(fleet, pages, new TimeoutAdapter());
+  fleet.listen((machine, channel) => {
+    details.execute({ machine, cause: channel });
+    marks.execute({ kind: 'event', machine, channel });
+  });
   fleet.watch((change) => {
     announce.execute(change);
+    marks.execute({ kind: 'fleet' });
+  });
+  cycle({
+    step: async () => {
+      await timer.sleep(RECHECK_MS);
+      if (!stop.aborted) recheck.execute();
+    },
+    rest: () => timer.sleep(RECHECK_MS),
+    stop,
+    failed: () => {
+      // Uma rodada que lançou só perde a vez: a próxima tenta de novo.
+    },
   });
   return [
-    new OverviewHandler(new OverviewService(fleet, new TimeoutAdapter())),
+    new OverviewHandler(new OverviewService(fleet, timer, details)),
     new ProbeHandler(new ProbeService(tunnel)),
     new TrustHandler(new TrustService(tunnel)),
     new FocusHandler(new FocusService(fleet)),
     new ReconnectHandler(new ReconnectService(fleet)),
+    new AlignHandler(new AlignService(fleet, new TimeoutAdapter())),
     new ProjectsHandler(new ProjectsService(fleet)),
+    new MarksHandler(marks),
   ];
 }
 
 /**
  * O servidor que este modo subiu para junto com ele: no fim do servidor HTTP, na saída e nos sinais.
  * Ele roda num grupo de processos só dele, então recebe um só SIGTERM, o daqui, e para por inteiro.
+ * Os laços de fundo deste modo (`halt`) param junto.
  */
-function stopWith(http: Server, launcher: SpawnAdapter): void {
-  const stop = (): void => void launcher.stop();
+function stopWith(http: Server, launcher: SpawnAdapter, halt: AbortController): void {
+  const stop = (): void => {
+    halt.abort();
+    void launcher.stop();
+  };
   http.once('close', stop);
   process.once('exit', stop);
   (['SIGINT', 'SIGTERM', 'SIGHUP'] as const).forEach((signal) =>
@@ -219,7 +267,8 @@ function serve(server: Host, env: WebEnv, project: string, token: string): void 
     }
     void pages.forward(channel, data);
   });
-  const local = [...localHandlers(project), ...machineHandlers(link, pages)];
+  const halt = new AbortController();
+  const local = [...localHandlers(project), ...machineHandlers(link, pages, project, halt.signal)];
   const served = local.map((handler) => handler.contract.channel);
   const operations = Object.values(verboContracts)
     .flatMap((contract) => Object.values(contract))
@@ -232,7 +281,7 @@ function serve(server: Host, env: WebEnv, project: string, token: string): void 
     forward: (channel, input) => link.call(channel, input),
   });
   if (!registered.ok) throw new Error(registered.error.message);
-  stopWith(http, launcher);
+  stopWith(http, launcher, halt);
   void link.connect();
 }
 

@@ -10,6 +10,7 @@ import type { LogProvider } from '../shared/providers/log/log.provider';
 import { ok } from '../../shared/kernel/result';
 import { ArmHandler } from '../modules/triggers/handlers/arm.handler';
 import { FireHandler } from '../modules/triggers/handlers/fire.handler';
+import { ForgetHandler } from '../modules/triggers/handlers/forget.handler';
 import { ListHandler } from '../modules/triggers/handlers/list.handler';
 import { PreviewHandler } from '../modules/triggers/handlers/preview.handler';
 import { RemoveHandler } from '../modules/triggers/handlers/remove.handler';
@@ -19,6 +20,7 @@ import { StateRepository } from '../modules/triggers/repositories/state.reposito
 import { ArmService } from '../modules/triggers/services/arm.service';
 import { CallService } from '../modules/triggers/services/call.service';
 import { FireService } from '../modules/triggers/services/fire.service';
+import { ForgetService } from '../modules/triggers/services/forget.service';
 import { LaunchService } from '../modules/triggers/services/launch.service';
 import { ListService } from '../modules/triggers/services/list.service';
 import { ManualService } from '../modules/triggers/services/manual.service';
@@ -79,6 +81,7 @@ export function triggers(base: Base, needs: TriggersNeeds): Assembled<null> {
       new SaveHandler(new SaveService(write, toggle, list)),
       new RemoveHandler(new RemoveService(files, person, people, state)),
       new ArmHandler(new ArmService(files, toggle, list)),
+      new ForgetHandler(new ForgetService(state)),
       new FireHandler(new ManualService(files, queue, fire, clock)),
       new PreviewHandler(new PreviewService(clock)),
     ],

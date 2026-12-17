@@ -7,7 +7,7 @@ import type { Saving, WriteService } from './write.service';
 
 /**
  * Grava um gatilho do projeto (o `WriteService`) e o devolve como a lista o mostra. Um novo já sai
- * ligado para quem o criou; sem o `user.name` do git, fica gravado, só não liga para ninguém.
+ * ligado para quem o criou e nesta máquina; sem o `user.name` do git, fica gravado, só não liga.
  */
 export class SaveService {
   constructor(
@@ -20,7 +20,7 @@ export class SaveService {
     const written = this.write.execute(saving);
     if (!written.ok) return written;
     if (saving.slug === undefined) {
-      const armed = await this.toggle.execute(saving.project, written.value, true);
+      const armed = await this.toggle.execute(saving.project, written.value, true, 'machine');
       if (!armed.ok && armed.error.code !== 'no-person') return armed;
     }
     return await this.found(saving.project, written.value);

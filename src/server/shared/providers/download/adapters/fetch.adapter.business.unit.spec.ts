@@ -11,7 +11,11 @@ const BODY = 'pesos do modelo';
 const SHA256 = createHash('sha256').update(BODY).digest('hex');
 
 /** O que o servidor local serve, por caminho. */
-const PAGES: Readonly<Record<string, string>> = { '/modelo': BODY };
+const PAGES: Readonly<Record<string, string>> = {
+  '/modelo': BODY,
+  '/pacote.sha256': `${SHA256}  pacote.tar.gz\n`,
+  '/grande': 'x'.repeat(2048),
+};
 
 const cleanups: (() => void)[] = [];
 
@@ -23,11 +27,18 @@ function folder(): string {
   return dir;
 }
 
-/** Um servidor local que serve o arquivo em `/modelo` (e 404 no resto); devolve a URL dele. */
+/**
+ * Um servidor local que serve as páginas (com o tamanho de cada uma) e 404 no resto; devolve a URL
+ * dele.
+ */
 async function serving(): Promise<string> {
   const server: Server = createServer((request, response) => {
     const page = PAGES[request.url ?? ''];
-    response.writeHead((page === undefined && 404) || 200).end(page ?? '');
+    response
+      .writeHead((page === undefined && 404) || 200, {
+        'content-length': Buffer.byteLength(page ?? ''),
+      })
+      .end(page ?? '');
   });
   await new Promise<void>((resolve) => {
     server.listen(0, '127.0.0.1', () => resolve());
@@ -36,6 +47,14 @@ async function serving(): Promise<string> {
   const address = server.address();
   const port = (typeof address === 'object' && address?.port) || 0;
   return `http://127.0.0.1:${String(port)}`;
+}
+
+/** A recusa de uma URL que não é https (nem http no 127.0.0.1). */
+function refused(url: string) {
+  return fail({
+    code: 'download-failed',
+    message: `Não deu para baixar ${url}: só https (ou http no 127.0.0.1).`,
+  });
 }
 
 describe('FetchAdapter', () => {
@@ -77,5 +96,55 @@ describe('FetchAdapter', () => {
     ).toStrictEqual(
       fail({ code: 'download-failed', message: `Não deu para baixar ${url}/outro: HTTP 404` }),
     );
+  });
+
+  test('[FETCH-BUS-U04] the progress says the size of the file when the server tells it', async () => {
+    const [url, dir] = [await serving(), folder()];
+    const seen: (readonly [number, number | null])[] = [];
+    await new FetchAdapter().fetch(
+      { url: `${url}/modelo`, target: join(dir, 'encoder.onnx'), sha256: SHA256 },
+      (received, total) => seen.push([received, total]),
+    );
+    expect(seen.at(-1)).toStrictEqual([BODY.length, BODY.length]);
+  });
+
+  test('[FETCH-BUS-U05] reads a short text whole', async () => {
+    const url = await serving();
+    expect(await new FetchAdapter().read(`${url}/pacote.sha256`, 1024)).toStrictEqual(
+      ok(`${SHA256}  pacote.tar.gz\n`),
+    );
+  });
+
+  test('[FETCH-BUS-U06] a text over the limit is a failed download, and one that does not exist is not-found', async () => {
+    const url = await serving();
+    expect(await new FetchAdapter().read(`${url}/grande`, 1024)).toStrictEqual(
+      fail({
+        code: 'download-failed',
+        message: `Não deu para baixar ${url}/grande: passou de 1024 bytes`,
+      }),
+    );
+    expect(await new FetchAdapter().read(`${url}/outro`, 1024)).toStrictEqual(
+      fail({ code: 'not-found', message: `${url}/outro não existe (HTTP 404).` }),
+    );
+  });
+
+  test('[FETCH-BUS-U07] only https: plain http only on 127.0.0.1, and nothing that is not a URL', async () => {
+    const dir = folder();
+    expect(await new FetchAdapter().read('http://example.com/pacote.sha256', 1024)).toStrictEqual(
+      refused('http://example.com/pacote.sha256'),
+    );
+    expect(await new FetchAdapter().read('file:///etc/passwd', 1024)).toStrictEqual(
+      refused('file:///etc/passwd'),
+    );
+    expect(await new FetchAdapter().read('pacote.sha256', 1024)).toStrictEqual(
+      refused('pacote.sha256'),
+    );
+    expect(
+      await new FetchAdapter().fetch(
+        { url: 'http://example.com/pacote', target: join(dir, 'pacote'), sha256: SHA256 },
+        () => {},
+      ),
+    ).toStrictEqual(refused('http://example.com/pacote'));
+    expect(readdirSync(dir)).toStrictEqual([]);
   });
 });

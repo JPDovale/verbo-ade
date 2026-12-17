@@ -53,9 +53,11 @@ function holdLock(env: Env, needed: boolean): boolean {
  * (quem depende vem depois de quem ele usa), recebendo o que os outros expõem. Os módulos voltam na
  * ordem em que os trabalhos deles sobem. Sem interface nesta máquina (`headless`), a transcrição não
  * é montada: ninguém grava voz nela, e o modelo de fala e o addon nativo dele nunca são carregados.
+ * Também por ela as conexões sabem que a interface é de outra máquina (o login não volta ao
+ * `localhost` daqui).
  */
 function assemble(base: Base, headless: boolean) {
-  const linked = connections(base);
+  const linked = connections(base, headless);
   const known = agents(base, linked.exports);
   const owned = projects(base, known.exports, linked.exports);
   const hosted = codeHost(base);

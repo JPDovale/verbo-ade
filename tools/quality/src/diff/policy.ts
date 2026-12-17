@@ -1,6 +1,6 @@
 import { at, problem, type Problem } from '../shared/problem.js';
 import { caseLosses, type Baseline } from '../tests/baseline.js';
-import type { Definitions } from '../tests/definitions.js';
+import { CATEGORIES, type Definitions } from '../tests/definitions.js';
 import type { Change } from './changes.js';
 
 type Level = 'FIX' | 'HUMAN';
@@ -132,16 +132,16 @@ function definitionLosses(change: Change): Finding[] {
           'Uma pessoa confirma que o arquivo deixou de existir (VERBO_APPROVED=1).',
         ),
       ];
-    return (['business', 'validation', 'contract'] as const)
-      .filter((category) => definition.categories[category] && !now.categories[category])
-      .map((category) =>
-        finding(
-          'HUMAN',
-          change.path,
-          `A categoria ${category} de ${file} foi desligada.`,
-          'Uma pessoa aprova desligar uma categoria (VERBO_APPROVED=1).',
-        ),
-      );
+    return CATEGORIES.filter(
+      (category) => definition.categories[category] === true && now.categories[category] !== true,
+    ).map((category) =>
+      finding(
+        'HUMAN',
+        change.path,
+        `A categoria ${category} de ${file} foi desligada.`,
+        'Uma pessoa aprova desligar uma categoria (VERBO_APPROVED=1).',
+      ),
+    );
   });
 }
 

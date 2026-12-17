@@ -6,9 +6,11 @@ import { encodePcm } from '../../../../shared/kernel/pcm';
 import { fail, ok } from '../../../../shared/kernel/result';
 import { FsAdapter } from '../../../shared/providers/documents/adapters/fs.adapter';
 import { ScriptedMock as ScriptedSpeech } from '../../../shared/providers/speech/mocks/scripted.mock';
+import { RecordedMock as RecordedTransport } from '../../../shared/providers/transport/mocks/recorded.mock';
 import { HeardRepository } from '../repositories/heard.repository';
 import { ModelRepository } from '../repositories/model.repository';
 import { RecordingsRepository } from '../repositories/recordings.repository';
+import { CancelService } from './cancel.service';
 import { ListenService } from './listen.service';
 
 const roots: string[] = [];
@@ -164,5 +166,47 @@ describe('ListenService', () => {
       speech.loaded.map((loaded) => loaded.rate),
       ok(speech.loaded.at(0)?.files),
     ]).toStrictEqual([[16_000, 16_000, 16_000], w.model.files()]);
+  });
+
+  test('[LISTEN-BUS-U08] each segment heard tells the clients the text of the recording', async () => {
+    const w = recorded(ready());
+    const transport = new RecordedTransport();
+    const speech = new ScriptedSpeech(ok('olá'));
+    const listen = new ListenService(w.recordings, w.model, new HeardRepository(transport), speech);
+    speak(listen, 21);
+    await settled();
+    expect(transport.published).toStrictEqual([
+      { name: 'transcription:heard', data: { id: 'rec-t1', text: 'olá' } },
+      { name: 'transcription:heard', data: { id: 'rec-t1', text: 'olá olá' } },
+    ]);
+  });
+
+  test('[LISTEN-BUS-U09] a segment the model fails on tells the clients nothing', async () => {
+    const w = recorded(ready());
+    const transport = new RecordedTransport();
+    const speech = new ScriptedSpeech(fail({ code: 'speech-failed', message: 'sem memória' }));
+    const listen = new ListenService(w.recordings, w.model, new HeardRepository(transport), speech);
+    speak(listen, 13);
+    await settled();
+    expect([speech.heard.length, transport.published]).toStrictEqual([1, []]);
+  });
+
+  test('[LISTEN-BUS-U10] a segment that comes back after the recording was cancelled tells nothing and sends no other', async () => {
+    const w = recorded(ready());
+    const transport = new RecordedTransport();
+    const heard = new HeardRepository(transport);
+    const speech = new ScriptedSpeech(ok('olá'));
+    const listen = new ListenService(w.recordings, w.model, heard, speech);
+    speech.hold();
+    speak(listen, 21);
+    const cancelled = new CancelService(w.recordings, heard).execute('rec-t1');
+    speech.release();
+    await settled();
+    expect([
+      cancelled.ok,
+      speech.heard.map((segment) => segment.samples),
+      transport.published,
+      heard.size(),
+    ]).toStrictEqual([true, [[240_800]], [], 0]);
   });
 });

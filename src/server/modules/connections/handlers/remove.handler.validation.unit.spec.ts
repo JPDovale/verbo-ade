@@ -9,6 +9,8 @@ import { BindingsRepository } from '../repositories/bindings.repository';
 import { RegistryRepository } from '../repositories/registry.repository';
 import { RemoveService } from '../services/remove.service';
 import { RemoveHandler } from './remove.handler';
+import { LeaveService } from '../services/leave.service';
+import { RecordedMock as TransportMock } from '../../../shared/providers/transport/mocks/recorded.mock';
 
 const dirs: string[] = [];
 
@@ -33,7 +35,10 @@ function handler(): RemoveHandler {
     auth: 'subscription',
   });
   return new RemoveHandler(
-    new RemoveService(registry, new MemoryMock(), documents, new BindingsRepository(documents)),
+    new LeaveService(
+      new RemoveService(registry, new MemoryMock(), documents, new BindingsRepository(documents)),
+      new TransportMock(),
+    ),
   );
 }
 

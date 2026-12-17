@@ -22,6 +22,9 @@ export const ptCatalog: Wording = {
   ram: 'RAM',
   memory: 'Memória',
   cores: (count) => (count === 1 ? '1 núcleo' : `${String(count)} núcleos`),
+  disk: 'Disco',
+  volumes: { private: 'Pasta privada', containers: 'Contêineres' },
+  accounts: 'Contas',
   gigabytes: (used, total) => `${used}/${total} GB`,
   limits: 'Limites da máquina',
   limitsSummed: 'somando todos os projetos',
@@ -36,6 +39,5 @@ export const ptCatalog: Wording = {
   limitOnly: (limit) => `Limite de ${String(limit)}`,
   unread: '–',
   queuedCount: (queued) => `${String(queued)} na fila`,
-  limitsSpoken: (tests, sandboxes, commands) =>
-    `Limites da máquina: testes ${tests}, sandboxes ${sandboxes}, comandos ${commands}`,
+  limitsSpoken: (commands) => `Limites da máquina: comandos ${commands}`,
 };

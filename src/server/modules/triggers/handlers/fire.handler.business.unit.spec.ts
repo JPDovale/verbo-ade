@@ -499,7 +499,7 @@ describe('FireHandler', () => {
     });
     expect(w.state.read(w.repo, 'revisao')).toStrictEqual({
       ok: true,
-      value: { handled: NOW, runs: [RUN] },
+      value: { armed: false, handled: NOW, runs: [RUN] },
     });
     await vi.waitFor(() => expect(w.turns.isRunning(CHAT)).toBe(false));
   });

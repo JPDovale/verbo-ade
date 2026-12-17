@@ -2,6 +2,26 @@
 
 What changed in each version of Verbo ADE, newest first. It is the same text as the **What's new** page, in the app's Settings, and as the notes of each release on GitHub.
 
+## 0.0.8 — 2026-12-17
+
+### New
+
+- **The remote server follows your app's version.** When a remote machine connects with a server of another version, newer or older, the app asks it to install yours. The server downloads that version's package from the release, checks its `.sha256`, installs it next to the current one (no root needed) and restarts once. That happens when no turn is running or waiting for you there; until then the machine stays in use. **Settings → Machines** shows how each machine's sync is going, with **Try again**. While a machine is checking, downloading or installing, or when its sync failed, its windows give way to a notice with the state.
+  - A server from 0.0.7 cannot do this yet: the first jump is by hand, with the `install.sh` of the new package. The list of machines shows the commands.
+  - Each app syncs a machine once per session. If another app of another version changes it afterwards, the machine shows the conflict and only **Try again** asks again.
+- **A frame per machine in the status bar.** Each machine has its own frame: the connection dot and the name, gauges for CPU, RAM and the fullest disk, the tests and sandboxes in use against their limits, and the mark of each connected account. Hover over it for the details: each disk with used and total space, the limits with how many are waiting, and the state of each account. Disks are read every 5 minutes, and each account's login is checked again every 5 minutes. When space runs out, the frames shrink step by step: first the names, then the limit maximums, then the disk. Only after that do the machines out of focus fold into one item.
+- **Marks on the tabs of every machine.** The tabs of a machine out of focus now show the same marks as the one in focus (an approval, a question, a finished chat you have not seen), and the machine's label shows the most urgent one. They arrive live, without switching machines.
+- **See what you dictate as you speak.** While you record, the text already transcribed shows up in the message box where the cursor was, in a lighter tone, and is replaced by the final text when you stop. A new button cancels the dictation: it removes the partial text and keeps the recording as interrupted, so you can recover it in **Settings → Transcription**.
+- **Sign in to Codex on a remote server.** On a machine running only the Verbo server, signing in to a Codex account shows a link and a one-time code to enter in any browser, instead of a page that would come back to `localhost`.
+
+### Improvements
+
+- **Triggers are turned on per person and per machine.** A trigger fires on a machine only when it is on for you and also on that machine. **Automations** now tells apart turning it off on this machine and turning it off for you on every machine, and turning it on here also turns it on for you. A machine that never decided starts off, so it does not suddenly fire schedules it missed.
+
+### Fixes
+
+- **Switching machines keeps the layout steady.** The tabs keep their width whether the machine is in focus or not, so switching only moves the highlight. While the other machine's data are on their way, the sidebar, the windows and the status bar show a sketch of the same size instead of the last machine's content, and the windows that come back no longer slide in.
+
 ## 0.0.7 — 2026-12-16
 
 ### New

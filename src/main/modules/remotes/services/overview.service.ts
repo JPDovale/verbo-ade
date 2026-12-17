@@ -6,6 +6,7 @@ import { machineUsageSchema, type MachineUsage } from '../../../../shared/schema
 import type { MachineView } from '../../../../shared/schemas/remote.schema';
 import type { FleetProvider, MachineState } from '../../../shared/providers/fleet/fleet.provider';
 import type { TimerProvider } from '../../../shared/providers/timer/timer.provider';
+import type { DetailsService } from './details.service';
 
 /** Quanto cada máquina tem para dizer o uso dela: uma que demora não segura as outras. */
 const USAGE_MS = 2_000;
@@ -15,7 +16,8 @@ const USAGE_MS = 2_000;
  * cada máquina conectada, todas ao mesmo tempo e cada uma com o seu prazo: a que falha, demora ou
  * responde algo que não se lê fica sem uso (`null`), sem derrubar as outras. Uma máquina que ainda
  * não respondeu à pergunta de antes não recebe outra: as perguntas não se empilham numa que não
- * responde.
+ * responde. Cada máquina conectada leva junto os limites e as contas dela, os que já foram lidos (a
+ * amostra lê tudo de uma que ainda não tem nada); a desconectada vai sem eles.
  */
 export class OverviewService {
   /** As máquinas com uma pergunta de uso ainda sem resposta. */
@@ -24,13 +26,20 @@ export class OverviewService {
   constructor(
     private readonly fleet: FleetProvider,
     private readonly timer: TimerProvider,
+    private readonly details: DetailsService,
   ) {}
 
   async execute(): Promise<Result<{ machines: MachineView[] }, AppError>> {
     const states = this.fleet.states();
     if (!states.ok) return states;
     const machines = await Promise.all(
-      states.value.map(async (machine) => ({ ...machine, usage: await this.usage(machine) })),
+      states.value.map(async (machine) => ({
+        ...machine,
+        ...(machine.state === 'connected'
+          ? this.details.execute({ machine: machine.id, cause: 'sample' })
+          : {}),
+        usage: await this.usage(machine),
+      })),
     );
     return ok({ machines });
   }

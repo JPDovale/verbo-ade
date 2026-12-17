@@ -10,6 +10,8 @@ export type ConnectState =
       readonly provider: Provider;
       readonly url: string;
       readonly needsCode: boolean;
+      /** O código de uso único para digitar na página (um login por dispositivo). */
+      readonly userCode?: string | undefined;
       readonly error?: string;
     }
   | { readonly step: 'failed'; readonly provider: Provider; readonly message: string };

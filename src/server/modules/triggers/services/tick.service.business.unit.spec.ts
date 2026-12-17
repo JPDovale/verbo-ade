@@ -121,6 +121,7 @@ import { ListService } from './list.service';
 import { RunsService } from './runs.service';
 import { ScanService } from './scan.service';
 import { TickService } from './tick.service';
+import { ToggleService } from './toggle.service';
 import { LeadService } from '../../chats/services/lead.service';
 import { OfferService } from '../../chats/services/offer.service';
 import { MemoryMock as MemoryLog } from '../../../shared/providers/log/mocks/memory.mock';
@@ -473,7 +474,8 @@ function firing(accounts: readonly Connection[] = [CASA], script: ClaudeScript =
 
 /**
  * Um projeto aberto com os gatilhos `varredura` (de hora em hora) e `revisao` (às nove), nenhum
- * ligado, a pasta privada, o relógio na hora dada e o disparo de verdade.
+ * ligado, a pasta privada, o relógio na hora dada e o disparo de verdade. `arm` liga as duas portas
+ * (a da pessoa e a desta máquina, contando dali); `person` e `machine`, uma só.
  */
 function world(now: string) {
   const w = firing();
@@ -483,26 +485,35 @@ function world(now: string) {
   const people = new PeopleRepository(new FsAdapter('/'));
   const clock = new FixedMock(now);
   const runs = new RunsService(w.state, w.turns);
-  const scan = new ScanService(w.files, new PersonService(w.git), people, runs);
+  const person = new PersonService(w.git);
+  const scan = new ScanService(w.files, person, people, runs);
   const list = new ListService(opened, scan, clock);
   const fire = new FireService(w.files, clock, w.launch, w.call);
-  const arm = (slug: string) => people.arm(w.repo, 'ana-souza', slug, true);
-  return { ...w, clock, arm, tick: new TickService(list, w.state, fire, clock) };
+  const toggle = new ToggleService(person, people, w.state, clock);
+  const onFor = (slug: string) => people.arm(w.repo, 'ana-souza', slug, true);
+  const onHere = (slug: string) => w.state.arm(w.repo, slug, true, now);
+  const arm = (slug: string) => [onFor(slug), onHere(slug)];
+  return {
+    ...w,
+    clock,
+    arm,
+    person: onFor,
+    machine: onHere,
+    toggle,
+    tick: new TickService(list, w.state, fire, clock),
+  };
 }
 
 describe('TickService', () => {
-  test('[TGTICK-BUS-U01] an armed trigger never seen on this machine only starts counting', async () => {
+  test('[TGTICK-BUS-U01] a trigger armed for the person but never on this machine neither fires nor starts counting here', async () => {
     const w = world('2026-12-01T08:30:00.000Z');
-    w.arm('varredura');
+    w.person('varredura');
     expect(await w.tick.execute()).toStrictEqual({
       ok: true,
-      value: { fired: [], next: '2026-12-01T09:00:00.000Z', problems: [] },
+      value: { fired: [], next: null, problems: [] },
     });
     expect(w.git.syncs).toStrictEqual([]);
-    expect(w.state.read(w.repo, 'varredura')).toStrictEqual({
-      ok: true,
-      value: { handled: '2026-12-01T08:30:00.000Z', runs: [] },
-    });
+    expect(w.state.read(w.repo, 'varredura')).toStrictEqual({ ok: true, value: null });
   });
 
   test('[TGTICK-BUS-U02] several missed slots fire once, the last one, late', async () => {
@@ -516,6 +527,7 @@ describe('TickService', () => {
     expect(w.state.read(w.repo, 'varredura')).toStrictEqual({
       ok: true,
       value: {
+        armed: true,
         handled: '2026-12-01T09:00:00.000Z',
         runs: [
           {
@@ -611,6 +623,7 @@ describe('TickService', () => {
     expect(w.state.read(w.repo, 'varredura')).toStrictEqual({
       ok: true,
       value: {
+        armed: true,
         handled: '2026-12-01T09:00:00.000Z',
         runs: [
           {
@@ -627,7 +640,7 @@ describe('TickService', () => {
     });
   });
 
-  test('[TGTICK-BUS-U08] a pull request trigger is left to its own watch: no slot, no next time, no state', async () => {
+  test('[TGTICK-BUS-U08] a pull request trigger is left to its own watch: no slot, no next time, its state untouched', async () => {
     const w = world('2026-12-01T09:30:00.000Z');
     w.files.write(w.repo, 'prs', {
       name: 'PRs',
@@ -640,7 +653,47 @@ describe('TickService', () => {
       ok: true,
       value: { fired: [], next: null, problems: [] },
     });
-    expect(w.state.read(w.repo, 'prs')).toStrictEqual({ ok: true, value: null });
+    expect(w.state.read(w.repo, 'prs')).toStrictEqual({
+      ok: true,
+      value: { armed: true, handled: '2026-12-01T09:30:00.000Z', runs: [] },
+    });
     expect(w.git.syncs).toStrictEqual([]);
+  });
+
+  test('[TGTICK-BUS-U09] a trigger on for this machine but not in the file of the person never fires', async () => {
+    const w = world('2026-12-01T09:30:00.000Z');
+    w.machine('varredura');
+    w.state.handle(w.repo, 'varredura', '2026-12-01T06:00:00.000Z');
+    expect(await w.tick.execute()).toStrictEqual({
+      ok: true,
+      value: { fired: [], next: null, problems: [] },
+    });
+    expect(w.git.syncs).toStrictEqual([]);
+    expect(w.state.read(w.repo, 'varredura')).toStrictEqual({
+      ok: true,
+      value: { armed: true, handled: '2026-12-01T06:00:00.000Z', runs: [] },
+    });
+  });
+
+  test('[TGTICK-BUS-U10] on another machine, a trigger the person armed elsewhere fires only once armed here, and never the slots missed before', async () => {
+    const w = world('2026-12-01T09:30:00.000Z');
+    w.person('varredura');
+    w.state.handle(w.repo, 'varredura', '2026-12-01T06:00:00.000Z');
+    expect(await w.tick.execute()).toStrictEqual({
+      ok: true,
+      value: { fired: [], next: null, problems: [] },
+    });
+    await w.toggle.execute(w.repo, 'varredura', true, 'machine');
+    expect(await w.tick.execute()).toStrictEqual({
+      ok: true,
+      value: { fired: [], next: '2026-12-01T10:00:00.000Z', problems: [] },
+    });
+    expect(w.git.syncs).toStrictEqual([]);
+    w.clock.set('2026-12-01T10:00:10.000Z');
+    expect(await w.tick.execute()).toStrictEqual({
+      ok: true,
+      value: { fired: ['varredura'], next: '2026-12-01T11:00:00.000Z', problems: [] },
+    });
+    await vi.waitFor(() => expect(w.turns.isRunning(CHAT)).toBe(false));
   });
 });
