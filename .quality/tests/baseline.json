@@ -7969,6 +7969,18 @@
       "spec": "src/main/modules/browser/services/go.service.business.unit.spec.ts",
       "assertions": 2
     },
+    "GRANT-BUS-U01": {
+      "spec": "src/server/modules/chats/services/grant.service.business.unit.spec.ts",
+      "assertions": 2
+    },
+    "GRANT-BUS-U02": {
+      "spec": "src/server/modules/chats/services/grant.service.business.unit.spec.ts",
+      "assertions": 2
+    },
+    "GRANT-BUS-U03": {
+      "spec": "src/server/modules/chats/services/grant.service.business.unit.spec.ts",
+      "assertions": 2
+    },
     "GRID-BUS-U01": {
       "spec": "src/renderer/src/design-system/primitives/grid.primitive.business.unit.spec.tsx",
       "assertions": 2

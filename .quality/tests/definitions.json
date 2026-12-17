@@ -4673,6 +4673,15 @@
       },
       "level": "unit"
     },
+    "src/server/modules/chats/services/grant.service.ts": {
+      "code": "GRANT",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
     "src/server/modules/chats/services/handoff.service.ts": {
       "code": "HANDOF",
       "categories": {

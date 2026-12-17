@@ -39,7 +39,7 @@ beforeEach(() => {
 });
 
 /** A janela do agente (na pasta pessoal, sem o projeto), anotando o que ela grava. */
-function opened(refusal: string | null = null, project: string | undefined = undefined) {
+function opened(refusal: string | null = null, project?: string) {
   const saved: Agent[] = [];
   const { container } = render(
     <AgentWindowComponent

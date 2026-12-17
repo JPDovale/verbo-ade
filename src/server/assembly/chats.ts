@@ -37,6 +37,7 @@ import { DispatchService } from '../modules/chats/services/dispatch.service';
 import { DossierService } from '../modules/chats/services/dossier.service';
 import { FileService } from '../modules/chats/services/file.service';
 import { FollowService } from '../modules/chats/services/follow.service';
+import { GrantService } from '../modules/chats/services/grant.service';
 import { HandoffService } from '../modules/chats/services/handoff.service';
 import { HistoryService } from '../modules/chats/services/history.service';
 import { LeadService } from '../modules/chats/services/lead.service';
@@ -220,7 +221,7 @@ function toolsOf(
         transcripts,
         turn.follow,
       ),
-      new ApprovalToolsService(turn.asks, scope, base.clock, grants, definitions),
+      new ApprovalToolsService(turn.asks, scope, new GrantService(base.clock, grants), definitions),
     ),
     bench,
   );

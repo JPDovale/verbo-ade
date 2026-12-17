@@ -13,6 +13,7 @@ import { TurnsRepository } from '../repositories/turns.repository';
 import { PersonService } from '../../projects/services/person.service';
 import { GrantsRepository } from '../../approvals/repositories/grants.repository';
 import { ApprovalToolsService } from './approval-tools.service';
+import { GrantService } from './grant.service';
 import { ScopeService } from '../../approvals/services/scope.service';
 import { AskService } from './ask.service';
 import { DeadlineService } from './deadline.service';
@@ -106,8 +107,7 @@ function setup(git = new FixedGit([LOJA], 'Ana Souza', BRANCHES)) {
   const tools = new ApprovalToolsService(
     new AskService(turns, new DeadlineService()),
     scope,
-    new FixedClock(AT),
-    approvals,
+    new GrantService(new FixedClock(AT), approvals),
     definitions,
   );
   return { turns, approvals, tools };
