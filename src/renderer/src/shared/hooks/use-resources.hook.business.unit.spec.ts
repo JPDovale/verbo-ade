@@ -143,4 +143,39 @@ describe('useResources', () => {
     await waitFor(() => expect(after.result.current.values.get('k/a')).toBe('novo'));
     expect(reads).toStrictEqual(['a:-', 'a:-']);
   });
+
+  test('[USERES-BUS-U08] the connection giving up on the server reads every key again (for the error to show)', async () => {
+    const bus = bridged();
+    const source = { value: 'um' };
+    const reads: string[] = [];
+    const { result } = renderHook(() => useResources(['k/a'], () => counted(source, reads)));
+    await waitFor(() => expect(reads).toStrictEqual(['a:-']));
+    source.value = 'falhou';
+    act(() => bus.emit(hostEvents.unreachable.channel, {}));
+    await waitFor(() => expect(result.current.values.get('k/a')).toBe('falhou'));
+    expect(reads).toStrictEqual(['a:-', 'a:um']);
+  });
+
+  test('[USERES-BUS-U09] a reload asked right as a read ends is not lost: the key is read again', async () => {
+    bridged();
+    const reads: string[] = [];
+    const gates: ((value: string) => void)[] = [];
+    const slow: Resource<string> = {
+      load: () =>
+        new Promise((resolve) => {
+          reads.push('read');
+          gates.push(resolve);
+        }),
+      watch: [],
+    };
+    const { result } = renderHook(() => useResources(['k/a'], () => slow));
+    await waitFor(() => expect(reads).toStrictEqual(['read']));
+    const { reload } = result.current;
+    gates[0]?.('v1');
+    // Algumas voltas de microtarefa: a leitura já acabou, mas ainda contaria como em andamento se o
+    // fim dela fosse marcado só depois (o pedido viraria um `again` numa leitura acabada, e se perderia).
+    await Promise.resolve().then(() => null);
+    void reload('k/a');
+    await waitFor(() => expect(reads).toStrictEqual(['read', 'read']));
+  });
 });

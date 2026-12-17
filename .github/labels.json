@@ -1,0 +1,77 @@
+[
+  { "name": "type: feature", "color": "0e8a16", "description": "Something new the app does" },
+  {
+    "name": "type: bug",
+    "color": "d73a4a",
+    "description": "Something that does not work as it should"
+  },
+  {
+    "name": "type: improvement",
+    "color": "1d76db",
+    "description": "Something that already exists, done better"
+  },
+
+  { "name": "priority: urgent", "color": "b60205", "description": "Before anything else" },
+  { "name": "priority: medium", "color": "fbca04", "description": "Next in line" },
+  { "name": "priority: low", "color": "c2e0c6", "description": "When there is room" },
+
+  { "name": "agent: ready", "color": "7057ff", "description": "Can be picked up by an agent" },
+  {
+    "name": "agent: claimed",
+    "color": "5319e7",
+    "description": "An agent is working on it; nobody else picks it up"
+  },
+  {
+    "name": "agent: needs-human",
+    "color": "e99695",
+    "description": "The agent stopped and waits for a person"
+  },
+  {
+    "name": "agent: in-review",
+    "color": "bfd4f2",
+    "description": "The agent opened a pull request"
+  },
+
+  {
+    "name": "area: agents",
+    "color": "c5def5",
+    "description": "Agents, their prompts and runtimes"
+  },
+  { "name": "area: browser", "color": "c5def5", "description": "The embedded browser" },
+  {
+    "name": "area: chats",
+    "color": "c5def5",
+    "description": "Chats, turns, the composer and agent tools"
+  },
+  {
+    "name": "area: code-host",
+    "color": "c5def5",
+    "description": "GitHub: accounts, pull requests and issues"
+  },
+  { "name": "area: release", "color": "c5def5", "description": "Builds, releases and updates" },
+  { "name": "area: rooms", "color": "c5def5", "description": "Rooms and their members" },
+  { "name": "area: sandboxes", "color": "c5def5", "description": "Sandboxes and task worktrees" },
+  {
+    "name": "area: server",
+    "color": "c5def5",
+    "description": "The server process and its clients"
+  },
+  { "name": "area: settings", "color": "c5def5", "description": "Settings and appearance" },
+  { "name": "area: shell", "color": "c5def5", "description": "The window, tabs, bars and layout" },
+  { "name": "area: terminals", "color": "c5def5", "description": "Integrated terminals" },
+  {
+    "name": "area: tests",
+    "color": "c5def5",
+    "description": "The test queue, evals and quality gates"
+  },
+  {
+    "name": "area: transcription",
+    "color": "c5def5",
+    "description": "Voice dictation and transcription"
+  },
+  {
+    "name": "area: triggers",
+    "color": "c5def5",
+    "description": "Automations: cron and queue triggers"
+  }
+]

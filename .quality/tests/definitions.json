@@ -4546,6 +4546,15 @@
       },
       "level": "unit"
     },
+    "src/server/modules/chats/services/issue-tools.service.ts": {
+      "code": "ISSTL",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
     "src/server/modules/chats/services/lead.service.ts": {
       "code": "CHLEAD",
       "categories": {
@@ -7408,6 +7417,15 @@
       },
       "level": "unit"
     },
+    "src/server/modules/transcription/repositories/heard.repository.ts": {
+      "code": "HEARD",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
     "src/server/modules/transcription/repositories/model.repository.ts": {
       "code": "MODE1",
       "categories": {
@@ -7471,8 +7489,26 @@
       },
       "level": "unit"
     },
+    "src/server/modules/transcription/services/listen.service.ts": {
+      "code": "LISTEN",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
     "src/server/modules/transcription/services/model.service.ts": {
       "code": "MODE2",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/server/modules/transcription/services/preload.service.ts": {
+      "code": "PRELOA",
       "categories": {
         "business": true,
         "validation": false,
@@ -8028,6 +8064,15 @@
         "contract": false
       },
       "level": "e2e"
+    },
+    "src/server/shared/providers/tracker/adapters/gh.adapter.ts": {
+      "code": "GHISS",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
     },
     "src/server/shared/providers/transport/adapters/websocket.adapter.ts": {
       "code": "WEBS0",

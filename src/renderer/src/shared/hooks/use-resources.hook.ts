@@ -18,7 +18,10 @@ export type Watch = {
 export interface Resource<T> {
   /** Lê o recurso; recebe o valor que já se tem (para ler só o que veio depois, com um cursor). */
   readonly load: (current: T | undefined) => Promise<T>;
-  /** Os eventos que fazem o recurso ser relido (a volta da conexão sempre faz). */
+  /**
+   * Os eventos que fazem o recurso ser relido (a volta da conexão sempre faz, e a desistência dela
+   * também: a leitura sem o servidor passa a falhar com um erro a mostrar).
+   */
   readonly watch: readonly Watch[];
   /** Se dois valores são o mesmo (sem mudança, ninguém redesenha); por padrão, o mesmo JSON. */
   readonly same?: (one: T, other: T) => boolean;
@@ -68,19 +71,23 @@ function refresh(entry: Entry): Promise<void> {
   }
   const same = entry.resource.same ?? sameJson;
   const run = async (): Promise<void> => {
-    do {
-      entry.again = false;
-      const next = await entry.resource.load(entry.value).catch(() => entry.value);
-      if (!entry.alive) return;
-      if (entry.value === undefined || next === undefined || !same(entry.value, next)) {
-        entry.value = next;
-        entry.listeners.forEach((listener) => listener());
-      }
-    } while (entry.again && entry.alive);
+    try {
+      do {
+        entry.again = false;
+        const next = await entry.resource.load(entry.value).catch(() => entry.value);
+        if (!entry.alive) return;
+        if (entry.value === undefined || next === undefined || !same(entry.value, next)) {
+          entry.value = next;
+          entry.listeners.forEach((listener) => listener());
+        }
+      } while (entry.again && entry.alive);
+    } finally {
+      // Na mesma passada em que o laço acaba: um `.finally` de fora rodaria uma volta depois, e um
+      // `reload` pedido nesse meio só marcaria `again` numa leitura que já acabou (e se perderia).
+      entry.running = undefined;
+    }
   };
-  entry.running = run().finally(() => {
-    entry.running = undefined;
-  });
+  entry.running = run();
   return entry.running;
 }
 
@@ -117,7 +124,11 @@ function attach(
     alive: true,
   };
   store.set(key, entry);
-  const watches: readonly Watch[] = [...resource.watch, { channel: hostEvents.restored.channel }];
+  const watches: readonly Watch[] = [
+    ...resource.watch,
+    { channel: hostEvents.restored.channel },
+    { channel: hostEvents.unreachable.channel },
+  ];
   for (const watch of watches) {
     const when = watch.when as ((data: unknown) => boolean) | undefined;
     entry.off.push(

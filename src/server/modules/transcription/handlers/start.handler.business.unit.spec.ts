@@ -5,9 +5,12 @@ import { afterEach, describe, expect, test } from 'vitest';
 import { ok } from '../../../../shared/kernel/result';
 import { FixedMock as FixedClock } from '../../../shared/providers/clock/mocks/fixed.mock';
 import { FsAdapter } from '../../../shared/providers/documents/adapters/fs.adapter';
+import { ScriptedMock as ScriptedSpeech } from '../../../shared/providers/speech/mocks/scripted.mock';
+import { HeardRepository } from '../repositories/heard.repository';
 import { ModelRepository } from '../repositories/model.repository';
 import { RecordingsRepository } from '../repositories/recordings.repository';
 import { InterruptService } from '../services/interrupt.service';
+import { PreloadService } from '../services/preload.service';
 import { StartService } from '../services/start.service';
 import { StartHandler } from './start.handler';
 
@@ -31,7 +34,12 @@ describe('StartHandler (business)', () => {
   test('[STAR2-BUS-U01] starts a recording with no audio yet', async () => {
     const w = world();
     const handler = new StartHandler(
-      new StartService(w.recordings, new InterruptService(w.recordings), new FixedClock()),
+      new StartService(
+        w.recordings,
+        new InterruptService(w.recordings),
+        new FixedClock(),
+        new PreloadService(new HeardRepository(), w.model, new ScriptedSpeech()),
+      ),
     );
     expect([await handler.handle({}), w.recordings.list()]).toStrictEqual([
       ok({

@@ -11,6 +11,8 @@ const schema = z.object({
   APPDATA: z.string().min(1).optional(),
   /** O AppImage de onde o app roda (o próprio AppImage define). */
   APPIMAGE: z.string().min(1).optional(),
+  /** Onde o AppImage está montado enquanto roda (o próprio AppImage define). */
+  APPDIR: z.string().min(1).optional(),
   /** A pasta dos containers do sandbox de onde o launcher `docker` repassou um comando. */
   VERBO_CONTAINERS: z.string().min(1).optional(),
   /** O servidor está rodando no binário do Electron, em modo Node. */
@@ -29,9 +31,40 @@ const schema = z.object({
 
 export type Env = z.infer<typeof schema>;
 
-/** As variáveis de ambiente do servidor, validadas: o único lugar que lê process.env (VERBO-S010). */
-export function readEnv(source: Readonly<Record<string, string | undefined>> = process.env): Env {
-  return schema.parse(source);
+/**
+ * As variáveis de ambiente do servidor, validadas: o único lugar que lê process.env (VERBO-S010).
+ * O `APPIMAGE` só vale para o servidor que roda de dentro dele (da montagem, o `APPDIR`): um servidor
+ * de desenvolvimento subido de um terminal ou de um sandbox do app instalado herda as duas variáveis
+ * sem rodar dele, e tomaria o serviço do sistema (o `ExecStart` dele) como seu.
+ */
+export function readEnv(
+  source: Readonly<Record<string, string | undefined>> = process.env,
+  execPath: string = process.execPath,
+): Env {
+  const env = schema.parse(source);
+  if (env.APPIMAGE === undefined || inside(execPath, env.APPDIR)) return env;
+  const { APPIMAGE: _inherited, ...own } = env;
+  return own;
+}
+
+/**
+ * O caminho absoluto sem `.`, `..`, barras repetidas nem a do fim, como o `path.resolve` do POSIX
+ * deixaria, sem ler o disco: a config não importa módulos do Node (VERBO-S005), e por isso os links
+ * simbólicos não são seguidos (o `realpath`). O AppImage põe no `APPDIR` a montagem que ele mesmo
+ * criou, e o Node dá o `execPath` já resolvido: o que pode variar entre os dois é a escrita.
+ */
+function lexical(path: string): string {
+  const parts = path.split('/').reduce<readonly string[]>((kept, part) => {
+    if (part === '..') return kept.slice(0, -1);
+    return part === '' || part === '.' ? kept : [...kept, part];
+  }, []);
+  return `/${parts.join('/')}`;
+}
+
+/** Se o executável está dentro da pasta (a montagem do AppImage), os dois caminhos absolutos. */
+function inside(execPath: string, folder: string | undefined): boolean {
+  if (folder === undefined || !folder.startsWith('/') || !execPath.startsWith('/')) return false;
+  return lexical(execPath).startsWith(`${lexical(folder)}/`);
 }
 
 /**

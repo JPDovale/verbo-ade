@@ -50,6 +50,7 @@ import { PullHandler } from '../modules/chats/handlers/pull.handler';
 import { PullService } from '../modules/chats/services/pull.service';
 import { PicturesService } from '../modules/chats/services/pictures.service';
 import { PullToolsService } from '../modules/chats/services/pull-tools.service';
+import { IssueToolsService } from '../modules/chats/services/issue-tools.service';
 import { ReviewToolsService } from '../modules/chats/services/review-tools.service';
 import { AdvanceService } from '../modules/chats/services/advance.service';
 import { ReachService } from '../modules/chats/services/reach.service';
@@ -171,18 +172,19 @@ function benchOf(base: Base, stores: Stores, spec: SpecService, needs: ChatsNeed
     new SpecifyService(transcripts, specs, spec, base.clock),
     spec,
   );
-  return new BenchService(
-    new ReviewToolsService(
-      new PullToolsService(
-        codeHost.accounts,
-        codeHost.host,
-        { rename, records: sandboxes.records },
-        { known: codeHost.known, clock: base.clock, log: base.log },
-      ),
+  const reviews = new ReviewToolsService(
+    new PullToolsService(
       codeHost.accounts,
       codeHost.host,
-      { advance: new AdvanceService(base.git, transcripts), known: codeHost.known, log: base.log },
+      { rename, records: sandboxes.records },
+      { known: codeHost.known, clock: base.clock, log: base.log },
     ),
+    codeHost.accounts,
+    codeHost.host,
+    { advance: new AdvanceService(base.git, transcripts), known: codeHost.known, log: base.log },
+  );
+  return new BenchService(
+    new IssueToolsService(reviews, codeHost.accounts, codeHost.host, codeHost.tracker),
     needs.browser.tools,
     sandboxes.toolbox,
     dossier,

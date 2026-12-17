@@ -901,6 +901,14 @@
       "spec": "src/server/modules/transcription/services/append.service.business.unit.spec.ts",
       "assertions": 1
     },
+    "APPE0-BUS-U03": {
+      "spec": "src/server/modules/transcription/services/append.service.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "APPE0-BUS-U04": {
+      "spec": "src/server/modules/transcription/services/append.service.business.unit.spec.ts",
+      "assertions": 1
+    },
     "APPEND-BUS-U01": {
       "spec": "src/server/modules/transcription/handlers/append.handler.business.unit.spec.ts",
       "assertions": 1
@@ -1127,7 +1135,7 @@
     },
     "AVATAR-BUS-U03": {
       "spec": "src/renderer/src/design-system/primitives/avatar.primitive.business.unit.spec.tsx",
-      "assertions": 5
+      "assertions": 7
     },
     "AVATAR-BUS-U04": {
       "spec": "src/renderer/src/design-system/primitives/avatar.primitive.business.unit.spec.tsx",
@@ -1164,6 +1172,14 @@
     "AVATAR-BUS-U12": {
       "spec": "src/renderer/src/design-system/primitives/avatar.primitive.business.unit.spec.tsx",
       "assertions": 2
+    },
+    "AVATAR-BUS-U13": {
+      "spec": "src/renderer/src/design-system/primitives/avatar.primitive.business.unit.spec.tsx",
+      "assertions": 4
+    },
+    "AVATAR-BUS-U14": {
+      "spec": "src/renderer/src/design-system/primitives/avatar.primitive.business.unit.spec.tsx",
+      "assertions": 6
     },
     "BACKGR-BUS-U01": {
       "spec": "src/shared/kernel/background.business.unit.spec.ts",
@@ -2568,6 +2584,22 @@
     "CHLSTK-BUS-U06": {
       "spec": "src/renderer/src/modules/chats/hooks/use-library.hook.business.unit.spec.ts",
       "assertions": 3
+    },
+    "CHLSTK-BUS-U07": {
+      "spec": "src/renderer/src/modules/chats/hooks/use-library.hook.business.unit.spec.ts",
+      "assertions": 4
+    },
+    "CHLSTK-BUS-U08": {
+      "spec": "src/renderer/src/modules/chats/hooks/use-library.hook.business.unit.spec.ts",
+      "assertions": 3
+    },
+    "CHLSTK-BUS-U09": {
+      "spec": "src/renderer/src/modules/chats/hooks/use-library.hook.business.unit.spec.ts",
+      "assertions": 4
+    },
+    "CHLSTK-BUS-U10": {
+      "spec": "src/renderer/src/modules/chats/hooks/use-library.hook.business.unit.spec.ts",
+      "assertions": 4
     },
     "CHLSTS-BUS-U01": {
       "spec": "src/server/modules/chats/services/list.service.business.unit.spec.ts",
@@ -5031,7 +5063,7 @@
     },
     "CONNEC-BUS-U13": {
       "spec": "src/main/modules/server/services/connect.service.business.unit.spec.ts",
-      "assertions": 1
+      "assertions": 2
     },
     "CONNEC-BUS-U14": {
       "spec": "src/main/modules/server/services/connect.service.business.unit.spec.ts",
@@ -5047,11 +5079,11 @@
     },
     "CONNEC-BUS-U17": {
       "spec": "src/main/modules/server/services/connect.service.business.unit.spec.ts",
-      "assertions": 3
+      "assertions": 4
     },
     "CONNEC-BUS-U18": {
       "spec": "src/main/modules/server/services/connect.service.business.unit.spec.ts",
-      "assertions": 2
+      "assertions": 3
     },
     "CONNEC-BUS-U19": {
       "spec": "src/main/modules/server/services/connect.service.business.unit.spec.ts",
@@ -5063,7 +5095,35 @@
     },
     "CONNEC-BUS-U21": {
       "spec": "src/main/modules/server/services/connect.service.business.unit.spec.ts",
-      "assertions": 2
+      "assertions": 3
+    },
+    "CONNEC-BUS-U22": {
+      "spec": "src/main/modules/server/services/connect.service.business.unit.spec.ts",
+      "assertions": 4
+    },
+    "CONNEC-BUS-U23": {
+      "spec": "src/main/modules/server/services/connect.service.business.unit.spec.ts",
+      "assertions": 3
+    },
+    "CONNEC-BUS-U24": {
+      "spec": "src/main/modules/server/services/connect.service.business.unit.spec.ts",
+      "assertions": 3
+    },
+    "CONNEC-BUS-U25": {
+      "spec": "src/main/modules/server/services/connect.service.business.unit.spec.ts",
+      "assertions": 4
+    },
+    "CONNEC-BUS-U26": {
+      "spec": "src/main/modules/server/services/connect.service.business.unit.spec.ts",
+      "assertions": 4
+    },
+    "CONNEC-BUS-U27": {
+      "spec": "src/main/modules/server/services/connect.service.business.unit.spec.ts",
+      "assertions": 4
+    },
+    "CONNEC-BUS-U28": {
+      "spec": "src/main/modules/server/services/connect.service.business.unit.spec.ts",
+      "assertions": 3
     },
     "CONSOL-BUS-U01": {
       "spec": "src/renderer/src/design-system/primitives/console.primitive.business.unit.spec.tsx",
@@ -6279,6 +6339,14 @@
     },
     "ENV0-BUS-U10": {
       "spec": "src/server/shared/config/env.business.unit.spec.ts",
+      "assertions": 3
+    },
+    "ENV0-BUS-U11": {
+      "spec": "src/server/shared/config/env.business.unit.spec.ts",
+      "assertions": 5
+    },
+    "ENV0-BUS-U12": {
+      "spec": "src/server/shared/config/env.business.unit.spec.ts",
       "assertions": 2
     },
     "EVENTS-BUS-U01": {
@@ -6981,6 +7049,50 @@
       "spec": "src/server/modules/code-host/repositories/flows.repository.business.unit.spec.ts",
       "assertions": 5
     },
+    "GHISS-BUS-U01": {
+      "spec": "src/server/shared/providers/tracker/adapters/gh.adapter.business.unit.spec.ts",
+      "assertions": 2
+    },
+    "GHISS-BUS-U02": {
+      "spec": "src/server/shared/providers/tracker/adapters/gh.adapter.business.unit.spec.ts",
+      "assertions": 3
+    },
+    "GHISS-BUS-U03": {
+      "spec": "src/server/shared/providers/tracker/adapters/gh.adapter.business.unit.spec.ts",
+      "assertions": 2
+    },
+    "GHISS-BUS-U04": {
+      "spec": "src/server/shared/providers/tracker/adapters/gh.adapter.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "GHISS-BUS-U05": {
+      "spec": "src/server/shared/providers/tracker/adapters/gh.adapter.business.unit.spec.ts",
+      "assertions": 4
+    },
+    "GHISS-BUS-U06": {
+      "spec": "src/server/shared/providers/tracker/adapters/gh.adapter.business.unit.spec.ts",
+      "assertions": 2
+    },
+    "GHISS-BUS-U07": {
+      "spec": "src/server/shared/providers/tracker/adapters/gh.adapter.business.unit.spec.ts",
+      "assertions": 2
+    },
+    "GHISS-BUS-U08": {
+      "spec": "src/server/shared/providers/tracker/adapters/gh.adapter.business.unit.spec.ts",
+      "assertions": 4
+    },
+    "GHISS-BUS-U09": {
+      "spec": "src/server/shared/providers/tracker/adapters/gh.adapter.business.unit.spec.ts",
+      "assertions": 2
+    },
+    "GHISS-BUS-U10": {
+      "spec": "src/server/shared/providers/tracker/adapters/gh.adapter.business.unit.spec.ts",
+      "assertions": 2
+    },
+    "GHISS-BUS-U11": {
+      "spec": "src/server/shared/providers/tracker/adapters/gh.adapter.business.unit.spec.ts",
+      "assertions": 2
+    },
     "GHLGNH-BUS-U01": {
       "spec": "src/server/modules/code-host/handlers/login.handler.business.unit.spec.ts",
       "assertions": 3
@@ -7565,6 +7677,38 @@
       "spec": "src/server/modules/sandboxes/services/health.service.business.unit.spec.ts",
       "assertions": 3
     },
+    "HEARD-BUS-U01": {
+      "spec": "src/server/modules/transcription/repositories/heard.repository.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "HEARD-BUS-U02": {
+      "spec": "src/server/modules/transcription/repositories/heard.repository.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "HEARD-BUS-U03": {
+      "spec": "src/server/modules/transcription/repositories/heard.repository.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "HEARD-BUS-U04": {
+      "spec": "src/server/modules/transcription/repositories/heard.repository.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "HEARD-BUS-U05": {
+      "spec": "src/server/modules/transcription/repositories/heard.repository.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "HEARD-BUS-U06": {
+      "spec": "src/server/modules/transcription/repositories/heard.repository.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "HEARD-BUS-U07": {
+      "spec": "src/server/modules/transcription/repositories/heard.repository.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "HEARD-BUS-U08": {
+      "spec": "src/server/modules/transcription/repositories/heard.repository.business.unit.spec.ts",
+      "assertions": 1
+    },
     "HILITE-BUS-U01": {
       "spec": "src/renderer/src/design-system/primitives/highlight.primitive.business.unit.spec.tsx",
       "assertions": 5
@@ -7928,6 +8072,50 @@
     "ISOLAT-BUS-U06": {
       "spec": "src/server/modules/sandboxes/services/isolate.service.business.unit.spec.ts",
       "assertions": 4
+    },
+    "ISSTL-BUS-U01": {
+      "spec": "src/server/modules/chats/services/issue-tools.service.business.unit.spec.ts",
+      "assertions": 4
+    },
+    "ISSTL-BUS-U02": {
+      "spec": "src/server/modules/chats/services/issue-tools.service.business.unit.spec.ts",
+      "assertions": 2
+    },
+    "ISSTL-BUS-U03": {
+      "spec": "src/server/modules/chats/services/issue-tools.service.business.unit.spec.ts",
+      "assertions": 3
+    },
+    "ISSTL-BUS-U04": {
+      "spec": "src/server/modules/chats/services/issue-tools.service.business.unit.spec.ts",
+      "assertions": 2
+    },
+    "ISSTL-BUS-U05": {
+      "spec": "src/server/modules/chats/services/issue-tools.service.business.unit.spec.ts",
+      "assertions": 3
+    },
+    "ISSTL-BUS-U06": {
+      "spec": "src/server/modules/chats/services/issue-tools.service.business.unit.spec.ts",
+      "assertions": 4
+    },
+    "ISSTL-BUS-U07": {
+      "spec": "src/server/modules/chats/services/issue-tools.service.business.unit.spec.ts",
+      "assertions": 2
+    },
+    "ISSTL-BUS-U08": {
+      "spec": "src/server/modules/chats/services/issue-tools.service.business.unit.spec.ts",
+      "assertions": 5
+    },
+    "ISSTL-BUS-U09": {
+      "spec": "src/server/modules/chats/services/issue-tools.service.business.unit.spec.ts",
+      "assertions": 4
+    },
+    "ISSTL-BUS-U10": {
+      "spec": "src/server/modules/chats/services/issue-tools.service.business.unit.spec.ts",
+      "assertions": 4
+    },
+    "ISSTL-BUS-U11": {
+      "spec": "src/server/modules/chats/services/issue-tools.service.business.unit.spec.ts",
+      "assertions": 6
     },
     "ISSUES-BUS-U01": {
       "spec": "src/shared/kernel/issues.business.unit.spec.ts",
@@ -8792,6 +8980,34 @@
     "LIST7-BUS-U06": {
       "spec": "src/renderer/src/modules/machines/components/list.component.business.unit.spec.tsx",
       "assertions": 3
+    },
+    "LISTEN-BUS-U01": {
+      "spec": "src/server/modules/transcription/services/listen.service.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "LISTEN-BUS-U02": {
+      "spec": "src/server/modules/transcription/services/listen.service.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "LISTEN-BUS-U03": {
+      "spec": "src/server/modules/transcription/services/listen.service.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "LISTEN-BUS-U04": {
+      "spec": "src/server/modules/transcription/services/listen.service.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "LISTEN-BUS-U05": {
+      "spec": "src/server/modules/transcription/services/listen.service.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "LISTEN-BUS-U06": {
+      "spec": "src/server/modules/transcription/services/listen.service.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "LISTEN-BUS-U07": {
+      "spec": "src/server/modules/transcription/services/listen.service.business.unit.spec.ts",
+      "assertions": 1
     },
     "LOCATE-BUS-U01": {
       "spec": "src/server/modules/tests/services/locate.service.business.unit.spec.ts",
@@ -10081,6 +10297,18 @@
       "spec": "src/shared/kernel/pcm.business.unit.spec.ts",
       "assertions": 1
     },
+    "PCM-BUS-U07": {
+      "spec": "src/shared/kernel/pcm.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "PCM-BUS-U08": {
+      "spec": "src/shared/kernel/pcm.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "PCM-BUS-U09": {
+      "spec": "src/shared/kernel/pcm.business.unit.spec.ts",
+      "assertions": 1
+    },
     "PICKER-BUS-U01": {
       "spec": "src/renderer/src/modules/projects/components/picker.component.business.unit.spec.tsx",
       "assertions": 9
@@ -10371,6 +10599,22 @@
     },
     "PJFLDR-BUS-U05": {
       "spec": "src/renderer/src/modules/projects/hooks/use-folders.hook.business.unit.spec.ts",
+      "assertions": 6
+    },
+    "PJFLDR-BUS-U06": {
+      "spec": "src/renderer/src/modules/projects/hooks/use-folders.hook.business.unit.spec.ts",
+      "assertions": 3
+    },
+    "PJFLDR-BUS-U07": {
+      "spec": "src/renderer/src/modules/projects/hooks/use-folders.hook.business.unit.spec.ts",
+      "assertions": 8
+    },
+    "PJFLDR-BUS-U08": {
+      "spec": "src/renderer/src/modules/projects/hooks/use-folders.hook.business.unit.spec.ts",
+      "assertions": 4
+    },
+    "PJFLDR-BUS-U09": {
+      "spec": "src/renderer/src/modules/projects/hooks/use-folders.hook.business.unit.spec.ts",
       "assertions": 4
     },
     "PJFLDS-BUS-U01": {
@@ -10502,6 +10746,22 @@
       "assertions": 4
     },
     "PJOPNK-BUS-U05": {
+      "spec": "src/renderer/src/modules/projects/hooks/use-opened.hook.business.unit.spec.ts",
+      "assertions": 4
+    },
+    "PJOPNK-BUS-U06": {
+      "spec": "src/renderer/src/modules/projects/hooks/use-opened.hook.business.unit.spec.ts",
+      "assertions": 3
+    },
+    "PJOPNK-BUS-U07": {
+      "spec": "src/renderer/src/modules/projects/hooks/use-opened.hook.business.unit.spec.ts",
+      "assertions": 4
+    },
+    "PJOPNK-BUS-U08": {
+      "spec": "src/renderer/src/modules/projects/hooks/use-opened.hook.business.unit.spec.ts",
+      "assertions": 4
+    },
+    "PJOPNK-BUS-U09": {
       "spec": "src/renderer/src/modules/projects/hooks/use-opened.hook.business.unit.spec.ts",
       "assertions": 6
     },
@@ -11028,6 +11288,18 @@
     "PRCLIN-BUS-U02": {
       "spec": "src/renderer/src/design-system/primitives/process-line.primitive.business.unit.spec.tsx",
       "assertions": 2
+    },
+    "PRELOA-BUS-U01": {
+      "spec": "src/server/modules/transcription/services/preload.service.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "PRELOA-BUS-U02": {
+      "spec": "src/server/modules/transcription/services/preload.service.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "PRELOA-BUS-U03": {
+      "spec": "src/server/modules/transcription/services/preload.service.business.unit.spec.ts",
+      "assertions": 1
     },
     "PREPAR-BUS-U01": {
       "spec": "src/server/modules/sandboxes/services/prepare.service.business.unit.spec.ts",
@@ -12041,6 +12313,10 @@
       "spec": "src/server/modules/transcription/services/remove.service.business.unit.spec.ts",
       "assertions": 1
     },
+    "REMO0-BUS-U03": {
+      "spec": "src/server/modules/transcription/services/remove.service.business.unit.spec.ts",
+      "assertions": 1
+    },
     "REMO1-BUS-U01": {
       "spec": "src/server/modules/remotes/handlers/remove.handler.business.unit.spec.ts",
       "assertions": 3
@@ -12362,6 +12638,22 @@
       "assertions": 2
     },
     "RMLIBK-BUS-U08": {
+      "spec": "src/renderer/src/modules/rooms/hooks/use-library.hook.business.unit.spec.ts",
+      "assertions": 4
+    },
+    "RMLIBK-BUS-U09": {
+      "spec": "src/renderer/src/modules/rooms/hooks/use-library.hook.business.unit.spec.ts",
+      "assertions": 4
+    },
+    "RMLIBK-BUS-U10": {
+      "spec": "src/renderer/src/modules/rooms/hooks/use-library.hook.business.unit.spec.ts",
+      "assertions": 3
+    },
+    "RMLIBK-BUS-U11": {
+      "spec": "src/renderer/src/modules/rooms/hooks/use-library.hook.business.unit.spec.ts",
+      "assertions": 4
+    },
+    "RMLIBK-BUS-U12": {
       "spec": "src/renderer/src/modules/rooms/hooks/use-library.hook.business.unit.spec.ts",
       "assertions": 4
     },
@@ -13725,6 +14017,22 @@
       "spec": "src/server/shared/providers/speech/adapters/sherpa-onnx.adapter.business.unit.spec.ts",
       "assertions": 1
     },
+    "SHERPA-BUS-U02": {
+      "spec": "src/server/shared/providers/speech/adapters/sherpa-onnx.adapter.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "SHERPA-BUS-U03": {
+      "spec": "src/server/shared/providers/speech/adapters/sherpa-onnx.adapter.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "SHERPA-BUS-U04": {
+      "spec": "src/server/shared/providers/speech/adapters/sherpa-onnx.adapter.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "SHERPA-BUS-U05": {
+      "spec": "src/server/shared/providers/speech/adapters/sherpa-onnx.adapter.business.unit.spec.ts",
+      "assertions": 1
+    },
     "SHMCHC-BUS-U01": {
       "spec": "src/renderer/src/modules/shell/components/machine.component.business.unit.spec.tsx",
       "assertions": 1
@@ -14613,6 +14921,22 @@
       "spec": "src/server/modules/transcription/services/start.service.business.unit.spec.ts",
       "assertions": 1
     },
+    "STAR3-BUS-U02": {
+      "spec": "src/server/modules/transcription/services/start.service.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "STAR3-BUS-U03": {
+      "spec": "src/server/modules/transcription/services/start.service.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "STAR3-BUS-U04": {
+      "spec": "src/server/modules/transcription/services/start.service.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "STAR3-BUS-U05": {
+      "spec": "src/server/modules/transcription/services/start.service.business.unit.spec.ts",
+      "assertions": 1
+    },
     "START-BUS-U01": {
       "spec": "src/server/modules/sandboxes/handlers/start.handler.business.unit.spec.ts",
       "assertions": 3
@@ -14944,6 +15268,22 @@
     "STCONK-BUS-U05": {
       "spec": "src/renderer/src/modules/settings/hooks/use-connections.hook.business.unit.spec.ts",
       "assertions": 3
+    },
+    "STCONK-BUS-U06": {
+      "spec": "src/renderer/src/modules/settings/hooks/use-connections.hook.business.unit.spec.ts",
+      "assertions": 4
+    },
+    "STCONK-BUS-U07": {
+      "spec": "src/renderer/src/modules/settings/hooks/use-connections.hook.business.unit.spec.ts",
+      "assertions": 3
+    },
+    "STCONK-BUS-U08": {
+      "spec": "src/renderer/src/modules/settings/hooks/use-connections.hook.business.unit.spec.ts",
+      "assertions": 4
+    },
+    "STCONK-BUS-U09": {
+      "spec": "src/renderer/src/modules/settings/hooks/use-connections.hook.business.unit.spec.ts",
+      "assertions": 4
     },
     "STDLGC-BUS-U01": {
       "spec": "src/renderer/src/modules/settings/components/connect-step.component.business.unit.spec.tsx",
@@ -17265,6 +17605,42 @@
       "spec": "src/server/modules/transcription/services/transcribe.service.business.unit.spec.ts",
       "assertions": 1
     },
+    "TRAN0-BUS-U05": {
+      "spec": "src/server/modules/transcription/services/transcribe.service.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "TRAN0-BUS-U06": {
+      "spec": "src/server/modules/transcription/services/transcribe.service.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "TRAN0-BUS-U07": {
+      "spec": "src/server/modules/transcription/services/transcribe.service.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "TRAN0-BUS-U08": {
+      "spec": "src/server/modules/transcription/services/transcribe.service.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "TRAN0-BUS-U09": {
+      "spec": "src/server/modules/transcription/services/transcribe.service.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "TRAN0-BUS-U10": {
+      "spec": "src/server/modules/transcription/services/transcribe.service.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "TRAN0-BUS-U11": {
+      "spec": "src/server/modules/transcription/services/transcribe.service.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "TRAN0-BUS-U12": {
+      "spec": "src/server/modules/transcription/services/transcribe.service.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "TRAN0-BUS-U13": {
+      "spec": "src/server/modules/transcription/services/transcribe.service.business.unit.spec.ts",
+      "assertions": 1
+    },
     "TRANSC-BUS-U01": {
       "spec": "src/server/modules/transcription/handlers/transcribe.handler.business.unit.spec.ts",
       "assertions": 1
@@ -17628,6 +18004,18 @@
     "USECON-BUS-U06": {
       "spec": "src/renderer/src/modules/projects/hooks/use-contexts.hook.business.unit.spec.ts",
       "assertions": 7
+    },
+    "USECON-BUS-U07": {
+      "spec": "src/renderer/src/modules/projects/hooks/use-contexts.hook.business.unit.spec.ts",
+      "assertions": 5
+    },
+    "USECON-BUS-U08": {
+      "spec": "src/renderer/src/modules/projects/hooks/use-contexts.hook.business.unit.spec.ts",
+      "assertions": 3
+    },
+    "USECON-BUS-U09": {
+      "spec": "src/renderer/src/modules/projects/hooks/use-contexts.hook.business.unit.spec.ts",
+      "assertions": 5
     },
     "USECRE-BUS-U01": {
       "spec": "src/renderer/src/modules/agents/hooks/use-crew.hook.business.unit.spec.ts",
@@ -18061,6 +18449,22 @@
       "spec": "src/renderer/src/modules/agents/hooks/use-library.hook.business.unit.spec.ts",
       "assertions": 4
     },
+    "USELIB-BUS-U10": {
+      "spec": "src/renderer/src/modules/agents/hooks/use-library.hook.business.unit.spec.ts",
+      "assertions": 4
+    },
+    "USELIB-BUS-U11": {
+      "spec": "src/renderer/src/modules/agents/hooks/use-library.hook.business.unit.spec.ts",
+      "assertions": 3
+    },
+    "USELIB-BUS-U12": {
+      "spec": "src/renderer/src/modules/agents/hooks/use-library.hook.business.unit.spec.ts",
+      "assertions": 5
+    },
+    "USELIB-BUS-U13": {
+      "spec": "src/renderer/src/modules/agents/hooks/use-library.hook.business.unit.spec.ts",
+      "assertions": 4
+    },
     "USELIN-BUS-U01": {
       "spec": "src/renderer/src/modules/chats/hooks/use-lineage.hook.business.unit.spec.ts",
       "assertions": 3
@@ -18253,6 +18657,14 @@
       "spec": "src/renderer/src/shared/hooks/use-resources.hook.business.unit.spec.ts",
       "assertions": 3
     },
+    "USERES-BUS-U08": {
+      "spec": "src/renderer/src/shared/hooks/use-resources.hook.business.unit.spec.ts",
+      "assertions": 3
+    },
+    "USERES-BUS-U09": {
+      "spec": "src/renderer/src/shared/hooks/use-resources.hook.business.unit.spec.ts",
+      "assertions": 2
+    },
     "USEREV-BUS-U01": {
       "spec": "src/renderer/src/modules/projects/hooks/use-revision.hook.business.unit.spec.ts",
       "assertions": 2
@@ -18312,6 +18724,22 @@
     "USESAN-BUS-U07": {
       "spec": "src/renderer/src/modules/projects/hooks/use-sandboxes.hook.business.unit.spec.ts",
       "assertions": 2
+    },
+    "USESAN-BUS-U08": {
+      "spec": "src/renderer/src/modules/projects/hooks/use-sandboxes.hook.business.unit.spec.ts",
+      "assertions": 4
+    },
+    "USESAN-BUS-U09": {
+      "spec": "src/renderer/src/modules/projects/hooks/use-sandboxes.hook.business.unit.spec.ts",
+      "assertions": 3
+    },
+    "USESAN-BUS-U10": {
+      "spec": "src/renderer/src/modules/projects/hooks/use-sandboxes.hook.business.unit.spec.ts",
+      "assertions": 5
+    },
+    "USESAN-BUS-U11": {
+      "spec": "src/renderer/src/modules/projects/hooks/use-sandboxes.hook.business.unit.spec.ts",
+      "assertions": 4
     },
     "USESIG-BUS-U01": {
       "spec": "src/renderer/src/modules/machines/hooks/use-signal.hook.business.unit.spec.ts",
@@ -18963,49 +19391,85 @@
     },
     "WEBSOC-BUS-U19": {
       "spec": "src/main/shared/providers/link/adapters/websocket.adapter.business.unit.spec.ts",
-      "assertions": 4
+      "assertions": 1
     },
     "WEBSOC-BUS-U20": {
       "spec": "src/main/shared/providers/link/adapters/websocket.adapter.business.unit.spec.ts",
-      "assertions": 5
+      "assertions": 1
     },
     "WEBSOC-BUS-U21": {
       "spec": "src/main/shared/providers/link/adapters/websocket.adapter.business.unit.spec.ts",
-      "assertions": 2
+      "assertions": 1
     },
     "WEBSOC-BUS-U22": {
       "spec": "src/main/shared/providers/link/adapters/websocket.adapter.business.unit.spec.ts",
-      "assertions": 2
+      "assertions": 3
     },
     "WEBSOC-BUS-U23": {
       "spec": "src/main/shared/providers/link/adapters/websocket.adapter.business.unit.spec.ts",
-      "assertions": 2
+      "assertions": 3
     },
     "WEBSOC-BUS-U24": {
       "spec": "src/main/shared/providers/link/adapters/websocket.adapter.business.unit.spec.ts",
-      "assertions": 6
+      "assertions": 3
     },
     "WEBSOC-BUS-U25": {
       "spec": "src/main/shared/providers/link/adapters/websocket.adapter.business.unit.spec.ts",
-      "assertions": 1
+      "assertions": 3
     },
     "WEBSOC-BUS-U26": {
       "spec": "src/main/shared/providers/link/adapters/websocket.adapter.business.unit.spec.ts",
-      "assertions": 2
+      "assertions": 7
     },
     "WEBSOC-BUS-U27": {
       "spec": "src/main/shared/providers/link/adapters/websocket.adapter.business.unit.spec.ts",
-      "assertions": 2
+      "assertions": 1
     },
     "WEBSOC-BUS-U28": {
       "spec": "src/main/shared/providers/link/adapters/websocket.adapter.business.unit.spec.ts",
-      "assertions": 3
+      "assertions": 4
     },
     "WEBSOC-BUS-U29": {
       "spec": "src/main/shared/providers/link/adapters/websocket.adapter.business.unit.spec.ts",
-      "assertions": 3
+      "assertions": 5
     },
     "WEBSOC-BUS-U30": {
+      "spec": "src/main/shared/providers/link/adapters/websocket.adapter.business.unit.spec.ts",
+      "assertions": 2
+    },
+    "WEBSOC-BUS-U31": {
+      "spec": "src/main/shared/providers/link/adapters/websocket.adapter.business.unit.spec.ts",
+      "assertions": 2
+    },
+    "WEBSOC-BUS-U32": {
+      "spec": "src/main/shared/providers/link/adapters/websocket.adapter.business.unit.spec.ts",
+      "assertions": 2
+    },
+    "WEBSOC-BUS-U33": {
+      "spec": "src/main/shared/providers/link/adapters/websocket.adapter.business.unit.spec.ts",
+      "assertions": 6
+    },
+    "WEBSOC-BUS-U34": {
+      "spec": "src/main/shared/providers/link/adapters/websocket.adapter.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "WEBSOC-BUS-U35": {
+      "spec": "src/main/shared/providers/link/adapters/websocket.adapter.business.unit.spec.ts",
+      "assertions": 2
+    },
+    "WEBSOC-BUS-U36": {
+      "spec": "src/main/shared/providers/link/adapters/websocket.adapter.business.unit.spec.ts",
+      "assertions": 2
+    },
+    "WEBSOC-BUS-U37": {
+      "spec": "src/main/shared/providers/link/adapters/websocket.adapter.business.unit.spec.ts",
+      "assertions": 3
+    },
+    "WEBSOC-BUS-U38": {
+      "spec": "src/main/shared/providers/link/adapters/websocket.adapter.business.unit.spec.ts",
+      "assertions": 3
+    },
+    "WEBSOC-BUS-U39": {
       "spec": "src/main/shared/providers/link/adapters/websocket.adapter.business.unit.spec.ts",
       "assertions": 1
     },

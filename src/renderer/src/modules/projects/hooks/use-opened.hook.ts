@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback } from 'react';
 import type { AppError } from '../../../../../shared/kernel/error';
 import type { Project } from '../../../../../shared/schemas/project.schema';
+import { useResources, type Resource } from '../../../shared/hooks/use-resources.hook';
 import { useMoved } from './use-moved.hook';
 import { usePicker } from './use-picker.hook';
 
@@ -26,32 +27,40 @@ export interface Opened {
   readonly remove: (path: string) => Promise<void>;
 }
 
+/** A chave do recurso no store. */
+const KEY = 'projects/opened';
+
+const LOADING: ProjectsState = { status: 'loading' };
+
+/**
+ * A lista dos projetos abertos. Sem o servidor (ainda subindo, ou voltando de um reinício), fica o
+ * que já se tinha, ou o esboço: a lista é relida quando a conexão volta.
+ */
+const RESOURCE: Resource<ProjectsState> = {
+  load: async (current) => {
+    const listed = await window.verbo.projects.list({});
+    if (listed.ok)
+      return {
+        status: 'ready',
+        projects: listed.value.projects,
+        invalid: listed.value.invalid.map((finding) => finding.path),
+      };
+    if (listed.error.code === 'server-offline') return current ?? LOADING;
+    return { status: 'failed', error: listed.error };
+  },
+  watch: [],
+};
+
 /**
  * Os projetos abertos nesta máquina: listar, abrir (pela pasta que a pessoa escolhe: no diálogo do
  * sistema ou, com uma máquina remota em foco, no seletor do app) e fechar. Quando o principal de um
- * contexto troca, a lista é relida.
+ * contexto troca, ou a conexão com o servidor volta, a lista é relida.
  */
 export function useOpened(): Opened {
-  const [state, setState] = useState<ProjectsState>({ status: 'loading' });
+  const { values, reload: again } = useResources([KEY], () => RESOURCE);
+  const state = values.get(KEY) ?? LOADING;
+  const reload = useCallback(() => again(KEY), [again]);
   const picker = usePicker();
-  const reload = useCallback(
-    () =>
-      window.verbo.projects.list({}).then((listed) =>
-        setState(
-          listed.ok
-            ? {
-                status: 'ready',
-                projects: listed.value.projects,
-                invalid: listed.value.invalid.map((finding) => finding.path),
-              }
-            : { status: 'failed', error: listed.error },
-        ),
-      ),
-    [],
-  );
-  useEffect(() => {
-    void reload();
-  }, [reload]);
   useMoved(reload);
   return {
     state,

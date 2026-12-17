@@ -5,22 +5,59 @@ import { adoptShellEnv, inheritedEnv, isHeadless, readEnv, shellEnvArgs } from '
 describe('server env', () => {
   test('[ENV0-BUS-U01] reads the variables the server knows', () => {
     expect(
-      readEnv({
-        VERBO_PRIVATE_DIR: '/p',
-        VERBO_CONFIG_DIR: '/c',
-        XDG_CONFIG_HOME: '/x',
-        APPDATA: '/a',
-        APPIMAGE: '/app.AppImage',
-        ELECTRON_RUN_AS_NODE: '1',
-      }),
+      readEnv(
+        {
+          VERBO_PRIVATE_DIR: '/p',
+          VERBO_CONFIG_DIR: '/c',
+          XDG_CONFIG_HOME: '/x',
+          APPDATA: '/a',
+          APPIMAGE: '/app.AppImage',
+          APPDIR: '/tmp/.mount_app',
+          ELECTRON_RUN_AS_NODE: '1',
+        },
+        '/tmp/.mount_app/verbo-ade',
+      ),
     ).toStrictEqual({
       VERBO_PRIVATE_DIR: '/p',
       VERBO_CONFIG_DIR: '/c',
       XDG_CONFIG_HOME: '/x',
       APPDATA: '/a',
       APPIMAGE: '/app.AppImage',
+      APPDIR: '/tmp/.mount_app',
       ELECTRON_RUN_AS_NODE: '1',
     });
+  });
+
+  test('[ENV0-BUS-U10] an AppImage inherited by a server that does not run from it is left out', () => {
+    const inherited = {
+      APPIMAGE: '/app.AppImage',
+      APPDIR: '/tmp/.mount_app',
+      VERBO_CONFIG_DIR: '/c',
+    };
+    expect(readEnv(inherited, '/copia/node_modules/electron/dist/electron')).toStrictEqual({
+      APPDIR: '/tmp/.mount_app',
+      VERBO_CONFIG_DIR: '/c',
+    });
+    expect(readEnv({ APPIMAGE: '/app.AppImage' }, '/tmp/.mount_app/verbo-ade')).toStrictEqual({});
+    expect(readEnv(inherited, '/tmp/.mount_app2/verbo-ade')).toStrictEqual({
+      APPDIR: '/tmp/.mount_app',
+      VERBO_CONFIG_DIR: '/c',
+    });
+  });
+
+  test('[ENV0-BUS-U11] the executable and the mount are compared as paths, not as text: the way each is written does not count', () => {
+    const own = { APPIMAGE: '/app.AppImage', APPDIR: '/tmp/.mount_app/' };
+    expect(readEnv(own, '/tmp/.mount_app/verbo-ade')).toStrictEqual(own);
+    expect(
+      readEnv({ ...own, APPDIR: '/tmp//.mount_app' }, '/tmp/.mount_app/./verbo-ade'),
+    ).toStrictEqual({ APPIMAGE: '/app.AppImage', APPDIR: '/tmp//.mount_app' });
+    expect(readEnv(own, '/tmp/.mount_app/usr/../verbo-ade')).toStrictEqual(own);
+    expect(readEnv(own, '/tmp/.mount_app/../copia/electron')).toStrictEqual({
+      APPDIR: '/tmp/.mount_app/',
+    });
+    expect(
+      readEnv({ ...own, APPDIR: 'tmp/.mount_app' }, '/tmp/.mount_app/verbo-ade'),
+    ).toStrictEqual({ APPDIR: 'tmp/.mount_app' });
   });
 
   test('[ENV0-BUS-U02] leaves out the variables it does not know, and the ones not set', () => {
@@ -85,7 +122,7 @@ describe('server env', () => {
     expect(target.PATH).toBe('/from/rc:/usr/bin:/bin');
   });
 
-  test('[ENV0-BUS-U10] the server is headless only with VERBO_HEADLESS=1', () => {
+  test('[ENV0-BUS-U12] the server is headless only with VERBO_HEADLESS=1', () => {
     expect(readEnv({ VERBO_HEADLESS: '1' })).toStrictEqual({ VERBO_HEADLESS: '1' });
     expect([
       isHeadless(readEnv({ VERBO_HEADLESS: '1' })),
