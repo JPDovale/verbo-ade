@@ -52,8 +52,7 @@ const limits = { tests: 2, sandboxes: null, commands: 8 };
 const INTRO = 'How many jobs run at the same time on this machine, adding up every project';
 
 /** O nome e a frase da linha dos comandos em background, em inglês. */
-const BACKGROUND =
-  'Background commandsThose the agents leave running in background, adding up every chat and project, outside the command queue. Default: 8.';
+const BACKGROUND = 'Background commandsThose the agents leave running, adding up every chat.';
 
 /** As opções da lista aberta, como quem usa o app as vê: o texto e se é a escolhida. */
 function optionsOf(container: HTMLElement) {
@@ -305,7 +304,7 @@ describe('MachineComponent', () => {
     const intro = 'Quantos trabalhos rodam ao mesmo tempo nesta máquina, somando todos os projetos';
     await view.findByText(intro);
     expect(container.textContent).toBe(
-      `${intro}Execuções de testesQuantas rodam juntas; as outras esperam na fila.2Sandboxes no arQuantos ficam no ar juntos; os outros esperam.Sem limiteComandos da filaOs que casam com a fila de cada projeto.8Comandos em backgroundOs que os agentes deixam rodando em background, somando todos os chats e projetos, fora da fila de comandos. Padrão: 8.8`,
+      `${intro}Execuções de testesQuantas rodam juntas; as outras esperam na fila.2Sandboxes no arQuantos ficam no ar juntos; os outros esperam.Sem limiteComandos da filaOs que casam com a fila de cada projeto.8Comandos em backgroundOs que os agentes deixam rodando, somando todos os chats.8`,
     );
     fireEvent.click(view.getByRole('button', { name: 'Comandos em background' }));
     expect(optionsOf(container).map((option) => option.text)).toStrictEqual([

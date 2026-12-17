@@ -160,8 +160,7 @@ export const enCatalog: Wording = {
     testsHint: 'How many run together; the others wait in line.',
     sandboxesHint: 'How many stay up together; the others wait.',
     commandsHint: 'Those that match the queue of each project.',
-    backgroundHint:
-      'Those the agents leave running in background, adding up every chat and project, outside the command queue. Default: 8.',
+    backgroundHint: 'Those the agents leave running, adding up every chat.',
     none: 'No limit',
     loading: 'Loading…',
   },
