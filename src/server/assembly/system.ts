@@ -1,8 +1,10 @@
 import { execFileSync } from 'node:child_process';
 import { readdirSync, readFileSync } from 'node:fs';
-import { basename } from 'node:path';
+import { basename, join } from 'node:path';
 import { tmpdir, userInfo } from 'node:os';
+import { unpacked } from '../../shared/kernel/asar';
 import { unixSocket, windowsPipe } from '../../shared/kernel/socket';
+import type { DockerCliConfig } from '../shared/providers/containers/adapters/docker-cli.adapter';
 import { LinuxProcAdapter } from '../shared/providers/process-tree/adapters/linux-proc.adapter';
 import { MacosPsAdapter } from '../shared/providers/process-tree/adapters/macos-ps.adapter';
 import { WindowsCimAdapter } from '../shared/providers/process-tree/adapters/windows-cim.adapter';
@@ -132,4 +134,20 @@ export function serverSocket(secret: string): string {
   const { username, uid } = userInfo();
   if (process.platform === 'win32') return windowsPipe(username);
   return unixSocket({ secret, tmp: tmpdir(), uid });
+}
+
+/**
+ * Os containers desta máquina (os dos sandboxes, e a raiz dos dados que o disco da máquina lê): o
+ * launcher `docker` deste sistema (estático, em resources/bin), que vai à frente no PATH do sandbox e
+ * repassa cada comando a este servidor (`containers`), rodado pelo mesmo binário. O servidor sai num
+ * arquivo só (out/main/server.js), dois níveis abaixo da raiz.
+ */
+export function containersConfig(): DockerCliConfig {
+  const system = process.platform === 'win32' ? 'windows' : 'posix';
+  return {
+    launchers: unpacked(join(import.meta.dirname, '..', '..', 'resources', 'bin', system)),
+    runtime: process.execPath,
+    entry: join(import.meta.dirname, 'server.js'),
+    files: (folder) => new FsAdapter(folder),
+  };
 }

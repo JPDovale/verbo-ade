@@ -1,5 +1,3 @@
-import { join } from 'node:path';
-import { unpacked } from '../../shared/kernel/asar';
 import { cycle } from '../../shared/kernel/background';
 import type { Job } from '../../shared/kernel/job';
 import { ok } from '../../shared/kernel/result';
@@ -13,10 +11,9 @@ import { LimitService } from '../modules/machine/services/limit.service';
 import { LimitsService } from '../modules/machine/services/limits.service';
 import { UsageService } from '../modules/machine/services/usage.service';
 import { DockerCliAdapter } from '../shared/providers/containers/adapters/docker-cli.adapter';
-import { FsAdapter } from '../shared/providers/documents/adapters/fs.adapter';
 import { TreeAdapter } from '../shared/providers/meter/adapters/tree.adapter';
 import type { Assembled, Base } from './base';
-import { processTree } from './system';
+import { containersConfig, processTree } from './system';
 
 /** De quanto em quanto tempo os discos da máquina são lidos de novo (5 minutos). */
 const DISK_MS = 5 * 60_000;
@@ -24,20 +21,6 @@ const DISK_MS = 5 * 60_000;
 /** O que a máquina expõe às filas: os limites dela (um só, com quem avisar quando mudam). */
 export interface Machine {
   readonly limits: LimitsRepository;
-}
-
-/**
- * Os contêineres desta máquina, só para dizer onde guardam os dados: a raiz não depende do launcher
- * dos sandboxes, mas o adapter pede o dele (o mesmo caminho que os sandboxes usam).
- */
-function containers(): DockerCliAdapter {
-  const system = process.platform === 'win32' ? 'windows' : 'posix';
-  return new DockerCliAdapter({
-    launchers: unpacked(join(import.meta.dirname, '..', '..', 'resources', 'bin', system)),
-    runtime: process.execPath,
-    entry: join(import.meta.dirname, 'server.js'),
-    files: (folder) => new FsAdapter(folder),
-  });
 }
 
 /**
@@ -88,7 +71,9 @@ export function machine(base: Base): Assembled<Machine> {
       new LimitsHandler(new LimitsService(limits)),
       new LimitHandler(new LimitService(limits, base.transport)),
     ],
-    jobs: [machineJob(base, new DiskService(meter, containers(), disk))],
+    jobs: [
+      machineJob(base, new DiskService(meter, new DockerCliAdapter(containersConfig()), disk)),
+    ],
     exports: { limits },
   };
 }
