@@ -2368,6 +2368,15 @@
       },
       "level": "unit"
     },
+    "src/renderer/src/modules/chats/hooks/use-dictation.hook.ts": {
+      "code": "USEDIC",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
     "src/renderer/src/modules/chats/hooks/use-family.hook.ts": {
       "code": "USEFAM",
       "categories": {

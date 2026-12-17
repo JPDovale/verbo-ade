@@ -12,6 +12,7 @@ import { TextArea } from '../../../design-system/primitives/text-area.primitive'
 import type { AppError } from '../../../../../shared/kernel/error';
 import { mediaTypeSchema, type ImageInput } from '../../../../../shared/schemas/chat.schema';
 import type { Message } from '../hooks/use-conversation.hook';
+import { useDictation } from '../hooks/use-dictation.hook';
 import { useWording } from '../hooks/use-wording.hook';
 import { RecordComponent } from '../../transcription/components/record.component';
 
@@ -112,14 +113,20 @@ export interface ComposerProps {
   readonly placeholder?: string | undefined;
   /** A conversa não recebe mensagem (arquivada): a caixa nem aceita texto. */
   readonly locked?: boolean | undefined;
+  /** O chat aberto (nenhum, no chat novo): trocar de chat no meio de um ditado o desfaz. */
+  readonly chat?: string | undefined;
 }
 
 /**
  * A caixa de mensagem, presa embaixo da janela, com tudo dentro: as imagens anexadas, o texto
- * (Enter envia; Ctrl+Enter quebra a linha) e, embaixo, o + de anexar, o microfone de ditar (o texto
- * transcrito entra na caixa, para revisar antes de enviar), os seletores de como o chat roda e o botão de enviar.
- * Enquanto o turno roda, o de parar fica ao lado; com `onSteer`, o de enviar continua ali e a mensagem
- * entra no meio do turno, sem esperar ele terminar.
+ * (Enter envia; Ctrl+Enter quebra a linha) e, embaixo, o + de anexar, o microfone de ditar, os
+ * seletores de como o chat roda e o botão de enviar. Enquanto o turno roda, o de parar fica ao lado;
+ * com `onSteer`, o de enviar continua ali e a mensagem entra no meio do turno, sem esperar ele
+ * terminar.
+ *
+ * O ditado entra no cursor: enquanto grava, o texto já ouvido aparece ali, apagado (provisório), e a
+ * caixa fica só leitura, sem enviar, até o texto final entrar no lugar dele (para revisar antes de
+ * enviar). Cancelar, uma falha ou trocar de chat devolvem a caixa como estava.
  */
 export function ComposerComponent({
   running,
@@ -130,16 +137,18 @@ export function ComposerComponent({
   controls,
   placeholder,
   locked,
+  chat,
 }: ComposerProps): ReactElement {
   const wording = useWording();
   const [text, setText] = useState('');
+  const dictation = useDictation(text, setText, chat);
   const [images, setImages] = useState<readonly ImageInput[]>([]);
   const [failure, setFailure] = useState<string>();
   const empty = text.trim() === '' && images.length === 0;
   const deliver = running ? onSteer : onSend;
   const hint = running && onSteer ? wording.steerHint : (placeholder ?? wording.messageHint);
   const submit = async (): Promise<void> => {
-    if (empty || disabled || deliver === undefined) return;
+    if (empty || disabled || dictation.dictating || deliver === undefined) return;
     setText('');
     setImages([]);
     setFailure(undefined);
@@ -162,9 +171,12 @@ export function ComposerComponent({
         <TextArea
           disabled={locked}
           label={wording.message}
+          onCaret={dictation.caret}
           onChange={setText}
           onSubmit={() => void submit()}
           placeholder={hint}
+          provisional={dictation.dictating}
+          readOnly={dictation.dictating}
           value={text}
           variant="bare"
         />
@@ -179,16 +191,21 @@ export function ComposerComponent({
           {controls}
           <RecordComponent
             disabled={disabled}
-            onFailure={setFailure}
+            key={chat}
+            onCancel={dictation.undo}
+            onFailure={(message) => {
+              dictation.undo();
+              setFailure(message);
+            }}
+            onPartial={dictation.partial}
+            onStart={dictation.start}
             onText={(heard) => {
               setFailure(undefined);
-              setText((current) =>
-                current.trim() === '' ? heard : `${current.trimEnd()} ${heard}`,
-              );
+              dictation.finish(heard);
             }}
           />
           <Actions
-            blocked={disabled || empty}
+            blocked={disabled || empty || dictation.dictating}
             onStop={onStop}
             onSubmit={deliver && (() => void submit())}
             running={running}

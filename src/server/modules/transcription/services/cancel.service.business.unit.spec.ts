@@ -57,9 +57,7 @@ const VOICE = encodePcm(new Int16Array(32_000).fill(1000));
 
 /** Um ouvido que diz o tamanho de cada trecho que ouviu. */
 function sizes(): ScriptedSpeech {
-  return new ScriptedSpeech((samples) =>
-    ok(samples.map((size) => `t${String(size)}`).join(' ')),
-  );
+  return new ScriptedSpeech((samples) => ok(samples.map((size) => `t${String(size)}`).join(' ')));
 }
 
 /** Deixa seguir o trabalho de fundo que já pode andar (o modelo de mentira responde na hora). */
@@ -131,10 +129,10 @@ describe('CancelService', () => {
       code: 'not-recording',
       message: 'Essa gravação já parou de receber áudio.',
     });
-    expect([
-      transcribed.cancel.execute('rec-t1'),
-      failed.cancel.execute('rec-t1'),
-    ]).toStrictEqual([stopped, stopped]);
+    expect([transcribed.cancel.execute('rec-t1'), failed.cancel.execute('rec-t1')]).toStrictEqual([
+      stopped,
+      stopped,
+    ]);
   });
 
   test('[CANC2-BUS-U06] a recording that does not exist gives the error of reading it', () => {
