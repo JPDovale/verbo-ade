@@ -6695,7 +6695,7 @@
     },
     "GHISS-BUS-U05": {
       "spec": "src/server/shared/providers/tracker/adapters/gh.adapter.business.unit.spec.ts",
-      "assertions": 2
+      "assertions": 4
     },
     "GHISS-BUS-U06": {
       "spec": "src/server/shared/providers/tracker/adapters/gh.adapter.business.unit.spec.ts",
@@ -6714,6 +6714,10 @@
       "assertions": 2
     },
     "GHISS-BUS-U10": {
+      "spec": "src/server/shared/providers/tracker/adapters/gh.adapter.business.unit.spec.ts",
+      "assertions": 2
+    },
+    "GHISS-BUS-U11": {
       "spec": "src/server/shared/providers/tracker/adapters/gh.adapter.business.unit.spec.ts",
       "assertions": 2
     },
@@ -7712,6 +7716,22 @@
     "ISSTL-BUS-U07": {
       "spec": "src/server/modules/chats/services/issue-tools.service.business.unit.spec.ts",
       "assertions": 2
+    },
+    "ISSTL-BUS-U08": {
+      "spec": "src/server/modules/chats/services/issue-tools.service.business.unit.spec.ts",
+      "assertions": 5
+    },
+    "ISSTL-BUS-U09": {
+      "spec": "src/server/modules/chats/services/issue-tools.service.business.unit.spec.ts",
+      "assertions": 4
+    },
+    "ISSTL-BUS-U10": {
+      "spec": "src/server/modules/chats/services/issue-tools.service.business.unit.spec.ts",
+      "assertions": 4
+    },
+    "ISSTL-BUS-U11": {
+      "spec": "src/server/modules/chats/services/issue-tools.service.business.unit.spec.ts",
+      "assertions": 6
     },
     "ISSUES-BUS-U01": {
       "spec": "src/shared/kernel/issues.business.unit.spec.ts",

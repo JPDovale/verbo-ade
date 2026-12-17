@@ -1,9 +1,10 @@
 import { z } from 'zod';
 import type { AppError } from '../../../../shared/kernel/error';
-import { ok, type Result } from '../../../../shared/kernel/result';
+import { fail, ok, type Result } from '../../../../shared/kernel/result';
 import type { AppTool, Chat } from '../../../../shared/schemas/chat.schema';
 import type { CodeHostProvider } from '../../../shared/providers/code-host/code-host.provider';
 import type {
+  IssueState,
   Label,
   Relabel,
   Repo,
@@ -17,7 +18,23 @@ type HostToolsService = Pick<ReviewToolsService, 'execute'>;
 
 const TYPES = ['feature', 'bug', 'improvement'] as const;
 const PRIORITIES = ['urgent', 'medium', 'low'] as const;
-const STAGES = ['ready', 'claimed', 'needs-human', 'in-review'] as const;
+/**
+ * Os estados da fila que um agente pode pôr. `agent: ready` fica de fora: só a pessoa põe uma issue
+ * na fila (um texto de terceiros numa issue não convence um agente a pô-la ali).
+ */
+const STAGES = ['claimed', 'needs-human', 'in-review'] as const;
+
+/** A recusa de quem pede `agent: ready`. */
+const READY_REFUSED =
+  'Só a pessoa põe agent: ready: é ela quem decide o que entra na fila dos agentes. Nada foi escrito. Para pegar a issue, use claimed; para tirá-la da fila, none.';
+
+/** Um pedido com `agent: ready` (que as entradas não aceitam), para recusá-lo com o motivo. */
+const askedReady = z.object({ agent: z.literal('ready') });
+
+/** O tamanho máximo do título de uma issue no GitHub. */
+const TITLE_LIMIT = 256;
+/** O tamanho máximo do texto de uma issue (e de um comentário) no GitHub. */
+const BODY_LIMIT = 65_536;
 
 /** Uma área: em inglês, kebab-case (`sandboxes`, `code-host`). */
 const AREA = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
@@ -85,7 +102,7 @@ const updateInput = z.object({
     .enum([...STAGES, 'none'])
     .optional()
     .describe(
-      'O estado na fila dos agentes (troca o agent: que houver): ready, claimed, needs-human, in-review, ou none para tirar.',
+      'O estado na fila dos agentes (troca o agent: que houver): claimed, needs-human, in-review, ou none para tirar. agent: ready só a pessoa põe.',
     ),
 });
 
@@ -153,6 +170,15 @@ function stageOf(stage: z.infer<typeof updateInput>['agent']): string | null {
   return stage === undefined || stage === 'none' ? null : `agent: ${stage}`;
 }
 
+/** A recusa de um título ou texto maior do que o GitHub aceita (nenhuma: cabe). */
+function oversize(title: string | undefined, body: string | undefined): string | undefined {
+  if (title !== undefined && title.length > TITLE_LIMIT)
+    return `O título tem ${String(title.length)} caracteres; o GitHub aceita até ${String(TITLE_LIMIT)}. Nada foi escrito: encurte e tente de novo.`;
+  if (body !== undefined && body.length > BODY_LIMIT)
+    return `O texto tem ${String(body.length)} caracteres; o GitHub aceita até ${String(BODY_LIMIT)}. Nada foi escrito: encurte e tente de novo.`;
+  return undefined;
+}
+
 /** Os labels, numa lista legível (nenhum: "nada"). */
 function listed(labels: readonly string[]): string {
   return labels.length === 0 ? 'nada' : labels.join(', ');
@@ -191,43 +217,49 @@ export class IssueToolsService {
     return [
       {
         name: 'create_issue',
-        description: `Abre uma issue ${as}, no formato do repositório: o título em inglês ("Area — What to do"), as seções Where, Problem (num bug) ou What changes, Done when e Origin, em inglês, e os labels type:, priority: e area: (os que faltam são criados). Procure antes, com a ferramenta de leitura, se uma issue já cobre o assunto.`,
+        description: `Abre uma issue ${as}, no formato do repositório: o título em inglês ("Area — What to do"), as seções Where, Problem (num bug) ou What changes, Done when e Origin, em inglês, e os labels type:, priority: e area: (os que faltam são criados). A issue não entra na fila dos agentes: agent: ready só a pessoa põe. Procure antes, com a ferramenta de leitura, se uma issue já cobre o assunto.`,
         input: createInput,
         start: async (given) => {
+          if (askedReady.safeParse(given).success) return READY_REFUSED;
           const parsed = createInput.safeParse(given);
           if (!parsed.success)
             return 'Diga o título, o tipo, a prioridade, ao menos uma área, onde, o que muda e quando está pronto.';
-          return this.created(await at(), parsed.data);
+          const long = oversize(parsed.data.title, bodyOf(parsed.data));
+          return long ?? this.created(await at(), parsed.data);
         },
       },
       {
         name: 'update_issue',
-        description: `Muda uma issue ${as}: o título, o texto, o tipo, a prioridade, as áreas e o estado na fila dos agentes (agent: ready, claimed, needs-human, in-review). O tipo, a prioridade e o estado trocam o que houver da mesma família.`,
+        description: `Muda uma issue ${as} (não um pull request): o título, o texto, o tipo, a prioridade, as áreas e o estado na fila dos agentes (agent: claimed, needs-human, in-review, ou nenhum). O tipo, a prioridade e o estado trocam o que houver da mesma família. agent: ready só a pessoa põe.`,
         input: updateInput,
         start: async (given) => {
+          if (askedReady.safeParse(given).success) return READY_REFUSED;
           const parsed = updateInput.safeParse(given);
           if (!parsed.success) return 'Diga o número da issue (number) e o que muda.';
-          return this.updated(await at(), parsed.data);
+          const long = oversize(parsed.data.title, parsed.data.body);
+          return long ?? this.updated(await at(), parsed.data);
         },
       },
       {
         name: 'comment_issue',
-        description: `Comenta numa issue ${as}, em inglês.`,
+        description: `Comenta numa issue ${as} (não num pull request), em inglês.`,
         input: commentInput,
         start: async (given) => {
           const parsed = commentInput.safeParse(given);
           if (!parsed.success) return 'Diga o número da issue (number) e o comentário (body).';
-          return this.commented(await at(), parsed.data);
+          const long = oversize(undefined, parsed.data.body);
+          return long ?? this.commented(await at(), parsed.data);
         },
       },
       {
         name: 'close_issue',
-        description: `Fecha uma issue ${as}: comenta a solução (resolution, em inglês) e fecha como feita (completed) ou não planejada (not-planned). Só quando a pessoa pedir.`,
+        description: `Fecha uma issue ${as} (não um pull request): comenta a solução (resolution, em inglês) e fecha como feita (completed) ou não planejada (not-planned). Só quando a pessoa pedir.`,
         input: closeInput,
         start: async (given) => {
           const parsed = closeInput.safeParse(given);
           if (!parsed.success) return 'Diga o número, o motivo (reason) e a solução (resolution).';
-          return this.closed(await at(), parsed.data);
+          const long = oversize(undefined, parsed.data.resolution);
+          return long ?? this.closed(await at(), parsed.data);
         },
       },
     ];
@@ -255,19 +287,24 @@ export class IssueToolsService {
     input: z.infer<typeof updateInput>,
   ): Promise<string> {
     if (!at.ok) return at.error.message;
-    const current = await this.tracker.labelsOf(at.value, input.number);
+    const current = await this.issueAt(at.value, input.number);
     if (!current.ok) return current.error.message;
-    const change = relabelOf(current.value, input);
-    const relabeled = await this.relabeled(at.value, input.number, change);
-    if (!relabeled.ok) return relabeled.error.message;
+    const change = relabelOf(current.value.labels, input);
     const which = `Issue #${String(input.number)}`;
+    const texts = input.title === undefined && input.body === undefined;
+    const relabeled = await this.relabeled(at.value, input.number, change);
+    if (!relabeled.ok) {
+      const kept = texts ? '' : 'o título e o texto não mudaram; ';
+      return `${which}: ${kept}a troca dos labels falhou: ${relabeled.error.message}`;
+    }
     const labels = `pôs ${listed(change.add)}; tirou ${listed(change.remove)}`;
-    if (input.title === undefined && input.body === undefined) return `${which}: ${labels}.`;
+    if (texts) return `${which}: ${labels}.`;
     const edited = await this.tracker.edit(at.value, input.number, {
       ...(input.title === undefined ? {} : { title: input.title }),
       ...(input.body === undefined ? {} : { body: input.body }),
     });
-    if (!edited.ok) return `${which}: ${labels}; o texto não mudou: ${edited.error.message}`;
+    if (!edited.ok)
+      return `${which}: ${labels}; o título e o texto não mudaram: ${edited.error.message}`;
     return `${which}: ${labels}; título ou texto mudou: ${edited.value}`;
   }
 
@@ -289,6 +326,8 @@ export class IssueToolsService {
     input: z.infer<typeof commentInput>,
   ): Promise<string> {
     if (!at.ok) return at.error.message;
+    const issue = await this.issueAt(at.value, input.number);
+    if (!issue.ok) return issue.error.message;
     const url = await this.tracker.comment(at.value, input.number, input.body);
     return url.ok
       ? `Comentário na issue #${String(input.number)}: ${url.value}`
@@ -301,11 +340,23 @@ export class IssueToolsService {
     input: z.infer<typeof closeInput>,
   ): Promise<string> {
     if (!at.ok) return at.error.message;
+    const issue = await this.issueAt(at.value, input.number);
+    if (!issue.ok) return issue.error.message;
+    const which = `Issue #${String(input.number)}`;
     const said = await this.tracker.comment(at.value, input.number, input.resolution);
     if (!said.ok) return said.error.message;
     const edited = await this.tracker.edit(at.value, input.number, { state: input.reason });
-    if (!edited.ok) return edited.error.message;
-    return `Issue #${String(input.number)} fechada (${input.reason}): ${edited.value}`;
+    if (!edited.ok)
+      return `${which}: o comentário com a solução já saiu (${said.value}), mas ela não fechou; não chame o close_issue de novo sem dizer à pessoa (ele comentaria outra vez). O motivo: ${edited.error.message}`;
+    return `${which} fechada (${input.reason}): ${edited.value}`;
+  }
+
+  /** A issue de número dado; um pull request (que no GitHub também é uma issue) é recusado. */
+  private async issueAt(at: Repo, which: number): Promise<Result<IssueState, AppError>> {
+    const issue = await this.tracker.issue(at, which);
+    if (!issue.ok || !issue.value.pullRequest) return issue;
+    const message = `#${String(which)} é um pull request, não uma issue: estas ferramentas só mexem em issues. Nada foi escrito.`;
+    return fail({ code: 'pull-request', message });
   }
 
   /** Cria no repositório os labels dados que ele ainda não tem. */

@@ -27,6 +27,15 @@ export interface OpenedIssue {
   readonly url: string;
 }
 
+/**
+ * Uma issue como ela está agora: os labels e se o número é de um pull request (na hospedagem, todo
+ * pull request também é uma issue, com o mesmo número).
+ */
+export interface IssueState {
+  readonly labels: readonly string[];
+  readonly pullRequest: boolean;
+}
+
 /** Os labels a pôr e a tirar de uma issue. */
 export interface Relabel {
   readonly add: readonly string[];
@@ -54,9 +63,12 @@ export abstract class TrackerProvider {
   abstract createLabel(at: Repo, label: Label): Promise<Result<void, AppError>>;
   /** Abre a issue. */
   abstract open(at: Repo, issue: NewIssue): Promise<Result<OpenedIssue, AppError>>;
-  /** Os labels que a issue tem agora. */
-  abstract labelsOf(at: Repo, number: number): Promise<Result<readonly string[], AppError>>;
-  /** Põe e tira labels da issue (os que tira, ela tem). */
+  /** A issue como está agora: os labels e se é um pull request. */
+  abstract issue(at: Repo, number: number): Promise<Result<IssueState, AppError>>;
+  /**
+   * Põe e tira labels da issue (os que tira, ela tem). Numa falha no meio, o motivo diz o que já
+   * mudou.
+   */
   abstract relabel(at: Repo, number: number, change: Relabel): Promise<Result<void, AppError>>;
   /** Muda o título, o texto ou o estado da issue: o link dela. */
   abstract edit(at: Repo, number: number, change: IssueChange): Promise<Result<string, AppError>>;

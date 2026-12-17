@@ -122,14 +122,24 @@ describe('GhAdapter', () => {
     );
   });
 
-  test('[GHISS-BUS-U05] reads the labels of an issue', async () => {
-    const { adapter, calls } = scripted(said('agent: ready\npriority: low\n'));
-    expect(await adapter.labelsOf(AT, 7)).toStrictEqual(ok(['agent: ready', 'priority: low']));
+  test('[GHISS-BUS-U05] reads an issue: its labels and whether the number is a pull request; an answer without that is a failure', async () => {
+    const { adapter, calls } = scripted(
+      said('false\nagent: ready\npriority: low\n'),
+      said('true\n'),
+      said('nada\n'),
+    );
+    expect(await adapter.issue(AT, 7)).toStrictEqual(
+      ok({ labels: ['agent: ready', 'priority: low'], pullRequest: false }),
+    );
+    expect(await adapter.issue(AT, 12)).toStrictEqual(ok({ labels: [], pullRequest: true }));
+    expect(await adapter.issue(AT, 13)).toStrictEqual(
+      fail({ code: 'issue-failed', message: 'O gh não disse a issue: nada' }),
+    );
     expect(calls[0]?.args).toStrictEqual([
       'api',
       'repos/ana/loja/issues/7',
       '--jq',
-      '.labels[].name',
+      '(.pull_request != null), .labels[].name',
     ]);
   });
 
@@ -159,6 +169,22 @@ describe('GhAdapter', () => {
       }),
     );
     expect(calls.length).toBe(1);
+  });
+
+  test('[GHISS-BUS-U11] a relabel that stops midway says what it had already put and taken off', async () => {
+    const { adapter, calls } = scripted(said('[]'), said(''), refused('gh: Not Found (HTTP 404)'));
+    const change = {
+      add: ['agent: claimed'],
+      remove: ['agent: needs-human', 'area: x', 'area: y'],
+    };
+    expect(await adapter.relabel(AT, 7, change)).toStrictEqual(
+      fail({
+        code: 'issue-failed',
+        message:
+          'O GitHub recusou (issue #7): gh: Not Found (HTTP 404) (antes disso, já pôs agent: claimed e tirou agent: needs-human)',
+      }),
+    );
+    expect(calls.length).toBe(3);
   });
 
   test('[GHISS-BUS-U08] edits only the fields given; closing says the reason', async () => {

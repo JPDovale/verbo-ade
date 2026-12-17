@@ -60,6 +60,16 @@ function lastLine(output: CommandOutput): string {
   return said.slice(said.lastIndexOf('\n') + 1);
 }
 
+/** A falha de um relabel que parou no meio, dizendo o que já tinha mudado (se algo mudou). */
+function partly(error: AppError, added: readonly string[], removed: readonly string[]): AppError {
+  const done = [
+    ...(added.length === 0 ? [] : [`pôs ${added.join(', ')}`]),
+    ...(removed.length === 0 ? [] : [`tirou ${removed.join(', ')}`]),
+  ];
+  if (done.length === 0) return error;
+  return { ...error, message: `${error.message} (antes disso, já ${done.join(' e ')})` };
+}
+
 /** Os campos da mudança de uma issue (título, texto e estado), só os que vieram. */
 function changeFields(change: Tracker.IssueChange): string[] {
   const title = change.title === undefined ? [] : [`title=${change.title}`];
@@ -109,14 +119,14 @@ export class GhAdapter extends TrackerProvider {
     return fail({ code: 'issue-failed', message: `O gh não disse a issue: ${said.value.trim()}` });
   }
 
-  override async labelsOf(at: Tracker.Repo, number: number): Of<readonly string[]> {
+  override async issue(at: Tracker.Repo, number: number): Of<Tracker.IssueState> {
     const path = `repos/${at.repository}/issues/${String(number)}`;
-    const said = await this.api(
-      at.home,
-      [path, '--jq', '.labels[].name'],
-      `issue #${String(number)}`,
-    );
-    return said.ok ? ok(linesOf(said.value)) : said;
+    const args = [path, '--jq', '(.pull_request != null), .labels[].name'];
+    const said = await this.api(at.home, args, `issue #${String(number)}`);
+    if (!said.ok) return said;
+    const [kind = '', ...labels] = linesOf(said.value);
+    if (kind === 'true' || kind === 'false') return ok({ labels, pullRequest: kind === 'true' });
+    return fail({ code: 'issue-failed', message: `O gh não disse a issue: ${said.value.trim()}` });
   }
 
   override async relabel(at: Tracker.Repo, number: number, change: Tracker.Relabel): Of<void> {
@@ -127,10 +137,12 @@ export class GhAdapter extends TrackerProvider {
       const added = await this.api(at.home, ['--method', 'POST', path, ...values], which);
       if (!added.ok) return added;
     }
+    const gone: string[] = [];
     for (const label of change.remove) {
-      const gone = `${path}/${encodeURIComponent(label)}`;
-      const removed = await this.api(at.home, ['--method', 'DELETE', gone], which);
-      if (!removed.ok) return removed;
+      const url = `${path}/${encodeURIComponent(label)}`;
+      const removed = await this.api(at.home, ['--method', 'DELETE', url], which);
+      if (!removed.ok) return fail(partly(removed.error, change.add, gone));
+      gone.push(label);
     }
     return { ok: true, value: undefined };
   }

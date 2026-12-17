@@ -3,6 +3,7 @@ import { ok, type Result } from '../../../../../shared/kernel/result';
 import {
   TrackerProvider,
   type IssueChange,
+  type IssueState,
   type Label,
   type NewIssue,
   type OpenedIssue,
@@ -16,8 +17,8 @@ export interface TrackerScript {
   readonly labels?: Result<readonly string[], AppError>;
   readonly createLabel?: Result<void, AppError>;
   readonly open?: Result<OpenedIssue, AppError>;
-  /** Os labels da issue (sem ele, nenhum). */
-  readonly labelsOf?: Result<readonly string[], AppError>;
+  /** A issue (sem ele, uma issue sem labels). */
+  readonly issue?: Result<IssueState, AppError>;
   readonly relabel?: Result<void, AppError>;
   readonly edit?: Result<string, AppError>;
   readonly comment?: Result<string, AppError>;
@@ -28,7 +29,7 @@ export type TrackerCall =
   | { readonly method: 'labels'; readonly at: Repo }
   | { readonly method: 'createLabel'; readonly at: Repo; readonly label: Label }
   | { readonly method: 'open'; readonly at: Repo; readonly issue: NewIssue }
-  | { readonly method: 'labelsOf'; readonly at: Repo; readonly number: number }
+  | { readonly method: 'issue'; readonly at: Repo; readonly number: number }
   | {
       readonly method: 'relabel';
       readonly at: Repo;
@@ -72,9 +73,9 @@ export class ScriptedMock extends TrackerProvider {
     return Promise.resolve(this.script.open ?? ok({ number: 31, url }));
   }
 
-  override labelsOf(at: Repo, number: number): Promise<Result<readonly string[], AppError>> {
-    this.calls.push({ method: 'labelsOf', at, number });
-    return Promise.resolve(this.script.labelsOf ?? ok([]));
+  override issue(at: Repo, number: number): Promise<Result<IssueState, AppError>> {
+    this.calls.push({ method: 'issue', at, number });
+    return Promise.resolve(this.script.issue ?? ok({ labels: [], pullRequest: false }));
   }
 
   override relabel(at: Repo, number: number, change: Relabel): Promise<Result<void, AppError>> {
