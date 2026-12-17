@@ -5959,7 +5959,7 @@
     },
     "DETAIL-BUS-U07": {
       "spec": "src/main/modules/remotes/services/details.service.business.unit.spec.ts",
-      "assertions": 1
+      "assertions": 2
     },
     "DETAIL-BUS-U08": {
       "spec": "src/main/modules/remotes/services/details.service.business.unit.spec.ts",
@@ -5967,7 +5967,7 @@
     },
     "DETAIL-BUS-U09": {
       "spec": "src/main/modules/remotes/services/details.service.business.unit.spec.ts",
-      "assertions": 4
+      "assertions": 5
     },
     "DETAIL-BUS-U10": {
       "spec": "src/main/modules/remotes/services/details.service.business.unit.spec.ts",
@@ -5984,6 +5984,30 @@
     "DETAIL-BUS-U13": {
       "spec": "src/main/modules/remotes/services/details.service.business.unit.spec.ts",
       "assertions": 2
+    },
+    "DETAIL-BUS-U14": {
+      "spec": "src/main/modules/remotes/services/details.service.business.unit.spec.ts",
+      "assertions": 3
+    },
+    "DETAIL-BUS-U15": {
+      "spec": "src/main/modules/remotes/services/details.service.business.unit.spec.ts",
+      "assertions": 3
+    },
+    "DETAIL-BUS-U16": {
+      "spec": "src/main/modules/remotes/services/details.service.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "DETAIL-BUS-U17": {
+      "spec": "src/main/modules/remotes/services/details.service.business.unit.spec.ts",
+      "assertions": 2
+    },
+    "DETAIL-BUS-U18": {
+      "spec": "src/main/modules/remotes/services/details.service.business.unit.spec.ts",
+      "assertions": 3
+    },
+    "DETAIL-BUS-U19": {
+      "spec": "src/main/modules/remotes/services/details.service.business.unit.spec.ts",
+      "assertions": 3
     },
     "DISABL-BUS-U01": {
       "spec": "src/main/shared/providers/updates/adapters/disabled.adapter.business.unit.spec.ts",
