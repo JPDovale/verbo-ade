@@ -181,6 +181,15 @@
       },
       "level": "unit"
     },
+    "src/main/modules/remotes/services/details.service.ts": {
+      "code": "DETAIL",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
     "src/main/modules/remotes/services/focus.service.ts": {
       "code": "FOCU0",
       "categories": {
@@ -210,6 +219,15 @@
     },
     "src/main/modules/remotes/services/projects.service.ts": {
       "code": "PROJ0",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/main/modules/remotes/services/recheck.service.ts": {
+      "code": "RECHEC",
       "categories": {
         "business": true,
         "validation": false,
