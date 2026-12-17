@@ -8,7 +8,7 @@ describe('TextArea', () => {
       <TextArea label="Prompt" onChange={() => {}} value="Revisa PRs." />,
     );
     expect(container.innerHTML).toBe(
-      '<div class="relative flex w-full min-w-0 flex-col"><textarea aria-label="Prompt" class="w-full min-w-0 text-sm text-text outline-none placeholder:text-faint disabled:cursor-default disabled:placeholder:text-muted min-h-28 resize-y rounded-md border border-line bg-chrome px-2.5 py-2 focus:border-accent" placeholder="Prompt" rows="5" spellcheck="false">Revisa PRs.</textarea></div>',
+      '<div class="relative isolate flex w-full min-w-0 flex-col rounded-md bg-chrome"><textarea aria-label="Prompt" class="w-full min-w-0 text-sm text-text outline-none placeholder:text-faint disabled:cursor-default disabled:placeholder:text-muted min-h-28 resize-y rounded-md border border-line bg-transparent px-2.5 py-2 focus:border-accent" placeholder="Prompt" rows="5" spellcheck="false">Revisa PRs.</textarea></div>',
     );
   });
 
@@ -119,9 +119,9 @@ describe('TextArea', () => {
       />,
     );
     const field = within(container).getByLabelText('Mensagem');
-    expect([field.className, field.nextElementSibling?.outerHTML]).toStrictEqual([
+    expect([field.className, field.previousElementSibling?.outerHTML]).toStrictEqual([
       'w-full min-w-0 text-sm text-transparent caret-text outline-none placeholder:text-faint disabled:cursor-default disabled:placeholder:text-muted field-sizing-content max-h-composer min-h-12 resize-none bg-transparent px-1 py-1',
-      '<div aria-hidden="true" class="pointer-events-none absolute inset-0 overflow-y-auto text-sm break-words whitespace-pre-wrap text-text px-1 py-1">Bom <span class="text-muted">olá</span> dia\u200b</div>',
+      '<div aria-hidden="true" class="pointer-events-none absolute inset-0 -z-10 overflow-y-auto text-sm break-words whitespace-pre-wrap text-text px-1 py-1">Bom <span class="text-muted">olá</span> dia\u200b</div>',
     ]);
   });
 
@@ -151,7 +151,7 @@ describe('TextArea', () => {
     const field = within(container).getByLabelText('Mensagem');
     expect([
       field.className,
-      field.nextElementSibling,
+      field.previousElementSibling,
       container.querySelector('[aria-hidden]'),
     ]).toStrictEqual([
       'w-full min-w-0 text-sm text-text outline-none placeholder:text-faint disabled:cursor-default disabled:placeholder:text-muted field-sizing-content max-h-composer min-h-12 resize-none bg-transparent px-1 py-1',
@@ -170,7 +170,7 @@ describe('TextArea', () => {
         variant="bare"
       />,
     );
-    const layer = within(container).getByLabelText('Mensagem').nextElementSibling;
+    const layer = within(container).getByLabelText('Mensagem').previousElementSibling;
     expect([layer?.querySelector('.text-muted')?.textContent, layer?.textContent]).toStrictEqual([
       '',
       'Bom dia\u200b',
@@ -192,15 +192,15 @@ describe('TextArea', () => {
       />,
     );
     const during = within(container).getByLabelText('Mensagem');
-    const layered = during.nextElementSibling?.getAttribute('aria-hidden');
+    const layered = during.previousElementSibling?.getAttribute('aria-hidden');
     rerender(<TextArea label="Mensagem" onChange={() => {}} value="Bom olá dia" variant="bare" />);
     const after = within(container).getByLabelText('Mensagem');
-    expect([during === before, after === before, layered, after.nextElementSibling]).toStrictEqual([
-      true,
-      true,
-      'true',
-      null,
-    ]);
+    expect([
+      during === before,
+      after === before,
+      layered,
+      after.previousElementSibling,
+    ]).toStrictEqual([true, true, 'true', null]);
   });
 
   test('[TEXTAR-BUS-U13] with the text heard, read only still holds: typing, pasting and dropping change nothing, and Enter hands nothing over', () => {
@@ -246,6 +246,6 @@ describe('TextArea', () => {
     const field = within(container).getByLabelText('Mensagem');
     field.scrollTop = 120;
     fireEvent.scroll(field);
-    expect(field.nextElementSibling?.scrollTop).toBe(120);
+    expect(field.previousElementSibling?.scrollTop).toBe(120);
   });
 });

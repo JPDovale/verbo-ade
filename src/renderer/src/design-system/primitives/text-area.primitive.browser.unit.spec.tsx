@@ -24,7 +24,7 @@ async function painted(): Promise<void> {
 }
 
 describe('TextArea', () => {
-  test('[TEXTAR-BRW-U01] the layer of the text heard has the box of the field, breaks the lines where it does and scrolls with it', async () => {
+  test('[TEXTAR-BRW-U01] the layer of the text heard sits behind the field, has its box, breaks the lines where it does and scrolls with it', async () => {
     const { container } = render(
       <TextArea
         label="Mensagem"
@@ -35,13 +35,27 @@ describe('TextArea', () => {
       />,
     );
     const field = within(container).getByLabelText('Mensagem');
-    const layer = field.nextElementSibling;
+    const layer = field.previousElementSibling;
     await painted();
     const still = [boxOf(layer), layer?.scrollHeight, layer?.clientWidth];
     field.scrollTop = field.scrollHeight;
     await painted();
     await painted();
-    expect([still, field.scrollTop > 0, layer?.scrollTop]).toStrictEqual([
+    expect([
+      layer?.nextElementSibling === field,
+      getComputedStyle(field).backgroundColor,
+      getComputedStyle(field).zIndex,
+      layer && getComputedStyle(layer).zIndex,
+      field.parentElement && getComputedStyle(field.parentElement).isolation,
+      still,
+      field.scrollTop > 0,
+      layer?.scrollTop,
+    ]).toStrictEqual([
+      true,
+      'rgba(0, 0, 0, 0)',
+      'auto',
+      '-10',
+      'isolate',
       [boxOf(field), field.scrollHeight, field.clientWidth],
       true,
       field.scrollTop,

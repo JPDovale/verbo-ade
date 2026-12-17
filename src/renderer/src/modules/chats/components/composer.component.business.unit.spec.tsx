@@ -346,7 +346,7 @@ describe('ComposerComponent', () => {
     heard('olá');
     fireEvent.change(field, { target: { value: 'Outra coisa' } });
     fireEvent.keyDown(field, { key: 'Enter' });
-    const layer = field.nextElementSibling;
+    const layer = field.previousElementSibling;
     const during = [
       field.value,
       field.hasAttribute('readonly'),
@@ -378,7 +378,7 @@ describe('ComposerComponent', () => {
       field.value,
       field.hasAttribute('readonly'),
       field.className.startsWith('w-full min-w-0 text-sm text-text '),
-      field.nextElementSibling,
+      field.previousElementSibling,
       view.getByRole('button', { name: 'Send' }).hasAttribute('disabled'),
     ]).toStrictEqual(['Bom olá mundo dia', false, true, null, false]);
   });
@@ -562,7 +562,7 @@ describe('ComposerComponent', () => {
     });
     const during = [
       stopping.value,
-      stopping.nextElementSibling?.querySelector('span')?.textContent,
+      stopping.previousElementSibling?.querySelector('span')?.textContent,
     ];
     await press(first.container, 'Stop and transcribe');
     await waitFor(() => expect(stopping.value).toBe('Bom dia\nolá mundo'));
