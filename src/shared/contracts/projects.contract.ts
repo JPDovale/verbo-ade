@@ -6,6 +6,7 @@ import {
   projectPathSchema,
   projectSchema,
 } from '../schemas/project.schema';
+import { browsedSchema } from '../schemas/remote.schema';
 import { findingSchema } from '../schemas/settings.schema';
 import { defineContract } from '../kernel/contract';
 
@@ -28,6 +29,15 @@ export const projectsContract = defineContract('projects', {
   add: { input: byPath, output: projectSchema },
   /** Fecha o projeto nesta máquina: os arquivos dele ficam. */
   remove: { input: byPath, output: byPath },
+  /**
+   * As pastas de dentro de uma pasta da máquina do servidor (sem `path`, a pasta pessoal do usuário
+   * de lá): é como a interface escolhe a pasta de um projeto numa máquina remota, onde o diálogo de
+   * pasta do sistema não enxerga.
+   */
+  browse: {
+    input: z.strictObject({ path: projectPathSchema.nullable() }),
+    output: browsedSchema,
+  },
   /**
    * Quem é a pessoa no projeto, como cada agente roda para ela (os que ela trocou) e qual conta cada
    * um usa (os em que ela escolheu uma).

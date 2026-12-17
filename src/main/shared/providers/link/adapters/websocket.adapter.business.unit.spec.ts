@@ -1,5 +1,6 @@
 import { mkdtempSync, rmSync } from 'node:fs';
 import { createServer, type Server } from 'node:http';
+import { connect as connectSocket } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, test } from 'vitest';
@@ -109,6 +110,42 @@ function adapter(
   const link = new WebsocketAdapter({ socket, ...extra });
   adapters.push({ link, socket });
   return link;
+}
+
+/** O que conta quantos fios foram abertos e o que a política de nova tentativa ouviu. */
+interface Dialed {
+  readonly link: WebsocketAdapter;
+  /** Quantas vezes o fio foi aberto. */
+  readonly wires: string[];
+  /** As contagens de falhas seguidas que a política recebeu. */
+  readonly asked: number[];
+}
+
+/**
+ * Uma conexão por um fio que a montagem abre a cada tentativa (aqui, um socket até `path`), com a
+ * política de nova tentativa dada: a espera de cada falha seguida, em ordem; acabadas (ou `null`),
+ * ela para.
+ */
+function dialing(
+  path: string,
+  waits: readonly (number | null)[] = [],
+  extra: { readonly steadyMs?: number; readonly giveUpAfter?: number } = {},
+): Dialed {
+  const wires: string[] = [];
+  const asked: number[] = [];
+  const link = new WebsocketAdapter({
+    dial: () => {
+      wires.push(path);
+      return connectSocket(path);
+    },
+    retry: (attempts) => {
+      asked.push(attempts);
+      return waits[attempts - 1] ?? null;
+    },
+    ...extra,
+  });
+  adapters.push({ link, socket: path });
+  return { link, wires, asked };
 }
 
 /** Recusa quem chega e desliga. */
@@ -429,6 +466,216 @@ describe('WebsocketAdapter', () => {
     ]);
   });
 
+  test('[WEBSOC-BUS-U28] connects through a wire opened for each try, instead of the local socket', async () => {
+    const server = await fake({ hello: welcoming, call: echoing });
+    const { link, wires } = dialing(server.path);
+    expect(await link.connect()).toStrictEqual({ ok: true, value: SERVER });
+    expect(server.frames).toStrictEqual([{ type: 'hello', protocol: { min: 2, max: 2 } }]);
+    expect(await link.call('chats:list', { a: 1 })).toStrictEqual({
+      ok: true,
+      value: { type: 'call', id: 0, channel: 'chats:list', input: { a: 1 } },
+    });
+    expect(wires).toStrictEqual([server.path]);
+  });
+
+  test('[WEBSOC-BUS-U29] a retry policy that says stop leaves the connection offline, and the calls fail at once', async () => {
+    const path = join(tempFolder(), 'none.sock');
+    const { link, wires, asked } = dialing(path);
+    expect(await link.connect()).toStrictEqual({
+      ok: false,
+      error: { code: 'server-offline', message: `connect ENOENT ${path}` },
+    });
+    expect(link.status()).toStrictEqual({
+      ok: true,
+      value: { state: 'offline', server: null, error: `connect ENOENT ${path}` },
+    });
+    expect(await link.call('chats:list', {})).toStrictEqual({
+      ok: false,
+      error: { code: 'server-offline', message: `connect ENOENT ${path}` },
+    });
+    expect(asked).toStrictEqual([1]);
+    expect(wires).toStrictEqual([path]);
+  });
+
+  test('[WEBSOC-BUS-U30] the retry policy says how long to wait before each new try, by the failures in a row', async () => {
+    const path = join(tempFolder(), 'none.sock');
+    const { link, wires, asked } = dialing(path, [0, 0]);
+    await link.connect();
+    await expect
+      .poll(() => link.status())
+      .toStrictEqual({
+        ok: true,
+        value: { state: 'offline', server: null, error: `connect ENOENT ${path}` },
+      });
+    expect(asked).toStrictEqual([1, 2, 3]);
+    expect(wires).toStrictEqual([path, path, path]);
+  });
+
+  test('[WEBSOC-BUS-U31] connecting again after a stop tries from the start, and a call waits for it', async () => {
+    const path = join(tempFolder(), 's.sock');
+    const { link, asked } = dialing(path);
+    await link.connect();
+    await fake({ hello: welcoming, call: echoing }, path);
+    void link.connect();
+    expect(await link.call('chats:get', null)).toStrictEqual({
+      ok: true,
+      value: { type: 'call', id: 0, channel: 'chats:get', input: null },
+    });
+    expect(asked).toStrictEqual([1]);
+  });
+
+  test('[WEBSOC-BUS-U32] who watches hears each change of the state of the connection, once', async () => {
+    const script: Script = { hello: welcoming, call: (_frame, socket) => socket.close() };
+    const server = await fake(script);
+    const { link } = dialing(server.path, [0]);
+    const states: unknown[] = [];
+    expect(link.watch(() => states.push(link.status()))).toStrictEqual({ ok: true, value: true });
+    await link.connect();
+    await link.call('chats:list', {});
+    script.call = echoing;
+    await link.call('chats:get', {});
+    expect(states).toStrictEqual([
+      { ok: true, value: { state: 'connecting', server: null, error: null } },
+      { ok: true, value: { state: 'connected', server: SERVER, error: null } },
+      { ok: true, value: { state: 'connecting', server: SERVER, error: null } },
+      { ok: true, value: { state: 'connected', server: SERVER, error: null } },
+    ]);
+  });
+
+  test('[WEBSOC-BUS-U33] closing fails the calls in flight, hangs up and does not come back', async () => {
+    const server = await fake({ hello: welcoming });
+    const link = adapter(server.path);
+    const states: unknown[] = [];
+    await link.connect();
+    link.watch(() => states.push(link.status()));
+    const waiting = link.call('chats:send', { id: 'c1' });
+    expect(link.close()).toStrictEqual({ ok: true, value: true });
+    expect(await waiting).toStrictEqual({
+      ok: false,
+      error: { code: 'server-offline', message: 'A conexão com o servidor foi fechada.' },
+    });
+    expect(link.status()).toStrictEqual({
+      ok: true,
+      value: { state: 'offline', server: null, error: null },
+    });
+    expect(states).toStrictEqual([
+      { ok: true, value: { state: 'offline', server: null, error: null } },
+    ]);
+    expect(await link.call('chats:list', {})).toStrictEqual({
+      ok: false,
+      error: { code: 'server-offline', message: 'O servidor do Verbo não está respondendo.' },
+    });
+    await expect.poll(() => server.sockets.map((socket) => socket.readyState)).toStrictEqual([3]);
+    expect(server.frames.map((frame) => frame.type)).toStrictEqual(['hello', 'call']);
+  });
+
+  test('[WEBSOC-BUS-U34] closing cuts a try still saying hello, and a call waiting for it fails', async () => {
+    const server = await fake({});
+    const link = adapter(server.path);
+    void link.connect();
+    await expect.poll(() => server.frames.length).toBe(1);
+    const waiting = link.call('chats:list', {});
+    link.close();
+    expect(await waiting).toStrictEqual({
+      ok: false,
+      error: { code: 'server-offline', message: 'O servidor do Verbo não está respondendo.' },
+    });
+    await expect.poll(() => server.sockets.map((socket) => socket.readyState)).toStrictEqual([3]);
+  });
+
+  test('[WEBSOC-BUS-U36] a server that welcomes and drops right away keeps the failures counting, until the connection stands long enough', async () => {
+    const dropping: Script = { hello: welcoming, call: (_frame, socket) => socket.close() };
+    const server = await fake(dropping);
+    const brief = dialing(server.path, [0, 0, 0], { steadyMs: 600_000 });
+    await brief.link.connect();
+    await brief.link.call('chats:list', {});
+    await brief.link.call('chats:list', {});
+    await brief.link.call('chats:list', {});
+    expect(brief.asked).toStrictEqual([1, 2, 3]);
+    const steady = dialing(server.path, [0, 0, 0], { steadyMs: 0 });
+    await steady.link.connect();
+    await steady.link.call('chats:list', {});
+    await steady.link.call('chats:list', {});
+    await steady.link.call('chats:list', {});
+    expect(steady.asked).toStrictEqual([1, 1, 1]);
+  });
+
+  test('[WEBSOC-BUS-U37] with a retry policy, a refusal that is not of the protocol is a failure to try again', async () => {
+    const server = await fake({
+      hello: (_frame, socket) => {
+        send(socket, {
+          type: 'refused',
+          error: { code: 'hello-timeout', message: 'O cliente não se apresentou.' },
+        });
+        socket.close();
+      },
+    });
+    const { link, asked, wires } = dialing(server.path, [0]);
+    expect(await link.connect()).toStrictEqual({
+      ok: false,
+      error: { code: 'hello-timeout', message: 'O cliente não se apresentou.' },
+    });
+    await expect
+      .poll(() => link.status())
+      .toStrictEqual({
+        ok: true,
+        value: { state: 'offline', server: null, error: 'O cliente não se apresentou.' },
+      });
+    expect(asked).toStrictEqual([1, 2]);
+    expect(wires).toStrictEqual([server.path, server.path]);
+  });
+
+  test('[WEBSOC-BUS-U38] with a retry policy, the refusal of another protocol still stops the connection, without asking the policy', async () => {
+    const server = await fake({
+      hello: (_frame, socket) => {
+        send(socket, { type: 'refused', error: { code: 'protocol-mismatch', message: 'velho' } });
+        socket.close();
+      },
+    });
+    const { link, asked } = dialing(server.path, [0, 0]);
+    expect(await link.connect()).toStrictEqual({
+      ok: false,
+      error: { code: 'protocol-mismatch', message: 'velho' },
+    });
+    await expect.poll(() => server.sockets.map((socket) => socket.readyState)).toStrictEqual([3]);
+    expect(link.status()).toStrictEqual({
+      ok: true,
+      value: { state: 'refused', server: null, error: 'velho' },
+    });
+    expect(asked).toStrictEqual([]);
+  });
+
+  test('[WEBSOC-BUS-U39] a server that pushes the warning of the connection itself is not heard: only the connection says it is back', async () => {
+    const heard: { readonly channel: string; readonly data: unknown }[] = [];
+    const server = await fake({
+      hello: (frame, socket) => {
+        welcoming(frame, socket);
+        send(socket, { type: 'event', name: 'host:restored', data: {} });
+        send(socket, { type: 'event', name: 'chats:changed', data: { id: 'c1' } });
+      },
+    });
+    const link = adapter(server.path);
+    link.listen((channel, data) => heard.push({ channel, data }));
+    await link.connect();
+    await expect.poll(() => heard.length).toBe(2);
+    expect(heard).toStrictEqual([
+      { channel: 'host:restored', data: {} },
+      { channel: 'chats:changed', data: { id: 'c1' } },
+    ]);
+  });
+
+  test('[WEBSOC-BUS-U35] connecting again cuts the try that was still saying hello', async () => {
+    const script: Script = {};
+    const server = await fake(script);
+    const link = adapter(server.path);
+    void link.connect();
+    await expect.poll(() => server.frames.length).toBe(1);
+    script.hello = welcoming;
+    expect(await link.connect()).toStrictEqual({ ok: true, value: SERVER });
+    await expect.poll(() => server.sockets.at(0)?.readyState).toBe(3);
+    expect(server.sockets.length).toBe(2);
+  });
+
   test('[WEBSOC-BUS-U26] a server that does not come back: after giveUpAfter tries the calls stop waiting and fail with server-unreachable, and a server that comes later is still found', async () => {
     const path = join(tempFolder(), 's.sock');
     const heard: string[] = [];
@@ -479,5 +726,32 @@ describe('WebsocketAdapter', () => {
       'host:unreachable',
       [250, 500, 750, ...Array<number>(44).fill(1000)],
     ]);
+  });
+
+  test('[WEBSOC-BUS-U40] a remote that gave up, came back briefly and dropped again gives up again', async () => {
+    const dropping: Script = { hello: welcoming, call: (_frame, socket) => socket.close() };
+    const server = await fake(dropping);
+    const { link } = dialing(server.path, [0, 0, 0], { steadyMs: 600_000, giveUpAfter: 1 });
+    const heard: string[] = [];
+    link.listen((channel) => heard.push(channel));
+    await link.connect();
+    await link.call('chats:list', {});
+    await expect
+      .poll(() => heard)
+      .toStrictEqual(['host:restored', 'host:unreachable', 'host:restored']);
+    await link.call('chats:list', {});
+    await expect
+      .poll(() => heard)
+      .toStrictEqual([
+        'host:restored',
+        'host:unreachable',
+        'host:restored',
+        'host:unreachable',
+        'host:restored',
+      ]);
+    expect(link.status()).toStrictEqual({
+      ok: true,
+      value: { state: 'connected', server: SERVER, error: null },
+    });
   });
 });

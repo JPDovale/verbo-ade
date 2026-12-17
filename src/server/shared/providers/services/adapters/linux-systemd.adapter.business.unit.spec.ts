@@ -158,4 +158,28 @@ describe('LinuxSystemdAdapter', () => {
       error: { code: 'service-failed', message: 'systemctl falhou' },
     });
   });
+
+  test('[LINUXS-BUS-U09] the unit of a headless server starts its own Node and script again, headless', () => {
+    const { host } = machine();
+    const home = '/home/ana/.local/share/verbo-ade-server/1.2.3';
+    new LinuxSystemdAdapter(host).install({
+      exec: `${home}/bin/node`,
+      args: [`${home}/out/main/server.js`, 'serve'],
+      env: {
+        VERBO_PRIVATE_DIR: '/home/ana/.config/Verbo ADE/private',
+        VERBO_CONFIG_DIR: '/home/ana/.verbo-ade',
+        VERBO_HEADLESS: '1',
+      },
+    });
+    const unit = readFileSync(
+      join(host.home, '.config', 'systemd', 'user', 'verbo-ade.service'),
+      'utf8',
+    );
+    expect(unit.split('\n').slice(5, 9)).toStrictEqual([
+      `ExecStart="${home}/bin/node" "${home}/out/main/server.js" "serve"`,
+      'Environment="VERBO_PRIVATE_DIR=/home/ana/.config/Verbo ADE/private"',
+      'Environment="VERBO_CONFIG_DIR=/home/ana/.verbo-ade"',
+      'Environment="VERBO_HEADLESS=1"',
+    ]);
+  });
 });

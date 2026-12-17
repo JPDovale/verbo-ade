@@ -1,3 +1,4 @@
+import { createElement, type ReactNode } from 'react';
 import { act, cleanup, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, test } from 'vitest';
 import { verboContracts } from '../../../../../shared/bridge/verbo.bridge';
@@ -7,6 +8,7 @@ import { Bus } from '../../../../../shared/kernel/bus';
 import { fail, ok } from '../../../../../shared/kernel/result';
 import { useFolders } from './use-folders.hook';
 import { type Moved, useMoved } from './use-moved.hook';
+import { usePicker } from './use-picker.hook';
 
 afterEach(cleanup);
 
@@ -30,6 +32,18 @@ function mainAnswering(answers: Record<string, unknown>): Call[] {
     bus.subscribe,
   );
   return calls;
+}
+
+/** A árvore de uma máquina remota: a pasta é pedida ao seletor do app, que responde `answer`. */
+function remote(answer: string | null, asked: string[]) {
+  const ask = (title: string): Promise<string | null> => {
+    asked.push(title);
+    return Promise.resolve(answer);
+  };
+  return function Remote({ children }: { readonly children: ReactNode }) {
+    const { Provider } = usePicker();
+    return createElement(Provider, { value: ask }, children);
+  };
 }
 
 /** A ponte com o servidor que responde cada chamada só quando a spec manda (pela ordem delas). */
@@ -246,6 +260,22 @@ describe('useFolders', () => {
     expect(calls.map((call) => call.channel)).toStrictEqual([
       'projects:folders',
       'projects:folders',
+    ]);
+  });
+
+  test('[PJFLDR-BUS-U09] with a remote machine in focus, attach asks the folder in the picker of the app, never in the system dialog, and joins the one chosen there', async () => {
+    const calls = mainAnswering({
+      'projects:folders': ok({ folders: [], primary: null }),
+      'window:folder': ok({ path: '/home/ana/api' }),
+      'projects:attach': ok({ folders: [API] }),
+    });
+    const asked: string[] = [];
+    const { result } = renderHook(() => useFolders(shop), { wrapper: remote('/srv/api', asked) });
+    await waitFor(() => expect(result.current.state.status).toBe('ready'));
+    expect(await act(() => result.current.attach('Adicionar pasta'))).toBe(undefined);
+    expect(asked).toStrictEqual(['Adicionar pasta']);
+    expect(calls.filter((call) => call.channel !== 'projects:folders')).toStrictEqual([
+      { channel: 'projects:attach', input: { path: shop, folder: '/srv/api' } },
     ]);
   });
 });

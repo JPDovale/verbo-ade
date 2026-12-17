@@ -9,9 +9,10 @@ const EVERY = 2000;
  * O quanto a máquina gasta de CPU e de memória, ao vivo: uma medida de fora do app (sem evento),
  * amostrada ao abrir e de novo a cada dois segundos enquanto a janela está à vista (minimizada ou
  * escondida, não lê; ao voltar, lê na hora). Nada enquanto a primeira leitura não chega; uma leitura
- * que falha deixa a anterior.
+ * que falha deixa a anterior. Desligado (`enabled`), não lê nada: com as máquinas vindas do
+ * `overview`, o uso desta vem junto com o das outras, num pedido só.
  */
-export function useMachine(every = EVERY): MachineUsage | null {
+export function useMachine(every = EVERY, enabled = true): MachineUsage | null {
   const [usage, setUsage] = useState<MachineUsage | null>(null);
   const live = useRef(true);
   useEffect(() => {
@@ -25,6 +26,6 @@ export function useMachine(every = EVERY): MachineUsage | null {
       if (live.current && result.ok) setUsage(result.value);
     });
   }, []);
-  useSample(read, every);
+  useSample(read, every, enabled);
   return usage;
 }

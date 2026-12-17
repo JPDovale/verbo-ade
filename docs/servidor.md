@@ -1,6 +1,6 @@
 # O servidor do Verbo
 
-Os agentes, as salas, os chats e as contas moram num **servidor** separado da interface: um processo de Node puro (sem Electron), que sobe com o sistema e continua rodando quando a janela fecha. A interface (o app Electron) é só um cliente do servidor desta máquina.
+Os agentes, as salas, os chats e as contas moram num **servidor** separado da interface: um processo de Node puro (sem Electron), que sobe com o sistema e continua rodando quando a janela fecha. A interface (o app Electron) é só um cliente: do servidor desta máquina e, pelo `ssh`, do servidor de cada máquina remota que a pessoa ligar ([Máquinas remotas](#máquinas-remotas)).
 
 ```
 [sistema] ──boot──▶ servidor (out/main/server.js)
@@ -19,7 +19,7 @@ JSON sobre WebSocket, no socket local (`src/shared/schemas/wire.schema.ts`):
 1. O cliente se apresenta: `hello`, com a versão do protocolo.
 2. O servidor responde `welcome` dizendo quem ele é: id, nome, versão e a impressão do código (`build`). Ou `refused`, com o motivo (`protocol-mismatch`, `hello-timeout`…).
 3. Daí em diante, `call` (`id`, `canal`, `entrada`) → `reply` (`id`, `Result`). Cada chamada passa pelo `dispatch` do contrato no servidor (e no main, que confere a entrada e a saída também).
-4. `event` (nome, dados) é o caminho do servidor avisar os clientes por conta própria (`TransportProvider.broadcast`). Por enquanto nenhuma tela escuta: a interface continua relendo o que precisa.
+4. `event` (nome, dados) é o caminho do servidor avisar os clientes por conta própria (`TransportProvider.publish`, com o schema de cada evento no contrato do módulo). O processo principal os repassa às janelas, e as telas os assinam pela ponte (`window.verbo.on`) para reler o que mudou, em vez de reler por relógio.
 
 A versão do protocolo (`PROTOCOL`) sobe quando uma ponta deixa de entender a outra: aí a conexão é recusada em vez de quebrar no meio.
 
@@ -35,19 +35,138 @@ A versão do protocolo (`PROTOCOL`) sobe quando uma ponta deixa de entender a ou
 - **Atualização:** a interface compara o `build` do servidor com o do código que ela trouxe. Diferente (o app foi atualizado), ela pede `host:restart`, que só reinicia sem turno rodando ou esperando a pessoa, e repete o pedido a cada minuto até ele aceitar. O serviço do sistema sobe o servidor de novo, já com o código novo. Os casos de borda (o AppImage que mudou de lugar, o protocolo que mudou) estão em [atualizacao.md](atualizacao.md#o-servidor-depois-da-atualização).
 - Se o servidor cai, a interface tenta voltar sozinha, com esperas de até 1 s entre as tentativas. Enquanto ele está fora, as listas da tela de abertura (os projetos abertos, as pastas do contexto, os contextos, os chats, os agentes, as salas, os sandboxes e as contas) ficam carregando (o esboço, ou o que já mostravam), sem erro, e são relidas quando a conexão volta (`host:restored`). Esse carregamento só vale enquanto ela tenta voltar: com a conexão recusada (outro protocolo, por exemplo), as chamadas falham com a recusa do servidor, e depois de umas 45 s sem ele (48 tentativas) a conexão desiste de esperar: as chamadas falham com `server-unreachable`, as listas são relidas (`host:unreachable`) e mostram o erro. Ela continua tentando: o servidor que voltar depois é achado, e as listas se releem com o `host:restored`. Com o serviço do sistema, que o sobe de novo em segundos, ela espera umas 20 s antes de reinstalar o serviço; sem serviço (em desenvolvimento), depois de três tentativas ela o sobe solto. O servidor que acha o lock com outro dono sai com o código 73, que o serviço não repete ([atualizacao.md](atualizacao.md#o-servidor-dentro-do-appimage)).
 
+## Servidor sem interface (headless)
+
+O mesmo servidor roda numa máquina sem o app (um servidor Linux, uma VM): sem janela, sem Electron e sem display, com o Node comum. Quem o usa é a interface de outro computador, pelo `ssh` ([Máquinas remotas](#máquinas-remotas)). O modo liga com `VERBO_HEADLESS=1`, que o comando do pacote já põe no ambiente.
+
+### O pacote
+
+`pnpm package:server` (o `pnpm build` e depois `build/server/pack.mjs`) gera `dist/verbo-ade-server-<versão>-linux-x64.tar.gz` e, ao lado, o `.sha256` dele, só no Linux x64 com glibc. Cada release leva os dois ([atualizacao.md](atualizacao.md#publicar-uma-versão)).
+
+```
+verbo-ade-server/
+  bin/node               o Node que gerou o pacote (o do .node-version): nada precisa estar instalado na máquina
+  bin/verbo-ade-server   o comando: acerta o ambiente (VERBO_HEADLESS=1) e roda o server.js com esse Node
+  out/main/server.js     o servidor e os chunks dele (a janela, o preload e o renderer não vão)
+  resources/bin/posix/   o launcher `docker` dos sandboxes
+  node_modules/          só o que o servidor importa em runtime, no desenho do pnpm
+  package.json           o nome e a versão (é dele que o servidor lê a versão)
+  install.sh             instala para o usuário que o roda
+```
+
+- **O que entra em `node_modules`** sai do próprio build: os pacotes que o `server.js` e os chunks importam (hoje `ws`, `zod`, `yaml`, `node-pty` e os SDKs do Claude Code e do Codex) e tudo o que o pnpm ligou para cada um, com os binários nativos do linux-x64. Um pacote de outro sistema ou de outra libc (o Claude Code para musl) fica de fora, e do `node-pty` só vão o JavaScript e o addon compilado.
+- **O `node-pty`** vai como está no `node_modules` do projeto. O `electron-builder install-app-deps` o compila para o Electron, mas o addon é N-API e carrega no Node comum; o script confere isso a cada pacote, abrindo um terminal com o Node que vai dentro.
+- **Antes de fechar o pacote**, o script também roda o `pipe` dele numa pasta vazia: o servidor inteiro tem de carregar (todos os imports), não escrever nada no stdout e sair com o código de "parado" (69).
+- **O Node** que vai dentro é o que roda o script, e o script só aceita o do `.node-version` (o mesmo do CI): com outro, ele para e diz qual falta.
+- **Tamanho:** perto de 410 MB comprimido (390 MiB) e 1 GB extraído. Quase tudo são binários: o do Claude Code (384 MiB), os do Codex (306 MiB, mais 66 MiB e 39 MiB de dois auxiliares dele) e o Node (116 MiB).
+- **Conferência:** ao lado do pacote sai `verbo-ade-server-<versão>-linux-x64.tar.gz.sha256`, no formato do `sha256sum`.
+- **glibc:** o pacote da release sai do Ubuntu 22.04, como o AppImage: o `node-pty` compilado lá pede a glibc dele (2.35) ou mais nova.
+
+### Instalar
+
+Na máquina remota, com o usuário que vai rodar os agentes (sem root):
+
+```bash
+sha256sum -c verbo-ade-server-<versão>-linux-x64.tar.gz.sha256   # com os dois arquivos na mesma pasta
+tar -xzf verbo-ade-server-<versão>-linux-x64.tar.gz
+./verbo-ade-server/install.sh
+```
+
+O `.sha256` vem da mesma release que o pacote: ele pega um download corrompido ou trocado no caminho, não uma release adulterada.
+
+O `install.sh`:
+
+1. copia o pacote para `~/.local/share/verbo-ade-server/<versão>`: primeiro ao lado, depois no lugar, por rename (uma versão já instalada, e talvez rodando, sai de lado do mesmo jeito e só é apagada no fim);
+2. aponta `~/.local/share/verbo-ade-server/current` para ela, de uma vez (um atalho novo, renomeado por cima do antigo);
+3. roda `current/bin/verbo-ade-server install`, que grava a unidade `~/.config/systemd/user/verbo-ade.service`, tenta ligar o linger e sobe o servidor;
+4. diz se o servidor sobe com a máquina e como ligá-la na interface (Configurações → Máquinas).
+
+A unidade sobe o servidor de novo do mesmo jeito: o `ExecStart` é o Node e o `server.js` da versão instalada, e o ambiente leva `VERBO_HEADLESS=1` e as duas pastas. O caminho `~/.local/share/verbo-ade-server/current/bin/verbo-ade-server` é fixo: é o que a interface chama pelo `ssh`.
+
+Ele não muda nada e sai com erro: rodado como root (o servidor e os agentes rodariam como root), numa máquina que não é Linux x86_64, sem `systemctl`, com um `package.json` cuja versão não é uma versão (ela vira o nome de uma pasta que o script troca e apaga), ou quando `current` existe e não é um atalho.
+
+- **O linger.** O serviço é do usuário (`systemd --user`). Sem o linger, o gerente de serviços do usuário só roda enquanto há uma sessão dele na máquina: o servidor sobe no login e para quando a última sessão sai. O `install` tenta ligá-lo (`loginctl enable-linger`); quando o sistema não deixa, o instalador diz no fim que o servidor só sobe no login e mostra o comando que liga (`sudo loginctl enable-linger <usuário>`).
+- **Atualizar:** o servidor sem interface não se atualiza sozinho (o app, sim). Extraia o pacote novo e rode o `install.sh` dele: ele troca o `current`, regrava a unidade e reinicia o serviço; as versões antigas ficam na pasta até alguém apagá-las. A interface avisa, na lista de máquinas, quando a versão do servidor de lá não é a dela.
+- **Tirar:** `~/.local/share/verbo-ade-server/current/bin/verbo-ade-server uninstall` e depois `rm -rf ~/.local/share/verbo-ade-server`. Os dados ficam.
+- **As pastas** são as mesmas do app: a privada em `~/.config/Verbo ADE/private` (ou em `XDG_CONFIG_HOME`) e a de configuração em `~/.verbo-ade`. Quando não existem, o servidor as cria só para o dono (0700), com as de cima que faltarem; uma pasta que já existe fica com as permissões que tem.
+
+### Numa máquina que já tem o app
+
+Uma máquina com o app do Verbo ADE instalado também pode ser usada como remota. O servidor dela é o do app (o serviço `verbo-ade.service` que o app instalou); o que falta é só o comando que a interface de outro computador chama pelo `ssh`. Rode o mesmo `install.sh` nela: ao achar a unidade do app, ele faz só os passos 1 e 2, **não mexe no serviço**, confere se o comando alcança o servidor e diz que o servidor em uso continua o do app, com tudo o que ele tem (a transcrição também).
+
+O `pipe` do pacote chega ao socket do servidor do app porque os dois calculam a mesma pasta privada (`~/.config/Verbo ADE/private`), e o comando ainda a lê da unidade instalada quando ela é outra ([o comando `pipe`](#o-comando-pipe)). Como o `pipe` só repassa bytes, a versão do pacote não precisa ser a do app. Para tirar o comando, `rm -rf ~/.local/share/verbo-ade-server`: o app e o servidor dele ficam.
+
+O caminho contrário também se resolve: o servidor sem interface tem outra impressão de código (o `build` dele termina em `-headless`). Um app instalado depois na mesma máquina vê um build que não é o dele, pede o reinício e, como o servidor volta igual, instala o serviço de novo com o caminho dele ([atualizacao.md](atualizacao.md#o-servidor-depois-da-atualização)): a máquina passa a rodar o servidor do app, em vez de o app adotar um servidor sem transcrição.
+
+### O que não existe nele
+
+- **Transcrição de voz.** O módulo `transcription` não é montado: as chamadas `transcription:*` voltam `unknown-channel`, e o modelo de fala e o addon nativo dele (`sherpa-onnx-node`, que nem vai no pacote) nunca são carregados. A interface manda a transcrição sempre ao servidor local dela.
+- **Outros sistemas.** O pacote e o instalador são só para Linux x64.
+
+O resto é igual: as contas, os agentes, os chats, os sandboxes e os terminais moram na máquina do servidor.
+
+### O comando `pipe`
+
+`verbo-ade-server pipe` (ou `node out/main/server.js pipe`) liga a entrada e a saída do processo ao socket local do servidor desta máquina, byte a byte, sem olhar para eles: é o que o `ssh` da interface roda aqui, e o WebSocket do protocolo anda por esse stdio.
+
+- Não toma o lock, não monta módulo nenhum e não abre o cofre.
+- No stdout só vão os bytes do servidor; qualquer aviso vai no stderr.
+- Sai com 0 quando um dos lados fecha. Depois do fim da entrada, o servidor tem 2 segundos para fechar o lado dele.
+- Sem ninguém atendendo no socket (o servidor está instalado, mas parado), escreve uma linha no stderr e sai com 69. Sem o pacote na máquina, quem responde é o shell dela, com 127.
+- Antes de ligar, confere que o que está no caminho é um socket do próprio usuário (no Windows, com pipe nomeado, não há dono a conferir). De outro dono, um arquivo comum ou um atalho: uma linha no stderr, nada no stdout, e sai com 77. O socket mora na pasta privada, mas com um caminho de mais de 100 caracteres ele cai na pasta temporária, onde outro usuário da máquina poderia pôr o dele antes.
+
+O socket é calculado como no `serve`, das mesmas variáveis, e o `ssh` roda o comando sem as da sessão de quem instalou. Por isso o comando do pacote (`bin/verbo-ade-server`), quando `VERBO_PRIVATE_DIR` não vem no ambiente, usa a pasta privada que está na unidade instalada (`~/.config/systemd/user/verbo-ade.service`, a do pacote ou a do app): o `pipe` acha o socket do serviço mesmo que ele tenha sido instalado com `XDG_CONFIG_HOME` trocado. O que ainda pode desencontrar é a pasta temporária, quando o caminho passa de 100 caracteres e o `TMPDIR` do serviço não é o da sessão do `ssh`. E, como no `scp` e no `rsync`, um arquivo do shell da conta que escreve no stdout em sessão não interativa estraga a conversa.
+
+O comando também tira `APPIMAGE`, `APPDIR` e `ELECTRON_RUN_AS_NODE` do ambiente antes de rodar: herdados de um terminal aberto pelo app, eles fariam o `install` gravar o serviço apontando para o AppImage.
+
+## Máquinas remotas
+
+Uma máquina remota é outro computador com o servidor do Verbo rodando, usado pela interface instalada no computador da pessoa: um servidor sem interface ou uma máquina que tem o app ([Numa máquina que já tem o app](#numa-máquina-que-já-tem-o-app)).
+
+```
+[interface] renderer ─ preload ─ main ──(socket local)──────────────────────────▶ servidor local
+                                   └──(ssh <máquina> "…/verbo-ade-server pipe")──▶ servidor remoto
+```
+
+- **O transporte é o `ssh`.** O servidor remoto continua atendendo só no socket local dele. O processo principal roda o `ssh` do sistema até a máquina, com um comando fixo (o `pipe` acima), e fala o mesmo protocolo (`hello`, `welcome`, `call`, `reply`, `event`) pelo stdio dele.
+- **A lista mora no servidor local:** o `remotes.yaml` da pasta privada, com o id, o nome que a pessoa deu, a máquina, o usuário e a porta de cada uma (`src/shared/schemas/remote.schema.ts`). `remotes:add` tira o id do nome (kebab-case, sem acento), nunca `local` nem o de outra máquina (`-2`, `-3`…), e recusa com `already-linked` um endereço (máquina, usuário e porta) que já está na lista; `remotes:remove` de um id que não está nela é `not-found`. Cada mudança avisa os clientes (`remotes:changed`), e o processo principal relê a lista e abre ou fecha as conexões.
+- **Uma máquina em foco.** A interface conversa com uma máquina por vez, a do contexto escolhido (`remotes:focus`): as chamadas dos contratos vão para ela. São sempre do servidor local: `transcription:*`; a aparência e o que é da interface (`appearance`, `theme`, `font`, `language`, `glass`, `backdrop`, `wallpaper`, `pickWallpaper`, `composer` e `remember`, de `settings`); e `remotes:list`, `remotes:add` e `remotes:remove`. Só os eventos da máquina em foco chegam às janelas, mais os de transcrição e de máquinas do servidor local.
+- **Quem atende o quê.** No servidor: `remotes:list`, `remotes:add`, `remotes:remove` e `projects:browse`. No processo principal: `remotes:overview`, `remotes:probe`, `remotes:trust`, `remotes:focus`, `remotes:reconnect` e `remotes:projects`.
+- **Escolher a pasta de um projeto.** O diálogo de pasta do sistema não enxerga outra máquina: `projects:browse` devolve as pastas de dentro de uma pasta da máquina do servidor (sem caminho, a pasta pessoal do usuário de lá): o caminho normalizado, a pasta de cima (`null` na raiz) e só as pastas, sem as ocultas, em ordem alfabética, cada uma dizendo se tem um `.git`. A leitura é assíncrona e para em 500 pastas: aí vêm as que o disco deu primeiro, e `truncated` diz que a pasta tem mais do que as devolvidas. Um atalho para uma pasta aparece como pasta; o que não se lê é pulado. Uma pasta que não existe é `not-found`, um arquivo é `not-a-folder`, e o que o sistema não deixa ler é `io-failed`.
+- **Como a conexão está** (`remoteStateSchema`): `connected`, `connecting`, `offline` (a máquina não respondeu), `untrusted` (a chave dela não é conhecida, ou mudou), `unauthorized` (o `ssh` não aceitou nenhuma chave da pessoa), `missing` (o comando do servidor não está instalado lá), `stopped` (instalado, mas parado) e `incompatible`, que é só o protocolo: o servidor de lá e a interface não falam nenhuma versão em comum. Qualquer outra recusa aparece como fora do ar, com o motivo.
+- **A máquina em foco fora do ar.** A interface não abre nela sozinha: ela diz que a máquina está fora do ar e oferece reconectar ou voltar para esta máquina.
+- **A barra de status** mostra o uso (CPU e memória) de todas as máquinas. Com mais de três, as que estão fora de foco se juntam num item, que abre a lista com o uso de cada uma.
+- **A versão do servidor de lá** não acompanha a do app sozinha. Enquanto o protocolo é o mesmo a conexão segue, e uma operação que o servidor de lá ainda não tem falha só naquela máquina: a lista de máquinas avisa quando a versão de lá não é a da interface, e atualiza-se reinstalando o pacote ([Instalar](#instalar)).
+
+### Fora desta entrega
+
+- O navegador embutido e o `localhost` dos sandboxes de uma máquina remota: só a conexão local se oferece como piloto do navegador.
+- Os sinais (aprovação, pergunta, não lido) nas abas dos contextos de uma máquina fora de foco.
+- A atualização automática do servidor sem interface: atualiza-se pelo `install.sh` do pacote novo (a interface avisa quando a versão de lá difere).
+- O servidor sem interface no macOS e no Windows.
+- Instalar o servidor na máquina remota pela interface.
+
 ## Linha de comando
 
 ```bash
 node out/main/server.js serve              # roda o servidor (o padrão)
 node out/main/server.js install            # instala o serviço do sistema e sobe
 node out/main/server.js uninstall          # tira o serviço
+node out/main/server.js pipe               # liga a entrada e a saída ao socket local do servidor
 ```
 
-Variáveis: `VERBO_PRIVATE_DIR` (a pasta privada) e `VERBO_CONFIG_DIR` (no lugar de `~/.verbo-ade`).
+No pacote do servidor sem interface, os mesmos comandos pelo `bin/verbo-ade-server` (`verbo-ade-server serve`, `install`, `uninstall`, `pipe`).
+
+Variáveis: `VERBO_PRIVATE_DIR` (a pasta privada), `VERBO_CONFIG_DIR` (no lugar de `~/.verbo-ade`) e `VERBO_HEADLESS` (`1`: sem interface nesta máquina, sem a transcrição; o serviço instalado por um servidor assim sobe do mesmo jeito).
 
 ## Segurança
 
-- **Socket local:** é a única porta do servidor, e só o dono da máquina abre (0600). Nada escuta na rede.
+- **Socket local:** é a única porta do servidor, e só o dono da máquina abre (0600). Nada escuta na rede, nem no servidor sem interface: a interface de outro computador entra pelo `ssh` da própria máquina, como o usuário dela, e o `pipe` só liga o stdio ao socket (não lê nem grava mais nada), depois de conferir que o socket é do próprio usuário.
+- **`ssh` das máquinas remotas:** roda sem shell (o programa e os argumentos), com `--` antes do destino. A máquina, o usuário e a porta só entram depois de validados pelos schemas (a máquina nunca começa com `-`, que o `ssh` leria como opção), e o comando remoto é uma constante, nunca montado com texto da pessoa. As opções são fixas: sem terminal, sem agente e sem repasse de porta, e nunca pede senha (`BatchMode=yes`).
+- **Chaves de host:** uma chave desconhecida nunca é aceita sozinha (`StrictHostKeyChecking=yes`). A pessoa vê a impressão digital (`remotes:probe`) e confirma (`remotes:trust`); o que fica guardado vai num `known_hosts` só do app, na pasta privada, que o `ssh` lê junto com o `~/.ssh/known_hosts` dela. A interface mostra e guarda **uma** chave por máquina, a mais forte que ela apresenta (ed25519; sem ela, ecdsa; sem ela, rsa): o `ssh-keyscan` lê as chaves que a máquina anuncia sem provar que ela tem a chave privada de cada uma, e guardar todas seria confiar em chaves que ninguém conferiu. Uma chave que mudou não é aceita pela interface.
+- **Sem laço de autenticação:** as falhas que não se resolvem sozinhas (`untrusted`, `unauthorized`, `missing`, `incompatible`) não são tentadas de novo até a pessoa pedir (`remotes:reconnect`); um laço de login que falha é o que um fail2ban bloqueia. `offline` e `stopped` tentam de novo com espera crescente, até 30 s.
+- **Pastas:** a privada e a de configuração que o servidor cria nascem só para o dono (0700).
+- **O pacote do servidor:** o Node que vai dentro é o do `.node-version`, o instalador não roda como root nem mexe fora da pasta do usuário, e a release leva o `.sha256` do pacote ([Instalar](#instalar)).
 - **Terminal integrado:** os terminais dos sandboxes são shells de verdade na máquina, abertos pelo socket local.
 - **Cofre:** os segredos ficam selados com AES-256-GCM numa chave do disco (0600), não no chaveiro do sistema: o servidor precisa deles no boot, antes de qualquer login. Quem lê a pasta privada lê os segredos, como acontece com os CLIs que guardam credenciais em arquivo.
 

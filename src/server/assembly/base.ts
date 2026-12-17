@@ -2,7 +2,7 @@ import { homedir } from 'node:os';
 import { join, parse } from 'node:path';
 import type { Handler } from '../../shared/kernel/handler';
 import type { Job } from '../../shared/kernel/job';
-import { inheritedEnv, type Env } from '../shared/config/env';
+import { inheritedEnv, isHeadless, type Env } from '../shared/config/env';
 import { SystemAdapter } from '../shared/providers/clock/adapters/system.adapter';
 import { FsAdapter } from '../shared/providers/documents/adapters/fs.adapter';
 import { ContextAdapter } from '../shared/providers/home/adapters/context.adapter';
@@ -39,6 +39,7 @@ export function foundations(env: Env, say: (line: string) => void) {
       packageFile: join(import.meta.dirname, '..', '..', 'package.json'),
       electron: env.ELECTRON_RUN_AS_NODE !== undefined,
       appImage: env.APPIMAGE,
+      headless: isHeadless(env),
       env: { VERBO_PRIVATE_DIR: secret, VERBO_CONFIG_DIR: config },
     }),
     clock: new SystemAdapter(),

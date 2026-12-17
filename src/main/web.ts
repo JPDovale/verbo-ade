@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import { Server } from 'node:http';
 import { createRequire } from 'node:module';
-import { constants, homedir, tmpdir, userInfo } from 'node:os';
+import { constants, homedir, hostname, tmpdir, userInfo } from 'node:os';
 import { readFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import type { Connect, Logger, Plugin, PreviewServer } from 'vite';
@@ -22,6 +22,19 @@ import { OpenService } from './modules/browser/services/open.service';
 import { PlaceService } from './modules/browser/services/place.service';
 import { SelectService as SelectTabService } from './modules/browser/services/select.service';
 import { StateService as BrowserStateService } from './modules/browser/services/state.service';
+import { FocusHandler } from './modules/remotes/handlers/focus.handler';
+import { OverviewHandler } from './modules/remotes/handlers/overview.handler';
+import { ProbeHandler } from './modules/remotes/handlers/probe.handler';
+import { ProjectsHandler } from './modules/remotes/handlers/projects.handler';
+import { ReconnectHandler } from './modules/remotes/handlers/reconnect.handler';
+import { TrustHandler } from './modules/remotes/handlers/trust.handler';
+import { AnnounceService } from './modules/remotes/services/announce.service';
+import { FocusService } from './modules/remotes/services/focus.service';
+import { OverviewService } from './modules/remotes/services/overview.service';
+import { ProbeService } from './modules/remotes/services/probe.service';
+import { ProjectsService } from './modules/remotes/services/projects.service';
+import { ReconnectService } from './modules/remotes/services/reconnect.service';
+import { TrustService } from './modules/remotes/services/trust.service';
 import { VersionsHandler } from './modules/system/handlers/versions.handler';
 import { VersionsService } from './modules/system/services/versions.service';
 import { InstallHandler } from './modules/updates/handlers/install.handler';
@@ -38,10 +51,13 @@ import { FolderService } from './modules/window/services/folder.service';
 import { StateService } from './modules/window/services/state.service';
 import { launchEnv, readWebEnv, type WebEnv } from './shared/config/env';
 import { AbsentAdapter } from './shared/providers/browser/adapters/absent.adapter';
+import { LinksAdapter } from './shared/providers/fleet/adapters/links.adapter';
 import { WsAdapter } from './shared/providers/ipc/adapters/ws.adapter';
 import { SpawnAdapter } from './shared/providers/launcher/adapters/spawn.adapter';
 import { WebsocketAdapter } from './shared/providers/link/adapters/websocket.adapter';
 import { ProcessAdapter } from './shared/providers/runtime/adapters/process.adapter';
+import { TimeoutAdapter } from './shared/providers/timer/adapters/timeout.adapter';
+import { AbsentAdapter as AbsentTunnelAdapter } from './shared/providers/tunnel/adapters/absent.adapter';
 import { DisabledAdapter } from './shared/providers/updates/adapters/disabled.adapter';
 import { PageAdapter } from './shared/providers/window/adapters/page.adapter';
 
@@ -115,6 +131,28 @@ function localHandlers(project: string): Handler[] {
 }
 
 /**
+ * As máquinas no modo web, que não tem `ssh`: a frota é só a conexão local (a única máquina, sempre
+ * em foco) e o túnel não existe, então testar um endereço, confiar numa chave e reconectar são
+ * recusados; a lista de máquinas mostra só esta. As páginas são avisadas quando a conexão muda.
+ */
+function machineHandlers(link: WebsocketAdapter, pages: WsAdapter): Handler[] {
+  const fleet = new LinksAdapter({ local: link, name: hostname() });
+  const tunnel = new AbsentTunnelAdapter();
+  const announce = new AnnounceService(pages);
+  fleet.watch((change) => {
+    announce.execute(change);
+  });
+  return [
+    new OverviewHandler(new OverviewService(fleet, new TimeoutAdapter())),
+    new ProbeHandler(new ProbeService(tunnel)),
+    new TrustHandler(new TrustService(tunnel)),
+    new FocusHandler(new FocusService(fleet)),
+    new ReconnectHandler(new ReconnectService(fleet)),
+    new ProjectsHandler(new ProjectsService(fleet)),
+  ];
+}
+
+/**
  * O servidor que este modo subiu para junto com ele: no fim do servidor HTTP, na saída e nos sinais.
  * Ele roda num grupo de processos só dele, então recebe um só SIGTERM, o daqui, e para por inteiro.
  */
@@ -181,7 +219,7 @@ function serve(server: Host, env: WebEnv, project: string, token: string): void 
     }
     void pages.forward(channel, data);
   });
-  const local = localHandlers(project);
+  const local = [...localHandlers(project), ...machineHandlers(link, pages)];
   const served = local.map((handler) => handler.contract.channel);
   const operations = Object.values(verboContracts)
     .flatMap((contract) => Object.values(contract))

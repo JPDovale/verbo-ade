@@ -1,3 +1,4 @@
+import { createElement, type ReactNode } from 'react';
 import { act, cleanup, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, test } from 'vitest';
 import { verboContracts } from '../../../../../shared/bridge/verbo.bridge';
@@ -7,6 +8,7 @@ import { Bus } from '../../../../../shared/kernel/bus';
 import { fail, ok } from '../../../../../shared/kernel/result';
 import type { Project } from '../../../../../shared/schemas/project.schema';
 import { useOpened } from './use-opened.hook';
+import { usePicker } from './use-picker.hook';
 
 afterEach(cleanup);
 
@@ -30,6 +32,18 @@ function mainAnswering(answers: Record<string, unknown>): Call[] {
     bus.subscribe,
   );
   return calls;
+}
+
+/** A árvore de uma máquina remota: a pasta é pedida ao seletor do app, que responde `answer`. */
+function remote(answer: string | null, asked: string[]) {
+  const ask = (title: string): Promise<string | null> => {
+    asked.push(title);
+    return Promise.resolve(answer);
+  };
+  return function Remote({ children }: { readonly children: ReactNode }) {
+    const { Provider } = usePicker();
+    return createElement(Provider, { value: ask }, children);
+  };
 }
 
 /** A ponte com o servidor que responde cada chamada só quando a spec manda (pela ordem delas). */
@@ -219,5 +233,30 @@ describe('useOpened', () => {
       expect(result.current.state).toStrictEqual({ status: 'failed', error: unreachable }),
     );
     expect(calls.map((call) => call.channel)).toStrictEqual(['projects:list', 'projects:list']);
+  });
+
+  test('[PJOPNK-BUS-U09] with a remote machine in focus, open asks the folder in the picker of the app, never in the system dialog, and opens the one chosen there; giving up opens nothing', async () => {
+    const answers: Record<string, unknown> = {
+      'projects:list': ok({ projects: [], invalid: [] }),
+      'window:folder': ok({ path: '/home/ana/loja' }),
+      'projects:add': ok({ ...shop, path: '/srv/loja' }),
+    };
+    const calls = mainAnswering(answers);
+    const asked: string[] = [];
+    const chosen = renderHook(() => useOpened(), { wrapper: remote('/srv/loja/src', asked) });
+    await waitFor(() => expect(calls).toHaveLength(1));
+    expect(await act(() => chosen.result.current.open('Novo contexto'))).toStrictEqual({
+      project: { ...shop, path: '/srv/loja' },
+    });
+    const given = renderHook(() => useOpened(), { wrapper: remote(null, asked) });
+    await waitFor(() => expect(given.result.current.state.status).toBe('ready'));
+    expect(await act(() => given.result.current.open('Novo contexto'))).toStrictEqual({});
+    expect(asked).toStrictEqual(['Novo contexto', 'Novo contexto']);
+    // O segundo mostra a lista que o primeiro já leu (o store é dividido): nada é lido de novo.
+    expect(calls).toStrictEqual([
+      { channel: 'projects:list', input: {} },
+      { channel: 'projects:add', input: { path: '/srv/loja/src' } },
+      { channel: 'projects:list', input: {} },
+    ]);
   });
 });

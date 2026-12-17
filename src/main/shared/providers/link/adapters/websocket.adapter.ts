@@ -1,4 +1,5 @@
 import { connect as connectSocket } from 'node:net';
+import type { Duplex } from 'node:stream';
 import { WebSocket, type RawData } from 'ws';
 import { hostEvents } from '../../../../../shared/contracts/host.contract';
 import type { AppError } from '../../../../../shared/kernel/error';
@@ -14,10 +15,16 @@ import {
 } from '../../../../../shared/schemas/wire.schema';
 import { LinkProvider, type Link } from '../link.provider';
 
-/** Onde fica o servidor desta máquina e como subi-lo de novo. */
-export interface LinkOptions {
-  /** O socket local (ou o pipe no Windows) do servidor desta máquina. */
-  readonly socket: string;
+/**
+ * Por onde se chega ao servidor: o socket local (ou o pipe no Windows) do desta máquina, ou `dial`,
+ * que abre a cada tentativa um fio já ligado ao de outra máquina (o stdio do túnel).
+ */
+type Reach =
+  | { readonly socket: string; readonly dial?: undefined }
+  | { readonly dial: () => Duplex; readonly socket?: undefined };
+
+/** Onde fica o servidor da máquina e como subi-lo de novo. */
+export type LinkOptions = Reach & {
   /** Chamado quando o servidor desta máquina não volta: quem monta decide como subi-lo. */
   readonly revive?: () => void;
   /**
@@ -28,8 +35,8 @@ export interface LinkOptions {
   readonly reviveAfter?: number | undefined;
   /**
    * Depois de quantas tentativas sem o servidor as chamadas deixam de esperar por ele e falham com
-   * `server-unreachable` (48, perto de 45 s). A conexão segue tentando: o servidor que vier depois é
-   * achado do mesmo jeito.
+   * `server-unreachable` (48, perto de 45 s na conexão local). A conexão segue tentando: o servidor
+   * que vier depois é achado do mesmo jeito.
    */
   readonly giveUpAfter?: number;
   /** Quanto uma chamada espera a conexão voltar antes de falhar. */
@@ -37,11 +44,28 @@ export interface LinkOptions {
   /** Quem este cliente é e o que ele sabe fazer (o piloto do navegador), dito no `hello`. */
   readonly client?: { readonly id: string; readonly capabilities: readonly string[] };
   /**
+   * Quanto esperar (em ms) antes da tentativa seguinte, dadas as falhas seguidas até aqui; `null`
+   * para de tentar até alguém chamar `connect()` (uma falha que não se resolve sozinha). Sem ela,
+   * a espera da conexão local, que volta sempre: 250 ms por tentativa, até 1 s.
+   *
+   * Com ela, uma recusa do servidor que não é de protocolo (ele não ouviu a apresentação a tempo,
+   * numa linha lenta) também é uma falha a tentar de novo; sem ela, toda recusa para a conexão, como
+   * sempre.
+   */
+  readonly retry?: (attempts: number) => number | null;
+  /**
+   * Quanto a conexão precisa ter ficado de pé (em ms) para a queda dela começar a contagem das
+   * falhas seguidas do zero. Sem isto, qualquer conexão que chegou às boas-vindas zera a contagem (a
+   * conexão local). Com isto, um servidor que dá as boas-vindas e cai em seguida continua contando:
+   * a espera entre as tentativas segue crescendo.
+   */
+  readonly steadyMs?: number;
+  /**
    * Como esperar até a próxima tentativa de voltar (por padrão, um timer do Node): quem testa passa
    * um que anota quanto esperaria e segue na hora.
    */
   readonly later?: (run: () => void, ms: number) => void;
-}
+};
 
 type Listener = (channel: string, data: unknown) => void;
 
@@ -50,21 +74,39 @@ type Reply = (result: Result<unknown, AppError>) => void;
 /** Depois de quantas tentativas sem o servidor local ele é subido de novo. */
 const REVIVE_AFTER = 3;
 /**
- * A espera entre as tentativas de voltar cresce este tanto a cada uma, até `RETRY_MAX_MS`: o
- * servidor que volta (o reinício de uma atualização) é achado em até 1 s depois de subir.
+ * A espera entre as tentativas de voltar da conexão local cresce este tanto a cada uma, até
+ * `RETRY_MAX_MS`: o servidor que volta (o reinício de uma atualização) é achado em até 1 s depois de
+ * subir.
  */
 const RETRY_STEP_MS = 250;
 const RETRY_MAX_MS = 1000;
 /**
- * Depois de quantas tentativas sem o servidor as chamadas desistem dele: as esperas somam perto de
- * 45 s, o teto da espera da interface pelo servidor que sobe (o `revive` do serviço, perto de 20 s,
- * e a subida). Até lá, uma chamada que falha é `server-offline` (ele está voltando, e a tela espera o
- * `host:restored`); depois, `server-unreachable`, um erro que a tela mostra.
+ * Depois de quantas tentativas sem o servidor as chamadas desistem dele: na conexão local, as esperas
+ * somam perto de 45 s, o teto da espera da interface pelo servidor que sobe (o `revive` do serviço,
+ * perto de 20 s, e a subida). Até lá, uma chamada que falha é `server-offline` (ele está voltando, e
+ * a tela espera o `host:restored`); depois, `server-unreachable`, um erro que a tela mostra.
  */
 const GIVE_UP_AFTER = 48;
 
 function afterTimeout(run: () => void, ms: number): void {
   setTimeout(run, ms);
+}
+
+/** O maior quadro aceito do servidor: o mesmo teto que ele aceita dos clientes (64 MiB). */
+const MAX_PAYLOAD = 64 * 1024 * 1024;
+
+/** A recusa de quem fala outra versão do protocolo: tentar de novo não muda nada. */
+const PROTOCOL_MISMATCH = 'protocol-mismatch';
+
+/**
+ * Os avisos que são desta conexão (`host:restored`, quando ela entra), nunca de um servidor: um que
+ * os mandasse faria as janelas relerem tudo quando ele quisesse.
+ */
+const OWN: ReadonlySet<string> = new Set(Object.values(hostEvents).map((event) => event.channel));
+
+/** A espera da conexão local antes de cada nova tentativa. */
+function localRetry(attempts: number): number {
+  return Math.min(RETRY_MAX_MS, RETRY_STEP_MS * attempts);
 }
 
 function parse(raw: RawData): ServerFrame | undefined {
@@ -83,12 +125,14 @@ function offline(message = SILENT): Result<never, AppError> {
 }
 
 /**
- * A conexão por WebSocket (`ws`), pelo socket local, com o protocolo do servidor: `hello` (a faixa
- * de versões e as capacidades), as boas-vindas e então `call` → `reply`, com os eventos (`event`)
- * chegando a quem ouve.
+ * A conexão por WebSocket (`ws`), pelo socket local ou pelo fio de um túnel, com o protocolo do
+ * servidor: `hello` (a faixa de versões e as capacidades), as boas-vindas e então `call` → `reply`,
+ * com os eventos (`event`) chegando a quem ouve.
  */
 export class WebsocketAdapter extends LinkProvider {
   private socket: WebSocket | undefined;
+  /** A tentativa em curso (ainda se apresentando), para largá-la quando a conexão é refeita. */
+  private opening: WebSocket | undefined;
   /** Se alguém já pediu a conexão (antes disso, as chamadas não esperam por ela). */
   private wanted = false;
   private state: LinkState = 'offline';
@@ -104,26 +148,53 @@ export class WebsocketAdapter extends LinkProvider {
   private readonly pending = new Map<number, Reply>();
   private waiters: (() => void)[] = [];
   private readonly listeners: Listener[] = [];
+  private readonly watchers: (() => void)[] = [];
+  /** O estado como foi dito por último a quem vigia: só uma mudança de verdade é avisada. */
+  private told = '';
+  /** Quando a conexão de agora chegou às boas-vindas (`null` sem conexão de pé). */
+  private since: number | null = null;
 
   constructor(private readonly options: LinkOptions) {
     super();
   }
 
   override connect(): Promise<Result<ServerInfo, AppError>> {
-    this.generation += 1;
-    // A conexão antiga some sem passar pelo `lost` (outra geração): as chamadas dela falham aqui,
-    // senão quem espera (um `send` de chat, por exemplo) ficaria preso para sempre.
-    this.pending.forEach((reply) => reply(offline('A conexão com o servidor foi refeita.')));
-    this.pending.clear();
+    this.drop('A conexão com o servidor foi refeita.');
     this.socket?.close();
     this.socket = undefined;
     this.wanted = true;
+    return this.open(this.generation);
+  }
+
+  override close(): Result<boolean, AppError> {
+    this.drop('A conexão com o servidor foi fechada.');
+    // Sem despedida: quem fecha não espera a outra ponta (o túnel de uma máquina que saiu da lista).
+    this.socket?.terminate();
+    this.socket = undefined;
+    this.wanted = false;
+    this.state = 'offline';
+    this.wake();
+    this.announce();
+    return ok(true);
+  }
+
+  /**
+   * Larga a conexão de antes: ela some sem passar pelo `lost` (outra geração), então as chamadas
+   * dela falham aqui, senão quem espera (um `send` de chat, por exemplo) ficaria preso para sempre.
+   * A tentativa que ainda se apresentava é cortada, para não sobrar um túnel aberto sem dono.
+   */
+  private drop(message: string): void {
+    this.generation += 1;
+    this.since = null;
+    this.pending.forEach((reply) => reply(offline(message)));
+    this.pending.clear();
+    if (this.opening !== this.socket) this.opening?.terminate();
+    this.opening = undefined;
     this.attempts = 0;
     this.server = null;
     this.error = null;
     this.refusal = null;
     this.exhausted = false;
-    return this.open(this.generation);
   }
 
   override async call(channel: string, input: unknown): Promise<Result<unknown, AppError>> {
@@ -156,13 +227,28 @@ export class WebsocketAdapter extends LinkProvider {
     return ok(true);
   }
 
+  override watch(listener: () => void): Result<boolean, AppError> {
+    this.watchers.push(listener);
+    return ok(true);
+  }
+
   private tell(channel: string, data: unknown): void {
     this.listeners.forEach((listener) => listener(channel, data));
   }
 
+  /** Avisa quem vigia, se o estado (ou o servidor, ou o erro) é outro desde o último aviso. */
+  private announce(): void {
+    const now = JSON.stringify([this.state, this.server, this.error]);
+    if (now === this.told) return;
+    this.told = now;
+    this.watchers.forEach((watcher) => watcher());
+  }
+
   private socketTo(): WebSocket {
+    const options = this.options;
     return new WebSocket('ws://verbo.local/', {
-      createConnection: () => connectSocket(this.options.socket),
+      createConnection: () => (options.dial ? options.dial() : connectSocket(options.socket)),
+      maxPayload: MAX_PAYLOAD,
     });
   }
 
@@ -206,7 +292,9 @@ export class WebsocketAdapter extends LinkProvider {
 
   private open(generation: number): Promise<Result<ServerInfo, AppError>> {
     this.state = 'connecting';
+    this.announce();
     const socket = this.socketTo();
+    this.opening = socket;
     return new Promise((resolve) => {
       socket.once('open', () =>
         this.send(socket, {
@@ -246,24 +334,53 @@ export class WebsocketAdapter extends LinkProvider {
       this.state = 'connected';
       this.server = frame.server;
       this.error = null;
-      this.attempts = 0;
+      this.since = performance.now();
       this.exhausted = false;
       this.wake();
       resolve(ok(frame.server));
+      this.announce();
       return this.tell(hostEvents.restored.channel, {});
     }
-    if (frame.type === 'refused') {
-      this.state = 'refused';
-      this.error = frame.error.message;
-      this.refusal = frame.error;
-      this.wake();
-      return resolve(fail(frame.error));
-    }
-    if (frame.type === 'event') return this.tell(frame.name, frame.data);
+    if (frame.type === 'refused') return this.refused(socket, frame.error, resolve);
+    if (frame.type === 'event') return this.pushed(frame.name, frame.data);
     if (frame.type === 'reply') {
       this.pending.get(frame.id)?.(frame.result);
       this.pending.delete(frame.id);
     }
+  }
+
+  /** Um evento que o servidor empurrou: vai a quem ouve, menos os avisos que são só desta conexão. */
+  private pushed(channel: string, data: unknown): void {
+    if (!OWN.has(channel)) this.tell(channel, data);
+  }
+
+  /**
+   * A conexão que caiu chegou a ficar de pé pelo tempo que conta (`steadyMs`; sem ele, bastam as
+   * boas-vindas)? Então as falhas seguidas recomeçam do zero.
+   */
+  private stood(): boolean {
+    const since = this.since;
+    this.since = null;
+    return since !== null && performance.now() - since >= (this.options.steadyMs ?? 0);
+  }
+
+  /**
+   * O servidor recusou a apresentação. Quem fala outro protocolo para aqui (`refused`); outra recusa
+   * também para, a não ser que haja uma política de nova tentativa: aí ela é uma falha como as
+   * outras (o fim da conexão, logo em seguida, leva à próxima tentativa).
+   */
+  private refused(
+    socket: WebSocket,
+    error: AppError,
+    resolve: (result: Result<ServerInfo, AppError>) => void,
+  ): void {
+    this.error = error.message;
+    resolve(fail(error));
+    if (this.options.retry && error.code !== PROTOCOL_MISMATCH) return void socket.close();
+    this.state = 'refused';
+    this.refusal = error;
+    this.wake();
+    this.announce();
   }
 
   /**
@@ -283,13 +400,35 @@ export class WebsocketAdapter extends LinkProvider {
     this.pending.forEach((reply) => reply(offline('A conexão com o servidor caiu.')));
     this.pending.clear();
     if (this.state === 'refused') return;
+    this.count();
+    const delay = (this.options.retry ?? localRetry)(this.attempts);
+    if (delay === null) return this.rest();
     this.state = 'connecting';
-    this.attempts += 1;
-    if (this.attempts === (this.options.reviveAfter ?? REVIVE_AFTER)) this.options.revive?.();
-    if (this.attempts === (this.options.giveUpAfter ?? GIVE_UP_AFTER)) this.exhaust();
-    const delay = Math.min(RETRY_MAX_MS, RETRY_STEP_MS * this.attempts);
+    this.announce();
     (this.options.later ?? afterTimeout)(() => {
       if (generation === this.generation) void this.open(generation);
     }, delay);
+  }
+
+  /**
+   * Conta mais uma falha seguida (do zero, se a conexão que caiu chegou a ficar de pé): na de
+   * `reviveAfter` o servidor é subido de novo, e na de `giveUpAfter` as chamadas desistem dele.
+   */
+  private count(): void {
+    if (this.stood()) this.attempts = 0;
+    this.attempts += 1;
+    if (this.attempts === (this.options.reviveAfter ?? REVIVE_AFTER)) this.options.revive?.();
+    // `>=`: numa remota, a contagem não recomeça com uma volta breve (`steadyMs`), e a desistência
+    // vale de novo depois dela.
+    if (!this.exhausted && this.attempts >= (this.options.giveUpAfter ?? GIVE_UP_AFTER))
+      this.exhaust();
+  }
+
+  /** A falha não se resolve sozinha: fora do ar, sem tentar de novo, até um novo `connect()`. */
+  private rest(): void {
+    this.state = 'offline';
+    this.wanted = false;
+    this.wake();
+    this.announce();
   }
 }

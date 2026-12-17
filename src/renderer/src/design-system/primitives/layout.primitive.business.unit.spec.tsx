@@ -46,4 +46,15 @@ describe('Layout', () => {
     );
     expect(container.firstElementChild?.children).toHaveLength(2);
   });
+
+  test('[LAYOUT-BUS-U05] beside, a window more next to the ones of the stage with a width of its own: it does not shrink to nothing next to a heavier neighbour, and takes at most two fifths', () => {
+    const { container } = render(
+      <Layout variant="beside">
+        <span>seletor</span>
+      </Layout>,
+    );
+    expect(container.innerHTML).toBe(
+      '<div class="flex ml-2 w-104 max-w-2/5 shrink-0 flex-row"><span>seletor</span></div>',
+    );
+  });
 });

@@ -13,6 +13,13 @@ export interface Wording {
   readonly updateReady: (version: string) => string;
   /** O botão do uso da máquina (a CPU e a memória) e o título dos detalhes. */
   readonly machine: string;
+  /** Com máquinas remotas ligadas, o botão do uso de cada uma (pelo nome dela). */
+  readonly machineOf: (name: string) => string;
+  /** Nos detalhes de uma máquina conectada cujo uso não deu para ler. */
+  readonly noReading: string;
+  /** O item das máquinas fora de foco, quando são muitas: quantas, e o que ele abre. */
+  readonly otherMachines: (count: number) => string;
+  readonly otherMachinesSpoken: string;
   readonly cpu: string;
   /** A memória na barra (curta) e nos detalhes. */
   readonly ram: string;
@@ -56,6 +63,10 @@ export const enCatalog: Wording = {
   usageUnknown: 'Could not read the usage now.',
   updateReady: (version) => `Version ${version} is ready: restart to update`,
   machine: 'Machine usage',
+  machineOf: (name) => `Usage of ${name}`,
+  noReading: 'No usage reading now.',
+  otherMachines: (count) => `+${String(count)}`,
+  otherMachinesSpoken: 'Other machines',
   cpu: 'CPU',
   ram: 'RAM',
   memory: 'Memory',
