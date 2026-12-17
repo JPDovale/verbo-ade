@@ -10,6 +10,7 @@ import { Text } from '../../../design-system/primitives/text.primitive';
 import type { Arriving, ChatEvent } from '../../../../../shared/schemas/chat.schema';
 import { useWording } from '../hooks/use-wording.hook';
 import { AskedComponent } from './asked.component';
+import { BackgroundComponent } from './background.component';
 import { CopyComponent } from './copy.component';
 import { OwnToolComponent } from './own-tool.component';
 import { PictureComponent } from './picture.component';
@@ -33,9 +34,12 @@ const HELPS = /(?:^|\.|__)run_subagents$/;
 const OWN =
   /(?:^|\.|__)(?:sandbox_start|sandbox_status|sandbox_stop|run_tests|test_run|open_pull_request)$/;
 
+/** A ferramenta que deixa um comando rodando em background: aparece numa faixa dele, fora dos grupos. */
+const BACKGROUND = /(?:^|\.|__)background_start$/;
+
 /** Se a ferramenta aparece sozinha, à mostra (os subagentes, as do app), e não num grupo. */
 function standsAlone(name: string): boolean {
-  return HELPS.test(name) || OWN.test(name);
+  return HELPS.test(name) || OWN.test(name) || BACKGROUND.test(name);
 }
 
 interface EntryProps {
@@ -85,7 +89,10 @@ function LoneResult({
   );
 }
 
-/** Uma ferramenta: a chamada de subagentes como processos; as outras, como comandos. */
+/**
+ * Uma ferramenta: a chamada de subagentes como processos; as do app e o comando em background, cada
+ * uma na sua faixa; as outras, como comandos.
+ */
 function ToolEntry(props: {
   readonly chat: string;
   readonly tool: Extract<ChatEvent, { type: 'tool' }>;
@@ -93,6 +100,7 @@ function ToolEntry(props: {
 }): ReactElement {
   if (HELPS.test(props.tool.name)) return <SubagentsComponent {...props} />;
   if (OWN.test(props.tool.name)) return <OwnToolComponent {...props} />;
+  if (BACKGROUND.test(props.tool.name)) return <BackgroundComponent {...props} />;
   return <ToolComponent {...props} />;
 }
 

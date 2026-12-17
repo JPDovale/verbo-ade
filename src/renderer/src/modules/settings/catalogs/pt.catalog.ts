@@ -67,9 +67,12 @@ export const ptCatalog: Wording = {
     tests: 'Execuções de testes',
     sandboxes: 'Sandboxes no ar',
     commands: 'Comandos da fila',
+    background: 'Comandos em background',
     testsHint: 'Quantas rodam juntas; as outras esperam na fila.',
     sandboxesHint: 'Quantos ficam no ar juntos; os outros esperam.',
     commandsHint: 'Os que casam com a fila de cada projeto.',
+    backgroundHint:
+      'Os que os agentes deixam rodando em background, somando todos os chats e projetos, fora da fila de comandos. Padrão: 8.',
     none: 'Sem limite',
     loading: 'Carregando…',
   },

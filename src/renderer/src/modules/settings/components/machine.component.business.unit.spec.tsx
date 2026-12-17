@@ -51,6 +51,10 @@ const limits = { tests: 2, sandboxes: null, commands: 8 };
 /** A frase do topo da página, em inglês. */
 const INTRO = 'How many jobs run at the same time on this machine, adding up every project';
 
+/** O nome e a frase da linha dos comandos em background, em inglês. */
+const BACKGROUND =
+  'Background commandsThose the agents leave running in background, adding up every chat and project, outside the command queue. Default: 8.';
+
 /** As opções da lista aberta, como quem usa o app as vê: o texto e se é a escolhida. */
 function optionsOf(container: HTMLElement) {
   return Array.from(container.querySelectorAll('button[aria-pressed]')).map((option) => ({
@@ -235,5 +239,83 @@ describe('MachineComponent', () => {
       { channel: 'machine:limit', input: { tests: 4, sandboxes: null, commands: 8 } },
       { channel: 'machine:limit', input: { tests: 4, sandboxes: 2, commands: 8 } },
     ]);
+  });
+
+  test('[STMACH-BUS-U09] with the background commands from the server, a fourth line shows their limit, offering only numbers (never No limit), the saved one too when off the list', async () => {
+    document.documentElement.lang = 'en';
+    mainAnswering({ 'machine:limits': () => ok({ ...limits, background: 12 }) });
+    const { container } = render(<MachineComponent />);
+    const view = within(container);
+    await view.findByText(INTRO);
+    expect(container.textContent).toBe(
+      `${INTRO}Test runsHow many run together; the others wait in line.2Sandboxes upHow many stay up together; the others wait.No limitQueued commandsThose that match the queue of each project.8${BACKGROUND}12`,
+    );
+    fireEvent.click(view.getByRole('button', { name: 'Background commands' }));
+    expect(optionsOf(container)).toStrictEqual([
+      { text: '1', chosen: 'false' },
+      { text: '2', chosen: 'false' },
+      { text: '4', chosen: 'false' },
+      { text: '8', chosen: 'false' },
+      { text: '12', chosen: 'true' },
+      { text: '16', chosen: 'false' },
+      { text: '32', chosen: 'false' },
+    ]);
+  });
+
+  test('[STMACH-BUS-U10] choosing a number of background commands saves it with the other limits as they were, and shows it', async () => {
+    document.documentElement.lang = 'en';
+    const calls = mainAnswering({
+      'machine:limits': () => ok({ ...limits, background: 8 }),
+      'machine:limit': echo,
+    });
+    const { container } = render(<MachineComponent />);
+    const view = within(container);
+    fireEvent.click(await view.findByRole('button', { name: 'Background commands' }));
+    fireEvent.click(view.getByRole('button', { name: '32' }));
+    await waitFor(() =>
+      expect(savesOf(calls)).toStrictEqual([
+        {
+          channel: 'machine:limit',
+          input: { tests: 2, sandboxes: null, commands: 8, background: 32 },
+        },
+      ]),
+    );
+    await waitFor(() =>
+      expect(container.textContent).toBe(
+        `${INTRO}Test runsHow many run together; the others wait in line.2Sandboxes upHow many stay up together; the others wait.No limitQueued commandsThose that match the queue of each project.8${BACKGROUND}32`,
+      ),
+    );
+  });
+
+  test('[STMACH-BUS-U11] a server that does not send the background commands (an older one) has no fourth line', async () => {
+    document.documentElement.lang = 'en';
+    mainAnswering({ 'machine:limits': () => ok(limits) });
+    const { container } = render(<MachineComponent />);
+    const view = within(container);
+    await view.findByText(INTRO);
+    expect(view.queryByRole('button', { name: 'Background commands' })).toBe(null);
+    expect(container.querySelectorAll('button').length).toBe(3);
+  });
+
+  test('[STMACH-BUS-U12] in Portuguese, the fourth line is Comandos em background, with its sentence', async () => {
+    document.documentElement.lang = 'pt';
+    mainAnswering({ 'machine:limits': () => ok({ ...limits, background: 8 }) });
+    const { container } = render(<MachineComponent />);
+    const view = within(container);
+    const intro = 'Quantos trabalhos rodam ao mesmo tempo nesta máquina, somando todos os projetos';
+    await view.findByText(intro);
+    expect(container.textContent).toBe(
+      `${intro}Execuções de testesQuantas rodam juntas; as outras esperam na fila.2Sandboxes no arQuantos ficam no ar juntos; os outros esperam.Sem limiteComandos da filaOs que casam com a fila de cada projeto.8Comandos em backgroundOs que os agentes deixam rodando em background, somando todos os chats e projetos, fora da fila de comandos. Padrão: 8.8`,
+    );
+    fireEvent.click(view.getByRole('button', { name: 'Comandos em background' }));
+    expect(optionsOf(container).map((option) => option.text)).toStrictEqual([
+      '1',
+      '2',
+      '4',
+      '8',
+      '16',
+      '32',
+    ]);
+    document.documentElement.lang = 'en';
   });
 });

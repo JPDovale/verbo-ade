@@ -360,4 +360,55 @@ describe('ConversationComponent', () => {
     rerender(<ConversationComponent chat="ola" events={arrived} running />);
     expect(view.getByText('Working…').textContent).toBe('Working…');
   });
+
+  test('[CHCONC-BUS-U14] a background_start call stands alone, as the line of the command in background with how it is now; reading its output stays a common command', async () => {
+    document.documentElement.lang = 'en';
+    mainAnswering({
+      'commands:background': ok({
+        commands: [
+          {
+            id: 'bg-1a2b',
+            chat: 'ola',
+            command: 'pnpm dev',
+            cwd: '/home/ana/loja',
+            startedAt: at,
+            status: 'running',
+            code: null,
+          },
+        ],
+      }),
+      'chats:list': ok({ chats: [{ id: 'ola', title: 'Olá', createdAt: at }], invalid: [] }),
+    });
+    const { container } = render(
+      <ConversationComponent
+        chat="ola"
+        events={[
+          { type: 'tool', at, call: 'c1', name: 'Bash', input: 'ls' },
+          {
+            type: 'tool',
+            at,
+            call: 'c2',
+            name: 'mcp__verbo__background_start',
+            input: '{"command":"pnpm dev"}',
+          },
+          {
+            type: 'result',
+            at,
+            call: 'c2',
+            ok: true,
+            summary: 'Comando em background bg-1a2b: running\nComando: pnpm dev',
+          },
+          { type: 'tool', at, call: 'c3', name: 'mcp__verbo__background_output', input: '{}' },
+        ]}
+        running={false}
+      />,
+    );
+    const view = within(container);
+    await view.findByText('pnpm dev · chat Olá');
+    await view.findByText('Running');
+    expect(container.textContent).toBe(
+      'BashlsIn backgroundpnpm dev · chat OláRunningStopmcp__verbo__background_output{}',
+    );
+    expect(view.getByRole('button', { name: 'Stop' }).textContent).toBe('Stop');
+  });
 });
