@@ -1,7 +1,9 @@
+import { homedir } from 'node:os';
 import { AddHandler } from '../modules/projects/handlers/add.handler';
 import { AttachHandler } from '../modules/projects/handlers/attach.handler';
 import { BaseHandler } from '../modules/projects/handlers/base.handler';
 import { BranchesHandler } from '../modules/projects/handlers/branches.handler';
+import { BrowseHandler } from '../modules/projects/handlers/browse.handler';
 import { ChooseHandler } from '../modules/projects/handlers/choose.handler';
 import { DetachHandler } from '../modules/projects/handlers/detach.handler';
 import { FoldersHandler } from '../modules/projects/handlers/folders.handler';
@@ -18,6 +20,7 @@ import { AddService } from '../modules/projects/services/add.service';
 import { AttachService } from '../modules/projects/services/attach.service';
 import { BaseService } from '../modules/projects/services/base.service';
 import { BranchesService } from '../modules/projects/services/branches.service';
+import { BrowseService } from '../modules/projects/services/browse.service';
 import { CastService } from '../modules/projects/services/cast.service';
 import { ChooseService } from '../modules/projects/services/choose.service';
 import { DescribeService } from '../modules/projects/services/describe.service';
@@ -31,6 +34,7 @@ import { PickService } from '../modules/projects/services/pick.service';
 import { PrimaryService } from '../modules/projects/services/primary.service';
 import { PromoteService } from '../modules/projects/services/promote.service';
 import { RemoveService } from '../modules/projects/services/remove.service';
+import { FsAdapter as DirectoriesAdapter } from '../shared/providers/directories/adapters/fs.adapter';
 import type { Agents } from './agents';
 import type { Assembled, Base } from './base';
 import type { Connections } from './connections';
@@ -74,6 +78,9 @@ export function projects(
       new ListHandler(new ListService(opened, describe, base.home)),
       new AddHandler(new AddService(git, manifests, opened, describe)),
       new RemoveHandler(new RemoveService(opened)),
+      // As pastas do disco, a partir da pasta pessoal de quem roda o servidor (o diálogo de pasta
+      // do sistema é da interface, e não enxerga uma máquina remota).
+      new BrowseHandler(new BrowseService(new DirectoriesAdapter(homedir()))),
       new MineHandler(mine),
       new ChooseHandler(new ChooseService(person, people, definitions, runtimes)),
       new PickHandler(new PickService(person, people, cast, registry)),

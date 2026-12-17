@@ -1,0 +1,31 @@
+name: Improvement
+description: Something that already exists, done better.
+title: 'Area — What to do'
+labels: ['type: improvement']
+body:
+  - type: textarea
+    id: where
+    attributes:
+      label: Where
+      description: The screen, the module or the files.
+    validations:
+      required: true
+  - type: textarea
+    id: change
+    attributes:
+      label: What changes
+      description: What gets better and why.
+    validations:
+      required: true
+  - type: textarea
+    id: done
+    attributes:
+      label: Done when
+      description: What can be checked once it is done.
+    validations:
+      required: true
+  - type: textarea
+    id: origin
+    attributes:
+      label: Origin
+      description: The issue, pull request or conversation it came from (optional).

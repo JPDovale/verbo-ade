@@ -1,8 +1,10 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect } from 'react';
 import type { AppError } from '../../../../../shared/kernel/error';
 import type { Result } from '../../../../../shared/kernel/result';
 import type { ContextFolder } from '../../../../../shared/schemas/project.schema';
+import { useResources, type Resource } from '../../../shared/hooks/use-resources.hook';
 import { useMoved } from './use-moved.hook';
+import { usePicker } from './use-picker.hook';
 
 /** O aviso de que as pastas de um contexto mudaram: quem as lê em outro lugar relê. */
 const CHANGED = 'verbo-ade:context-folders';
@@ -28,8 +30,9 @@ export interface Folders {
   /** As pastas do contexto que se sabe onde estão nesta máquina: o nome e o lugar de cada uma. */
   readonly here: readonly Located[];
   /**
-   * Pede uma pasta no diálogo do sistema (com o título dado) e junta o repositório dela ao contexto
-   * ou, se ele já está no contexto, diz que o clone dele aqui é este: o erro, se não deu.
+   * Pede uma pasta (com o título dado; no diálogo do sistema ou, numa máquina remota, no seletor do
+   * app) e junta o repositório dela ao contexto ou, se ele já está no contexto, diz que o clone dele
+   * aqui é este: o erro, se não deu.
    */
   readonly attach: (title: string) => Promise<AppError | undefined>;
   /** Tira do contexto o repositório desse `origin`: o erro, se não deu. */
@@ -45,6 +48,30 @@ export interface Folders {
 
 const NONE: FoldersState = { status: 'ready', folders: [], primary: null };
 
+const LOADING: FoldersState = { status: 'loading' };
+
+/**
+ * A chave do recurso das pastas de um projeto no store (pela raiz). Não é a de `useContexts`
+ * (`projects/folders:`), que guarda outro valor (sem o principal).
+ */
+const PREFIX = 'projects/folders/';
+
+/**
+ * As pastas do contexto de um projeto (pela chave). Sem o servidor (ainda subindo, ou voltando de um
+ * reinício), fica o que já se tinha, ou o esboço: elas são relidas quando a conexão volta.
+ */
+function resourceOf(key: string): Resource<FoldersState> {
+  return {
+    load: async (current) => {
+      const found = await window.verbo.projects.folders({ path: key.slice(PREFIX.length) });
+      if (found.ok) return { status: 'ready', ...found.value };
+      if (found.error.code === 'server-offline') return current ?? LOADING;
+      return { status: 'failed', error: found.error };
+    },
+    watch: [],
+  };
+}
+
 /** Avisa quem lê as pastas que elas mudaram, quando deu: o erro, se não deu. */
 function settled<T>(result: Result<T, AppError>): AppError | undefined {
   if (!result.ok) return result.error;
@@ -55,33 +82,21 @@ function settled<T>(result: Result<T, AppError>): AppError | undefined {
 /**
  * As outras pastas do contexto de um projeto (as do `verbo.yaml` dele) e onde cada uma está nesta
  * máquina; sem projeto (a pasta pessoal), nenhuma. Juntar ou tirar uma avisa os outros lugares que
- * as leem (a barra lateral, as configurações do projeto).
+ * as leem (a barra lateral, as configurações do projeto); a conexão com o servidor voltando também
+ * as relê.
  */
 export function useFolders(project?: string): Folders {
-  const [loaded, setLoaded] = useState<FoldersState>({ status: 'loading' });
+  const key = project === undefined ? undefined : `${PREFIX}${project}`;
+  const { values, reload } = useResources(key === undefined ? [] : [key], resourceOf);
   const moved = useMoved();
-  const state = project === undefined ? NONE : loaded;
-  const reload = useCallback(
-    () =>
-      project === undefined
-        ? Promise.resolve()
-        : window.verbo.projects
-            .folders({ path: project })
-            .then((found) =>
-              setLoaded(
-                found.ok
-                  ? { status: 'ready', ...found.value }
-                  : { status: 'failed', error: found.error },
-              ),
-            ),
-    [project],
-  );
+  const picker = usePicker();
+  const state = key === undefined ? NONE : (values.get(key) ?? LOADING);
   useEffect(() => {
-    void reload();
-    const listen = (): void => void reload();
+    if (key === undefined) return;
+    const listen = (): void => void reload(key);
     window.addEventListener(CHANGED, listen);
     return () => window.removeEventListener(CHANGED, listen);
-  }, [reload]);
+  }, [key, reload]);
   return {
     state,
     here:
@@ -90,7 +105,7 @@ export function useFolders(project?: string): Folders {
         : [],
     attach: async (title) => {
       if (project === undefined) return;
-      const chosen = await window.verbo.window.folder({ title });
+      const chosen = await picker.pick(title);
       if (!chosen.ok) return chosen.error;
       if (chosen.value.path === null) return;
       return settled(

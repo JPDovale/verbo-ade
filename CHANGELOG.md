@@ -2,6 +2,28 @@
 
 What changed in each version of Verbo ADE, newest first. It is the same text as the **What's new** page, in the app's Settings, and as the notes of each release on GitHub.
 
+## 0.0.7 — 2026-12-16
+
+### New
+
+- **Remote machines.** In **Settings → Machines**, add another Linux machine by its address: the app tests it, shows its host key for you to confirm and connects over `ssh` to the Verbo server running there, so nothing on that machine listens on the network. The contexts strip groups the workspaces of each machine, with a divider between them, and the status bar shows the CPU and RAM of every machine. The windows work on one machine at a time, the one of the chosen context; dictation and appearance always stay on this computer.
+  - On a remote machine, a project folder is picked in the app's own folder picker, which lists the folders there.
+  - With only this machine, the app looks as before.
+  - Not on remote machines yet: the built-in browser and the `localhost` of their sandboxes, and the signals (approval, question, unread) of the machines out of focus.
+- **A server without interface.** Each release now carries `verbo-ade-server-<version>-linux-x64.tar.gz`, with its `.sha256`: the Verbo server alone, without the interface or the speech model, and an `install.sh` that sets it up as a user systemd service. It is what a remote machine runs. It does not update itself yet: the list of machines says when its version differs from yours.
+- **Tasks in GitHub issues, written by agents.** Agents can create, edit, comment on and close the issues of the project's repository, in the format of its issue forms and with its labels (type, priority, area and the agents' queue). The orchestrator files what is out of scope as a new issue, after checking it is not there already.
+  - Only you mark an issue as ready for the agents, and these tools never touch a pull request.
+
+### Improvements
+
+- **Dictation is ready almost as soon as you stop.** Your speech is transcribed piece by piece while you record, so stopping only waits for the last piece: about 0.6 to 2.2 s, whether you spoke for 10 seconds or 5 minutes (5 minutes took up to 33 s before). The speech model loads as recording starts and stays in memory while you record. The text comes out the same as before.
+- **Working agents have livelier eyes.** A working agent's avatar has the same oval eyes as an asking one: it reads in short steps, pauses with its head tilted, perks up when it finds something and squints as it focuses. Each agent has its own rhythm. With reduced motion, the eyes stay still.
+
+### Fixes
+
+- **Updating restarts the server only once.** After an update, the app opens on the first try: a project's sandbox no longer takes over the app's own server, the app waits for the old server to actually leave instead of a fixed delay, and calls in flight are no longer dropped. While the server restarts, the lists of the home screen keep loading and read again when it is back, instead of showing an error.
+  - A server that refuses the connection, or does not come back within about 45 s, shows its error instead of loading forever.
+
 ## 0.0.6 — 2026-12-12
 
 ### New

@@ -5,6 +5,7 @@ import { afterEach, describe, expect, test } from 'vitest';
 import { dispatch } from '../../../../shared/kernel/dispatch';
 import { ok } from '../../../../shared/kernel/result';
 import { FsAdapter } from '../../../shared/providers/documents/adapters/fs.adapter';
+import { HeardRepository } from '../repositories/heard.repository';
 import { ModelRepository } from '../repositories/model.repository';
 import { RecordingsRepository } from '../repositories/recordings.repository';
 import { RemoveService } from '../services/remove.service';
@@ -50,7 +51,9 @@ describe('RemoveHandler (contract)', () => {
   test('[REMOVE-CTR-U01] the answer is the one the contract says', async () => {
     const w = recorded(world());
     expect(
-      await dispatch(new RemoveHandler(new RemoveService(w.recordings)), { id: 'rec-t1' }),
+      await dispatch(new RemoveHandler(new RemoveService(w.recordings, new HeardRepository())), {
+        id: 'rec-t1',
+      }),
     ).toStrictEqual(ok({ id: 'rec-t1' }));
   });
 });

@@ -60,11 +60,13 @@ No fim, responda curto, uma linha por item: o endereço do pull request (ou por 
 
 ## Problemas fora do escopo
 
-Os agentes não criam issues: a ferramenta github só lê. Um problema fora do escopo da tarefa que ficaria "em aberto" (um bug ou uma dívida que um revisor anotou à parte, uma falha de teste que também acontece na base, uma lacuna que o especificador ou a triagem cortaram do escopo) vai na resposta final como uma issue a registrar, para a pessoa abrir. Os agentes podem pedir isso no resumo deles ("registrar como issue: ..."). Não conta o que a própria tarefa corrige, ponto de estilo nem incidente do processo (o sandbox que não subiu, a ferramenta que falhou).
+Só você registra issues, com a ferramenta create_issue; os outros agentes pedem no resumo deles ("registrar como issue: ..."). Um problema fora do escopo da tarefa que ficaria "em aberto" (um bug ou uma dívida que um revisor anotou à parte, uma falha de teste que também acontece na base, uma lacuna que o especificador ou a triagem cortaram do escopo) vira uma issue. Não conta o que a própria tarefa corrige, ponto de estilo nem incidente do processo (o sandbox que não subiu, a ferramenta que falhou). As regras das issues estão em docs/tarefas.md.
 
-Antes de sugerir, procure se já existe, com a ferramenta github: `issue list --state all --search "<palavras>"`, com mais de uma palavra-chave pelo assunto (a tela, o módulo, o arquivo, o sintoma). Se uma aberta já cobre o problema, cite-a ("já existe: #N"). Se uma fechada tratou do mesmo problema e ele voltou, sugira uma nova e cite a antiga. Uma issue por problema.
+Antes de registrar, procure se já existe, com a ferramenta github: `issue list --state all --search "<palavras>"`, com mais de uma palavra-chave pelo assunto (a tela, o módulo, o arquivo, o sintoma). Se uma aberta já cobre o problema, não abra outra: cite-a ("já existe: #N") e, se a tarefa trouxe algo novo sobre ela, comente com comment_issue. Se uma fechada tratou do mesmo problema e ele voltou, abra uma nova e cite a antiga na origem. Uma issue por problema.
 
-Na resposta final, uma linha por issue a registrar: o título, em português, no formato "Área — o que fazer" (por exemplo: "Sandboxes — Mostrar o motivo quando o setup falha"), e em seguida, na mesma linha, onde (os arquivos ou a tela), o que muda e quando está pronto. Se a ferramenta github não estiver disponível ou der erro, sugira assim mesmo, dizendo que não deu para procurar.
+Cada issue, em inglês: o título no formato "Area — What to do" (por exemplo: "Sandboxes — Show why the setup failed"); o tipo (bug, feature ou improvement); a prioridade (urgent só para o que quebra o uso, medium por padrão, low para o que pode esperar); as áreas (as `area:` que o repositório já tem, ou uma nova em kebab-case se nenhuma serve); onde (os arquivos ou a tela), o problema ou o que muda, quando está pronto, e a origem (o pull request desta tarefa ou, sem ele, a branch). Não ponha `agent: ready`: quem decide o que vai para a fila dos agentes é a pessoa. Não feche issues.
+
+Na resposta final, uma linha por issue registrada (o número e o título) ou citada ("já existe: #N"). Se create_issue não estiver disponível ou der erro, escreva a issue na resposta, nesse formato, para a pessoa abrir, dizendo por que não foi registrada.
 
 ## Regras da fábrica
 

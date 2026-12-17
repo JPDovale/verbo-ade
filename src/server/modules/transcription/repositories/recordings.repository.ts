@@ -72,21 +72,35 @@ export class RecordingsRepository {
     return this.documents.writeBytes(`${chunksOf(id)}/${name}.pcm`, data);
   }
 
+  /** Os números dos pedaços que estão no disco, na ordem do áudio. */
+  sequences(id: string): Result<readonly number[], AppError> {
+    const names = this.names(id);
+    return names.ok ? ok(names.value.map((name) => Number(name.slice(0, -'.pcm'.length)))) : names;
+  }
+
   /** Os pedaços do áudio, em base64, na ordem em que foram gravados. */
   chunks(id: string): Result<readonly string[], AppError> {
-    const entries = this.documents.list(chunksOf(id));
-    if (!entries.ok) return entries;
-    const names = entries.value
-      .filter((entry) => entry.kind === 'file' && entry.name.endsWith('.pcm'))
-      .map((entry) => entry.name)
-      .toSorted();
+    const names = this.names(id);
+    if (!names.ok) return names;
     const chunks: string[] = [];
-    for (const name of names) {
+    for (const name of names.value) {
       const read = this.documents.readBytes(`${chunksOf(id)}/${name}`);
       if (!read.ok) return read;
       chunks.push(read.value);
     }
     return ok(chunks);
+  }
+
+  /** Os nomes dos arquivos dos pedaços, na ordem do áudio (a do nome). */
+  private names(id: string): Result<readonly string[], AppError> {
+    const entries = this.documents.list(chunksOf(id));
+    if (!entries.ok) return entries;
+    return ok(
+      entries.value
+        .filter((entry) => entry.kind === 'file' && entry.name.endsWith('.pcm'))
+        .map((entry) => entry.name)
+        .toSorted(),
+    );
   }
 
   /** Apaga a gravação inteira: o áudio e o texto. */

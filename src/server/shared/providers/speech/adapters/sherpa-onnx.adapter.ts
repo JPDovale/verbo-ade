@@ -1,5 +1,4 @@
 import { existsSync } from 'node:fs';
-import { createRequire } from 'node:module';
 import type { AppError } from '../../../../../shared/kernel/error';
 import { fail, ok, type Result } from '../../../../../shared/kernel/result';
 import { SpeechProvider, type SpeechFiles } from '../speech.provider';
@@ -55,18 +54,50 @@ function failure(error: unknown): AppError {
   return { code: 'speech-failed', message: `O modelo de fala não conseguiu ouvir: ${message}` };
 }
 
+/** O arquivo do modelo que falta na pasta, se falta algum. */
+function missingOf(files: SpeechFiles): AppError | undefined {
+  const missing = Object.values(files).find((path) => !existsSync(path));
+  return missing === undefined
+    ? undefined
+    : { code: 'model-missing', message: `Falta um arquivo do modelo: ${missing}` };
+}
+
 /**
  * O modelo de fala pelo sherpa-onnx (o ONNX Runtime, na CPU), um transdutor da NeMo como o Parakeet.
- * O addon nativo só é carregado na primeira transcrição, e o modelo fica na memória enquanto é usado:
- * depois de alguns minutos parado, ele sai. Os trechos são ouvidos um de cada vez, fora do laço de
- * eventos do servidor.
+ * O addon nativo (`native`, que a montagem carrega) só é pedido no primeiro uso, e o modelo fica na
+ * memória enquanto é usado: sai 3 minutos depois do último `load` ou do fim da última transcrição,
+ * nunca com uma transcrição em andamento ou na fila. As transcrições correm numa fila só, uma depois
+ * da outra (com um só reconhecedor e o mesmo teto de núcleos), e cada uma ouve os trechos um de cada
+ * vez, fora do laço de eventos do servidor.
  */
 export class SherpaOnnxAdapter extends SpeechProvider {
   private loaded: { readonly key: string; readonly recognizer: Promise<Recognizer> } | undefined;
   private idle: ReturnType<typeof setTimeout> | undefined;
+  /** O fim da última transcrição da fila: a próxima só começa depois dele. */
+  private queue: Promise<unknown> = Promise.resolve();
+  /** Quantas transcrições estão em andamento ou na fila (com alguma, o modelo não sai). */
+  private pending = 0;
 
-  constructor(private readonly threads: number) {
+  constructor(
+    private readonly threads: number,
+    private readonly native: () => unknown,
+  ) {
     super();
+  }
+
+  override async load(files: SpeechFiles, rate: number): Promise<Result<SpeechFiles, AppError>> {
+    const missing = missingOf(files);
+    if (missing !== undefined) return fail(missing);
+    clearTimeout(this.idle);
+    try {
+      await this.recognizer(files, rate);
+      return ok(files);
+    } catch (error) {
+      this.loaded = undefined;
+      return fail(failure(error));
+    } finally {
+      this.rest();
+    }
   }
 
   override async transcribe(
@@ -74,10 +105,24 @@ export class SherpaOnnxAdapter extends SpeechProvider {
     segments: readonly Int16Array[],
     rate: number,
   ): Promise<Result<string, AppError>> {
-    const missing = Object.values(files).find((path) => !existsSync(path));
-    if (missing !== undefined)
-      return fail({ code: 'model-missing', message: `Falta um arquivo do modelo: ${missing}` });
+    const missing = missingOf(files);
+    if (missing !== undefined) return fail(missing);
+    this.pending += 1;
     clearTimeout(this.idle);
+    const turn = this.queue.then(() => this.decode(files, segments, rate));
+    this.queue = turn;
+    const heard = await turn;
+    this.pending -= 1;
+    this.rest();
+    return heard;
+  }
+
+  /** Ouve os trechos, um de cada vez: a vez desta transcrição na fila já chegou. */
+  private async decode(
+    files: SpeechFiles,
+    segments: readonly Int16Array[],
+    rate: number,
+  ): Promise<Result<string, AppError>> {
     try {
       const recognizer = await this.recognizer(files, rate);
       const heard: string[] = [];
@@ -91,19 +136,24 @@ export class SherpaOnnxAdapter extends SpeechProvider {
     } catch (error) {
       this.loaded = undefined;
       return fail(failure(error));
-    } finally {
-      this.idle = setTimeout(() => {
-        this.loaded = undefined;
-      }, IDLE_MS);
-      this.idle.unref();
     }
+  }
+
+  /** Marca a saída do modelo para daqui a 3 minutos, se nenhuma transcrição anda nem espera. */
+  private rest(): void {
+    clearTimeout(this.idle);
+    if (this.pending > 0) return;
+    this.idle = setTimeout(() => {
+      this.loaded = undefined;
+    }, IDLE_MS);
+    this.idle.unref();
   }
 
   /** O reconhecedor do modelo, carregado uma vez (dois pedidos ao mesmo tempo esperam o mesmo). */
   private recognizer(files: SpeechFiles, rate: number): Promise<Recognizer> {
     const key = Object.values(files).join('\n');
     if (this.loaded?.key === key) return this.loaded.recognizer;
-    const sherpa: unknown = createRequire(import.meta.url)('sherpa-onnx-node');
+    const sherpa = this.native();
     if (!isSherpa(sherpa)) return Promise.reject(new Error('o sherpa-onnx não carregou.'));
     const recognizer = sherpa.OfflineRecognizer.createAsync({
       featConfig: { sampleRate: rate, featureDim: 80 },

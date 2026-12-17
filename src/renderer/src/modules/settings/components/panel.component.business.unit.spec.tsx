@@ -1,10 +1,10 @@
-import { fireEvent, render, within } from '@testing-library/react';
+import { fireEvent, render, waitFor, within } from '@testing-library/react';
 import { describe, expect, test } from 'vitest';
 import { verboContracts } from '../../../../../shared/bridge/verbo.bridge';
 import { bridgeOf } from '../../../../../shared/kernel/bridge';
 import { ok } from '../../../../../shared/kernel/result';
 import type { PreferencesState } from '../../appearance/hooks/use-preferences.hook';
-import { PanelComponent } from './panel.component';
+import { PanelComponent, type PanelProps } from './panel.component';
 import { ScriptedMock } from '../../../../../server/shared/providers/harness/mocks/scripted.mock';
 
 /** O que o processo principal responde quando a spec não diz outra coisa: nenhuma conta do GitHub. */
@@ -82,6 +82,7 @@ describe('PanelComponent', () => {
       { label: 'Connections', current: 'page' },
       { label: 'Usage', current: null },
       { label: 'Machine', current: null },
+      { label: 'Machines', current: null },
       { label: 'Appearance', current: null },
       { label: 'Transcription', current: null },
       { label: "What's new", current: null },
@@ -89,7 +90,7 @@ describe('PanelComponent', () => {
     const bar = view.getByRole('navigation');
     expect(
       Array.from(bar.firstElementChild?.children ?? []).map((part) => part.textContent),
-    ).toStrictEqual(["SettingsConnectionsUsageMachineAppearanceTranscriptionWhat's new"]);
+    ).toStrictEqual(["SettingsConnectionsUsageMachineMachinesAppearanceTranscriptionWhat's new"]);
     expect(view.getByRole('banner').textContent).toBe('Connections');
     expect(pageOf(container)).toStrictEqual([
       'Claude CodeConnectCodexConnectGitHubConnectThe account the agents use for pull requests, checks and issues.',
@@ -109,6 +110,7 @@ describe('PanelComponent', () => {
       { label: 'Connections', current: null },
       { label: 'Usage', current: null },
       { label: 'Machine', current: null },
+      { label: 'Machines', current: null },
       { label: 'Appearance', current: 'page' },
       { label: 'Transcription', current: null },
       { label: "What's new", current: null },
@@ -278,5 +280,149 @@ describe('PanelComponent', () => {
     fireEvent.click(view.getAllByText('Connections')[0] ?? container);
     await view.findByText('Codex');
     expect(view.queryByRole('switch', { name: 'Focus mode' })).toBe(null);
+  });
+
+  test('[STPANC-BUS-U11] Machines lists this machine and the remote ones given; adding one opens the steps in a window beside, which tests the address over ssh and adds the machine', async () => {
+    const channels = mainAnswering({
+      ...answers,
+      'remotes:probe': ok({
+        outcome: 'ready',
+        detail: '',
+        keys: [],
+        changed: false,
+        server: { id: 'srv-2', name: 'fazenda', version: '0.0.6', build: 'abc' },
+      }),
+      'remotes:add': ok({
+        id: 'fazenda',
+        name: 'Fazenda',
+        host: 'fazenda.local',
+        user: null,
+        port: null,
+      }),
+    });
+    const reloads: string[] = [];
+    const machines: NonNullable<PanelProps['machines']> = {
+      status: 'ready',
+      list: [
+        {
+          id: 'local',
+          name: 'notebook',
+          local: true,
+          address: null,
+          state: 'connected',
+          error: null,
+          server: { id: 'srv-1', name: 'notebook', version: '0.0.6', build: 'abc' },
+        },
+      ],
+      several: false,
+      reload: () => reloads.push('reload'),
+    };
+    const { container } = render(
+      <PanelComponent appearance={appearance([])} collapsed={false} machines={machines} />,
+    );
+    const view = within(container);
+    await view.findByText('Codex');
+    fireEvent.click(view.getByText('Machines'));
+    expect(view.getByRole('banner').textContent).toBe('Machines');
+    expect(view.getByText('This machine').tagName).toBe('SPAN');
+    expect(view.getByText('No remote machine linked yet.').tagName).toBe('P');
+    expect(view.getAllByRole('banner')).toHaveLength(1);
+    fireEvent.click(view.getByText('Add a machine', { selector: 'button' }));
+    expect(view.getAllByRole('banner').map((header) => header.textContent)).toStrictEqual([
+      'Machines',
+      'Add a machine',
+    ]);
+    fireEvent.change(view.getByRole('textbox', { name: 'Name' }), { target: { value: 'Fazenda' } });
+    fireEvent.change(view.getByRole('textbox', { name: 'Host' }), {
+      target: { value: 'fazenda.local' },
+    });
+    fireEvent.click(view.getByText('Test'));
+    await view.findByText('The server answered: fazenda, version 0.0.6.');
+    fireEvent.click(view.getByText('Add'));
+    await waitFor(() => expect(view.getAllByRole('banner')).toHaveLength(1));
+    expect(reloads).toStrictEqual(['reload']);
+    expect(channels.filter((channel) => channel.startsWith('remotes:'))).toStrictEqual([
+      'remotes:probe',
+      'remotes:add',
+    ]);
+    fireEvent.click(view.getByText('Add a machine', { selector: 'button' }));
+    fireEvent.click(view.getByText('Appearance'));
+    expect(view.getAllByRole('banner').map((header) => header.textContent)).toStrictEqual([
+      'Appearance',
+    ]);
+  });
+
+  test('[STPANC-BUS-U12] a request from outside opens on the page of the machines, and a new one goes back to it even with the panel on another page; with no machines given, the page says linking is done from the desktop app', async () => {
+    mainAnswering(answers);
+    const first = { page: 'machines' } as const;
+    const { container, rerender } = render(
+      <PanelComponent appearance={appearance([])} collapsed={false} open={first} />,
+    );
+    const view = within(container);
+    expect(view.getByRole('banner').textContent).toBe('Machines');
+    expect(view.getByText('Machines can only be linked from the desktop app.').tagName).toBe('P');
+    expect(view.queryByText('Add a machine')).toBe(null);
+    fireEvent.click(view.getByText('Appearance'));
+    expect(view.getByRole('banner').textContent).toBe('Appearance');
+    rerender(<PanelComponent appearance={appearance([])} collapsed={false} open={first} />);
+    expect(view.getByRole('banner').textContent).toBe('Appearance');
+    rerender(
+      <PanelComponent appearance={appearance([])} collapsed={false} open={{ page: 'machines' }} />,
+    );
+    expect(view.getByRole('banner').textContent).toBe('Machines');
+    await view.findByText('Machines can only be linked from the desktop app.');
+  });
+
+  test('[STPANC-BUS-U13] with remote machines, the pages that belong to the machine in focus say which machine in the header; the ones of this device say nothing, and neither does any page with only the local machine', async () => {
+    mainAnswering(answers);
+    const here = {
+      id: 'local',
+      name: 'notebook',
+      local: true,
+      address: null,
+      state: 'connected',
+      error: null,
+      server: { id: 'srv-1', name: 'notebook', version: '0.0.6', build: 'abc' },
+    } as const;
+    const fleet: NonNullable<PanelProps['machines']> = {
+      status: 'ready',
+      list: [
+        here,
+        { ...here, id: 'fazenda', name: 'Fazenda', local: false, address: 'ana@fazenda' },
+      ],
+      several: true,
+      focused: 'fazenda',
+      reload: () => {},
+    };
+    const { container, rerender } = render(
+      <PanelComponent appearance={appearance([])} collapsed={false} machines={fleet} />,
+    );
+    const view = within(container);
+    await view.findByText('Codex');
+    expect(view.getByRole('banner').textContent).toBe('Connectionson Fazenda');
+    expect(view.getByText('on Fazenda').className).toBe('min-w-0 truncate text-xs text-faint');
+    fireEvent.click(view.getByText('Machine'));
+    expect(view.getByRole('banner').textContent).toBe('Machineon Fazenda');
+    fireEvent.click(view.getByText('Machines'));
+    expect(view.getByRole('banner').textContent).toBe('Machines');
+    fireEvent.click(view.getByText('Appearance'));
+    expect(view.getByRole('banner').textContent).toBe('Appearance');
+    fireEvent.click(view.getByText('Connections'));
+    rerender(
+      <PanelComponent
+        appearance={appearance([])}
+        collapsed={false}
+        machines={{ ...fleet, focused: 'local' }}
+      />,
+    );
+    expect(view.getByRole('banner').textContent).toBe('Connectionson notebook');
+    rerender(
+      <PanelComponent
+        appearance={appearance([])}
+        collapsed={false}
+        machines={{ ...fleet, list: [here], several: false, focused: 'local' }}
+      />,
+    );
+    expect(view.getByRole('banner').textContent).toBe('Connections');
   });
 });
