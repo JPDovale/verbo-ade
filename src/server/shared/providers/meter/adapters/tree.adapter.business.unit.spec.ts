@@ -1,5 +1,6 @@
 import { spawn, type ChildProcess } from 'node:child_process';
-import { totalmem } from 'node:os';
+import { statfsSync, statSync } from 'node:fs';
+import { tmpdir, totalmem } from 'node:os';
 import { afterEach, describe, expect, test } from 'vitest';
 import type { ProcessRow, ProcessTree } from '../../../../../shared/kernel/process-tree';
 import { fail, ok } from '../../../../../shared/kernel/result';
@@ -81,5 +82,28 @@ describe('TreeAdapter', () => {
     pause(600);
     const read = meter.load();
     expect(read.ok && read.value.cpu > 10).toBe(true);
+  });
+
+  test('[TREE-BUS-U06] the disk of a folder: the device, the size and the used and free that fit in it', async () => {
+    const folder = tmpdir();
+    const size = statfsSync(folder);
+    const read = await new TreeAdapter(table({ current: [] })).volume(folder);
+    expect(read.ok && read.value.device).toBe(statSync(folder).dev);
+    expect(read.ok && read.value.total).toBe(size.blocks * size.bsize);
+    expect(read.ok && read.value.used > 0).toBe(true);
+    expect(read.ok && read.value.used + read.value.free <= read.value.total).toBe(true);
+  });
+
+  test('[TREE-BUS-U07] a folder that does not exist has no disk: the error says why', async () => {
+    expect(await new TreeAdapter(table({ current: [] })).volume('/verbo-nao-existe')).toStrictEqual(
+      {
+        ok: false,
+        error: {
+          code: 'disk-unreadable',
+          message:
+            "Não deu para ler o disco de /verbo-nao-existe: ENOENT: no such file or directory, stat '/verbo-nao-existe'",
+        },
+      },
+    );
   });
 });

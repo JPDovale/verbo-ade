@@ -5518,8 +5518,26 @@
       },
       "level": "unit"
     },
+    "src/server/modules/machine/repositories/disk.repository.ts": {
+      "code": "DISK",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
     "src/server/modules/machine/repositories/limits.repository.ts": {
       "code": "MCLMR",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/server/modules/machine/services/disk.service.ts": {
+      "code": "DISK0",
       "categories": {
         "business": true,
         "validation": false,

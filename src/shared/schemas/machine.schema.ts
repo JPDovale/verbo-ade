@@ -2,13 +2,31 @@ import { z } from 'zod';
 import { storedFile } from '../kernel/stored';
 
 /**
+ * Um sistema de arquivos da máquina, em bytes: o da pasta privada (`private`: as worktrees, os
+ * sandboxes e as vagas de testes) ou o da raiz de dados dos contêineres (`containers`), quando ela
+ * está em outro. `used` é o ocupado (os blocos menos os livres), `free` o livre para quem usa e
+ * `total` o tamanho dele.
+ */
+export const machineVolumeSchema = z.strictObject({
+  kind: z.enum(['private', 'containers']),
+  used: z.number().nonnegative(),
+  free: z.number().nonnegative(),
+  total: z.number().positive(),
+});
+
+export type MachineVolume = z.infer<typeof machineVolumeSchema>;
+
+/**
  * O quanto a máquina do servidor gasta agora: a CPU de todos os núcleos (0 a 100, desde a leitura
- * anterior), quantos núcleos ela tem e a memória em uso e a total, em bytes.
+ * anterior), quantos núcleos ela tem e a memória em uso e a total, em bytes. `disk`, a última leitura
+ * dos sistemas de arquivos (de 5 em 5 minutos), o mais cheio primeiro; não vem antes da primeira
+ * leitura, sem como ler, nem de um servidor mais velho.
  */
 export const machineUsageSchema = z.strictObject({
   cpu: z.number().min(0).max(100),
   cores: z.number().int().positive(),
   memory: z.strictObject({ used: z.number().nonnegative(), total: z.number().positive() }),
+  disk: z.array(machineVolumeSchema).min(1).max(2).optional(),
 });
 
 export type MachineUsage = z.infer<typeof machineUsageSchema>;

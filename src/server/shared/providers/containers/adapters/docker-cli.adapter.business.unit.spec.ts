@@ -117,6 +117,21 @@ function callsOf(fake: string): string[] {
   return readFileSync(join(fake, 'calls'), 'utf8').trimEnd().split('\n').toSorted();
 }
 
+/**
+ * Um `docker` de mentira só para o `info`, numa pasta nova que passa a ser o PATH inteiro: anota os
+ * argumentos (em `calls`) e roda o corpo dado (o que ele escreve e como sai).
+ */
+function infoDocker(body: string): string {
+  const fake = folder();
+  writeFileSync(
+    join(fake, 'docker'),
+    `#!/bin/sh\nprintf '%s\\n' "$*" >> '${fake}/calls'\n${body}\n`,
+  );
+  chmodSync(join(fake, 'docker'), 0o755);
+  process.env.PATH = fake;
+  return fake;
+}
+
 describe('DockerCliAdapter', () => {
   test('[DOCKER-BUS-U01] isolate writes the routes in the folder and answers with the launcher first in the PATH and the folder', () => {
     const { repo, sidecar, launchers, written } = world(['email']);
@@ -566,5 +581,38 @@ describe('DockerCliAdapter', () => {
       '-d',
       'email',
     ]);
+  });
+
+  test('[DOCKER-BUS-U30] root says where the containers keep their data, as docker info says', async () => {
+    const fake = infoDocker("printf '/var/lib/docker\\n'");
+    expect(await adapterOf('/verbo/bin').root()).toStrictEqual({
+      ok: true,
+      value: '/var/lib/docker',
+    });
+    expect(callsOf(fake)).toStrictEqual(['info --format {{.DockerRootDir}}']);
+  });
+
+  test('[DOCKER-BUS-U31] without docker on the machine, root is null', async () => {
+    process.env.PATH = folder();
+    expect(await adapterOf('/verbo/bin').root()).toStrictEqual({ ok: true, value: null });
+  });
+
+  test('[DOCKER-BUS-U32] an empty or invalid answer, or a docker that fails, is the error', async () => {
+    const adapter = adapterOf('/verbo/bin');
+    infoDocker("printf ''");
+    expect(await adapter.root()).toStrictEqual({
+      ok: false,
+      error: { code: 'docker-failed', message: 'docker info: raiz inválida (vazia)' },
+    });
+    infoDocker("printf 'docker-root\\n'");
+    expect(await adapter.root()).toStrictEqual({
+      ok: false,
+      error: { code: 'docker-failed', message: 'docker info: raiz inválida (docker-root)' },
+    });
+    infoDocker("printf 'Cannot connect to the daemon' >&2; exit 1");
+    expect(await adapter.root()).toStrictEqual({
+      ok: false,
+      error: { code: 'docker-failed', message: 'docker info: Cannot connect to the daemon' },
+    });
   });
 });

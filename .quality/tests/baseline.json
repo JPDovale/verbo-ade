@@ -5717,6 +5717,38 @@
       "spec": "src/renderer/src/design-system/primitives/disclosure.primitive.business.unit.spec.tsx",
       "assertions": 3
     },
+    "DISK-BUS-U01": {
+      "spec": "src/server/modules/machine/repositories/disk.repository.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "DISK-BUS-U02": {
+      "spec": "src/server/modules/machine/repositories/disk.repository.business.unit.spec.ts",
+      "assertions": 2
+    },
+    "DISK0-BUS-U01": {
+      "spec": "src/server/modules/machine/services/disk.service.business.unit.spec.ts",
+      "assertions": 2
+    },
+    "DISK0-BUS-U02": {
+      "spec": "src/server/modules/machine/services/disk.service.business.unit.spec.ts",
+      "assertions": 2
+    },
+    "DISK0-BUS-U03": {
+      "spec": "src/server/modules/machine/services/disk.service.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "DISK0-BUS-U04": {
+      "spec": "src/server/modules/machine/services/disk.service.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "DISK0-BUS-U05": {
+      "spec": "src/server/modules/machine/services/disk.service.business.unit.spec.ts",
+      "assertions": 2
+    },
+    "DISK0-BUS-U06": {
+      "spec": "src/server/modules/machine/services/disk.service.business.unit.spec.ts",
+      "assertions": 2
+    },
     "DISP-BUS-U01": {
       "spec": "src/shared/kernel/dispatch.business.unit.spec.ts",
       "assertions": 2
@@ -5936,6 +5968,18 @@
     "DOCKER-BUS-U29": {
       "spec": "src/server/shared/providers/containers/adapters/docker-cli.adapter.business.unit.spec.ts",
       "assertions": 1
+    },
+    "DOCKER-BUS-U30": {
+      "spec": "src/server/shared/providers/containers/adapters/docker-cli.adapter.business.unit.spec.ts",
+      "assertions": 2
+    },
+    "DOCKER-BUS-U31": {
+      "spec": "src/server/shared/providers/containers/adapters/docker-cli.adapter.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "DOCKER-BUS-U32": {
+      "spec": "src/server/shared/providers/containers/adapters/docker-cli.adapter.business.unit.spec.ts",
+      "assertions": 3
     },
     "DOSSIE-BUS-U01": {
       "spec": "src/server/modules/chats/services/dossier.service.business.unit.spec.ts",
@@ -9405,6 +9449,10 @@
       "spec": "src/server/modules/machine/handlers/usage.handler.contract.unit.spec.ts",
       "assertions": 1
     },
+    "MCUSG-CTR-U03": {
+      "spec": "src/server/modules/machine/handlers/usage.handler.contract.unit.spec.ts",
+      "assertions": 1
+    },
     "MCUSG-VAL-U01": {
       "spec": "src/server/modules/machine/handlers/usage.handler.validation.unit.spec.ts",
       "assertions": 1
@@ -9420,6 +9468,10 @@
     "MCUSGS-BUS-U03": {
       "spec": "src/server/modules/machine/services/usage.service.business.unit.spec.ts",
       "assertions": 1
+    },
+    "MCUSGS-BUS-U04": {
+      "spec": "src/server/modules/machine/services/usage.service.business.unit.spec.ts",
+      "assertions": 2
     },
     "MEMBER-BUS-U01": {
       "spec": "src/renderer/src/modules/chats/components/member-ask.component.business.unit.spec.tsx",
@@ -17686,6 +17738,14 @@
       "assertions": 2
     },
     "TREE-BUS-U05": {
+      "spec": "src/server/shared/providers/meter/adapters/tree.adapter.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "TREE-BUS-U06": {
+      "spec": "src/server/shared/providers/meter/adapters/tree.adapter.business.unit.spec.ts",
+      "assertions": 4
+    },
+    "TREE-BUS-U07": {
       "spec": "src/server/shared/providers/meter/adapters/tree.adapter.business.unit.spec.ts",
       "assertions": 1
     },
