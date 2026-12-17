@@ -27,7 +27,7 @@ const broken = { code: 'io', message: 'disco cheio' };
 const created = { version: 1, id: 's1', name: 'maquina' };
 
 function lifecycle(hostname: string): FixedMock {
-  return new FixedMock({ version: '1.2.3', build: 'b1', hostname });
+  return new FixedMock({ version: '1.2.3', build: 'b1', hostname, releases: null, root: null });
 }
 
 describe('IdentityRepository', () => {

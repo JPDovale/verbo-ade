@@ -118,6 +118,15 @@
       },
       "level": "unit"
     },
+    "src/main/modules/remotes/handlers/align.handler.ts": {
+      "code": "ALIGN",
+      "categories": {
+        "business": true,
+        "validation": true,
+        "contract": true
+      },
+      "level": "unit"
+    },
     "src/main/modules/remotes/handlers/focus.handler.ts": {
       "code": "FOCUS",
       "categories": {
@@ -169,6 +178,15 @@
         "business": true,
         "validation": true,
         "contract": true
+      },
+      "level": "unit"
+    },
+    "src/main/modules/remotes/services/align.service.ts": {
+      "code": "ALIG0",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
       },
       "level": "unit"
     },
@@ -2694,6 +2712,15 @@
     },
     "src/renderer/src/modules/machines/components/remote.component.tsx": {
       "code": "REMO5",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/renderer/src/modules/machines/components/sync.component.tsx": {
+      "code": "SYNC0",
       "categories": {
         "business": true,
         "validation": false,
@@ -5419,8 +5446,26 @@
       },
       "level": "unit"
     },
+    "src/server/modules/host/handlers/upgrade.handler.ts": {
+      "code": "UPGRAD",
+      "categories": {
+        "business": true,
+        "validation": true,
+        "contract": true
+      },
+      "level": "unit"
+    },
     "src/server/modules/host/repositories/identity.repository.ts": {
       "code": "IDENTI",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/server/modules/host/repositories/upgrade.repository.ts": {
+      "code": "UPGR0",
       "categories": {
         "business": true,
         "validation": false,
@@ -5464,8 +5509,26 @@
       },
       "level": "unit"
     },
+    "src/server/modules/host/services/run.service.ts": {
+      "code": "RUN2",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
     "src/server/modules/host/services/serve.service.ts": {
       "code": "SERVE",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/server/modules/host/services/stage.service.ts": {
+      "code": "STAG0",
       "categories": {
         "business": true,
         "validation": false,
@@ -5484,6 +5547,15 @@
     },
     "src/server/modules/host/services/uninstall.service.ts": {
       "code": "UNINST",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/server/modules/host/services/upgrade.service.ts": {
+      "code": "UPGR1",
       "categories": {
         "business": true,
         "validation": false,

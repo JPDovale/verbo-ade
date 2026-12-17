@@ -749,4 +749,21 @@ describe('AppView', () => {
     ).toStrictEqual([{ machine: 'local' }]);
     expect(localStorage.getItem('verbo-ade.machine')).toBe('local');
   });
+
+  test('[SHAPPV-BUS-U24] with the machine in focus held by the sync of its version, a notice with the state of the sync takes the place of its windows; up to date, its work mounts again', async () => {
+    const main = fleetOf([HERE, FARM]);
+    const { container } = render(<AppView />);
+    const view = within(container);
+    fireEvent.click(await view.findByTitle('API'));
+    await view.findByText('Chat de lá');
+    const sync = { version: '0.1.0', received: null, total: null, reason: null };
+    main.world.machines = [HERE, { ...FARM, sync: { ...sync, state: 'waiting' } }];
+    act(() => main.bus.emit(remotesEvents.changed.channel, {}));
+    expect((await view.findByText('Fazenda is not on the version of this app')).tagName).toBe('P');
+    expect(view.queryByText('Chat de lá')).toBe(null);
+    main.world.machines = [HERE, { ...FARM, sync: { ...sync, state: 'current' } }];
+    act(() => main.bus.emit(remotesEvents.changed.channel, {}));
+    await view.findByText('Chat de lá');
+    expect(view.queryByText('Fazenda is not on the version of this app')).toBe(null);
+  });
 });

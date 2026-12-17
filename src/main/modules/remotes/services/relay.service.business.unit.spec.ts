@@ -3,6 +3,8 @@ import { fail, ok } from '../../../../shared/kernel/result';
 import type { MachineState } from '../../../shared/providers/fleet/fleet.provider';
 import { ScriptedMock as Fleet } from '../../../shared/providers/fleet/mocks/scripted.mock';
 import { RecordedMock as Ipc } from '../../../shared/providers/ipc/mocks/recorded.mock';
+import { InstantMock as Timer } from '../../../shared/providers/timer/mocks/instant.mock';
+import { AlignService } from './align.service';
 import { RelayService } from './relay.service';
 import { SyncService } from './sync.service';
 
@@ -21,7 +23,7 @@ const FAR: MachineState = { ...HERE, id: 'forja', name: 'Forja', local: false, f
 const FORJA = { id: 'forja', name: 'Forja', host: 'forja.local', user: null, port: null };
 
 function relay(fleet: Fleet, ipc = new Ipc()): RelayService {
-  return new RelayService(fleet, ipc, new SyncService(fleet));
+  return new RelayService(fleet, ipc, new SyncService(fleet), new AlignService(fleet, new Timer()));
 }
 
 describe('RelayService', () => {
@@ -185,5 +187,36 @@ describe('RelayService', () => {
       ok: false,
       error: { code: 'no-window', message: 'sem janela' },
     });
+  });
+
+  test('[RELA1-BUS-U11] a remote that comes in on another version is asked for the version of the interface, and each step of its sync is marked', async () => {
+    const older = { ...FAR, server: { id: 'srv', name: 'forja', version: '0.9.0', build: 'b0' } };
+    const downloading = {
+      version: '1.0.0',
+      phase: 'downloading',
+      received: 10,
+      total: 100,
+      error: null,
+    };
+    const fleet = new Fleet({
+      states: ok([HERE, older]),
+      replies: { 'forja host:upgrade': [ok(downloading)] },
+    });
+    const service = relay(fleet);
+    await service.execute('forja', 'host:restored', {});
+    expect(fleet.calls).toStrictEqual([['call', 'forja', 'host:upgrade', { version: '1.0.0' }]]);
+    await service.execute('forja', 'host:upgrading', { ...downloading, phase: 'installing' });
+    const step = { version: '1.0.0', received: 10, total: 100, reason: null };
+    expect(fleet.marks).toStrictEqual([
+      ['forja', { ...step, state: 'downloading' }],
+      ['forja', { ...step, state: 'syncing' }],
+    ]);
+  });
+
+  test('[RELA1-BUS-U12] the comeback of this machine aligns nothing', async () => {
+    const fleet = new Fleet({ states: ok([HERE, FAR]) });
+    await relay(fleet).execute('local', 'host:restored', {});
+    expect(fleet.marks).toStrictEqual([]);
+    expect(fleet.calls).toStrictEqual([['call', 'local', 'remotes:list', {}]]);
   });
 });
