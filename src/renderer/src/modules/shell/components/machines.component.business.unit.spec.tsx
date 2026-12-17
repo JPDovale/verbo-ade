@@ -341,4 +341,32 @@ describe('MachinesComponent', () => {
     ]);
     expect(within(container).getByRole('img', { name: 'GitHub' }).tagName).toBe('svg');
   });
+
+  test('[MACHIN-BUS-U09] with only the local machine, even with no room for the frame without the disk, it stays like that: there is no one to send to the popover', () => {
+    mainAnswering();
+    const fire = watching();
+    const read = new Map([['local', { usage: disked, jobs }]]);
+    const { container } = render(
+      <MachinesComponent
+        machines={{
+          ...machinesOf([local], {}),
+          gauges: { subscribe: () => () => {}, read: () => read },
+        }}
+      />,
+    );
+    const area = container.firstElementChild ?? container;
+    const inner = area.firstElementChild ?? area;
+    area.getBoundingClientRect = () => DOMRect.fromRect({ width: 200, height: 24 });
+    inner.getBoundingClientRect = () => DOMRect.fromRect({ width: 700, height: 24 });
+    fire();
+    inner.getBoundingClientRect = () => DOMRect.fromRect({ width: 600, height: 24 });
+    fire();
+    inner.getBoundingClientRect = () => DOMRect.fromRect({ width: 550, height: 24 });
+    fire();
+    inner.getBoundingClientRect = () => DOMRect.fromRect({ width: 500, height: 24 });
+    fire();
+    expect(buttonsOf(container)).toStrictEqual([
+      'Machine usage|CPU100%40%RAM8.0/8.0 GB2.0/8.0 GB991993',
+    ]);
+  });
 });

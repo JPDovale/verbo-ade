@@ -31,9 +31,10 @@ function percent(value: number): string {
   return `${String(Math.round(value))}%`;
 }
 
-/** O quanto de um volume está ocupado, em porcentagem. */
+/** O quanto de um volume está ocupado, em porcentagem, como o `Use%` do `df` (sem os reservados). */
 function fullness(volume: MachineVolume): number {
-  return (volume.used / volume.total) * 100;
+  const usable = volume.used + volume.free;
+  return usable > 0 ? (volume.used / usable) * 100 : 0;
 }
 
 /** O que o quadro mostra em cada passo do encolhimento (no popover, a em foco fica inteira). */

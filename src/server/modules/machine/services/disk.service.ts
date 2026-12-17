@@ -10,9 +10,13 @@ function volumeOf(kind: MachineVolume['kind'], { used, free, total }: Volume): M
   return { kind, used, free, total };
 }
 
-/** Quanto do volume está ocupado, de 0 a 1. */
+/**
+ * Quanto do volume está ocupado, de 0 a 1, como o `Use%` do `df`: do que quem usa pode ocupar (o
+ * ocupado mais o livre para quem usa, sem os blocos reservados).
+ */
 function fullness(volume: MachineVolume): number {
-  return volume.used / volume.total;
+  const usable = volume.used + volume.free;
+  return usable > 0 ? volume.used / usable : 0;
 }
 
 /**

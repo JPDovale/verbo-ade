@@ -38,12 +38,12 @@ export function Fit({ children, onFit }: FitProps): ReactElement {
     const outer = area.current;
     const inner = content.current;
     if (!outer || !inner || typeof ResizeObserver === 'undefined') return;
-    const spare = spareOf(outer);
+    // As vizinhas que crescem são lidas de novo a cada medida (uma pode ter entrado ou saído).
     const observer = new ResizeObserver(() => {
-      const room = spare.reduce((sum, sibling) => sum + widthOf(sibling), widthOf(outer));
+      const room = spareOf(outer).reduce((sum, sibling) => sum + widthOf(sibling), widthOf(outer));
       report.current(Math.round(room), Math.round(widthOf(inner)));
     });
-    [outer, inner, ...spare].forEach((element) => observer.observe(element));
+    [outer, inner, ...spareOf(outer)].forEach((element) => observer.observe(element));
     return () => observer.disconnect();
   }, []);
   return (

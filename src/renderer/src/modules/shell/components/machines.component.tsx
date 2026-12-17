@@ -62,7 +62,7 @@ export function MachinesComponent({ machines }: MachinesProps): ReactElement | n
   if (usage === null) return null;
   return (
     <Fit onFit={onFit}>
-      <MachineComponent {...local} step={step} usage={usage} />
+      <MachineComponent {...local} step={step === 'crowded' ? 'diskless' : step} usage={usage} />
     </Fit>
   );
 }
