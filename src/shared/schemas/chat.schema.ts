@@ -18,6 +18,12 @@ export const chatPathSchema = z
   .string()
   .regex(/^(?:attachments|outputs)\/[A-Za-z0-9._-]+$/, 'Um arquivo de attachments/ ou outputs/.');
 
+/**
+ * O que, num chat, espera a pessoa e marca a aba do contexto dele, do que mais pede ao que menos (é a
+ * ordem da prioridade): uma aprovação, uma resposta, ou o chat que terminou e não foi visto.
+ */
+export const chatAttentionSchema = z.enum(['approval', 'question', 'unread']);
+
 /** Os tipos de imagem que o chat aceita. */
 export const mediaTypeSchema = z.enum(['image/png', 'image/jpeg', 'image/gif', 'image/webp']);
 
@@ -308,6 +314,7 @@ const chatLinksFileSchema = z.strictObject({
 });
 
 export type Chat = z.infer<typeof chatSchema>;
+export type ChatAttention = z.infer<typeof chatAttentionSchema>;
 export type ChatEvent = z.infer<typeof chatEventSchema>;
 export type ImageInput = z.infer<typeof imageInputSchema>;
 export type MediaType = z.infer<typeof mediaTypeSchema>;

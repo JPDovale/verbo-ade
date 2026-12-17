@@ -25,6 +25,7 @@ import { SelectService as SelectTabService } from './modules/browser/services/se
 import { StateService as BrowserStateService } from './modules/browser/services/state.service';
 import { AlignHandler } from './modules/remotes/handlers/align.handler';
 import { FocusHandler } from './modules/remotes/handlers/focus.handler';
+import { MarksHandler } from './modules/remotes/handlers/marks.handler';
 import { OverviewHandler } from './modules/remotes/handlers/overview.handler';
 import { ProbeHandler } from './modules/remotes/handlers/probe.handler';
 import { ProjectsHandler } from './modules/remotes/handlers/projects.handler';
@@ -34,6 +35,7 @@ import { AlignService } from './modules/remotes/services/align.service';
 import { AnnounceService } from './modules/remotes/services/announce.service';
 import { DetailsService } from './modules/remotes/services/details.service';
 import { FocusService } from './modules/remotes/services/focus.service';
+import { MarksService } from './modules/remotes/services/marks.service';
 import { OverviewService } from './modules/remotes/services/overview.service';
 import { ProbeService } from './modules/remotes/services/probe.service';
 import { ProjectsService } from './modules/remotes/services/projects.service';
@@ -141,9 +143,10 @@ function localHandlers(project: string): Handler[] {
 /**
  * As máquinas no modo web, que não tem `ssh`: a frota é só a conexão local (a única máquina, sempre
  * em foco) e o túnel não existe, então testar um endereço, confiar numa chave e reconectar são
- * recusados; a lista de máquinas mostra só esta. As páginas são avisadas quando a conexão muda. Os
- * limites e as contas da máquina são relidos nos eventos dela, e o login das contas é conferido de
- * novo de 5 em 5 minutos, até `stop` abortar (este modo saindo).
+ * recusados; a lista de máquinas mostra só esta. As páginas são avisadas quando a conexão muda, e
+ * quando mudam as marcas das abas, relidas nos eventos da máquina. Os limites e as contas da máquina
+ * são relidos nos eventos dela, e o login das contas é conferido de novo de 5 em 5 minutos, até
+ * `stop` abortar (este modo saindo).
  */
 function machineHandlers(
   link: WebsocketAdapter,
@@ -161,11 +164,14 @@ function machineHandlers(
   const timer = new TimeoutAdapter();
   const details = new DetailsService(fleet, timer);
   const recheck = new RecheckService(fleet, details);
+  const marks = new MarksService(fleet, pages, new TimeoutAdapter());
   fleet.listen((machine, channel) => {
     details.execute({ machine, cause: channel });
+    marks.execute({ kind: 'event', machine, channel });
   });
   fleet.watch((change) => {
     announce.execute(change);
+    marks.execute({ kind: 'fleet' });
   });
   cycle({
     step: async () => {
@@ -186,6 +192,7 @@ function machineHandlers(
     new ReconnectHandler(new ReconnectService(fleet)),
     new AlignHandler(new AlignService(fleet, new TimeoutAdapter())),
     new ProjectsHandler(new ProjectsService(fleet)),
+    new MarksHandler(marks),
   ];
 }
 

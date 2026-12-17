@@ -22,12 +22,16 @@ import { useLibrary as useChats } from '../../chats/hooks/use-library.hook';
 import { useOpener, type Target } from '../../chats/hooks/use-opener.hook';
 import { useStatus, type Status } from '../../chats/hooks/use-status.hook';
 import { useTask } from '../../chats/hooks/use-task.hook';
-import type { Chat } from '../../../../../shared/schemas/chat.schema';
+import type { Chat, ChatAttention } from '../../../../../shared/schemas/chat.schema';
 import { DownComponent } from '../../machines/components/down.component';
 import { useFleet, type Fleet } from '../../machines/hooks/use-fleet.hook';
-import { ContextsComponent } from '../../projects/components/contexts.component';
+import { useMarks, type Marks } from '../../machines/hooks/use-marks.hook';
+import {
+  ContextsComponent,
+  type ContextsProps,
+} from '../../projects/components/contexts.component';
 import { PickerComponent } from '../../projects/components/picker.component';
-import { useContexts, type Contexts } from '../../projects/hooks/use-contexts.hook';
+import { useContexts } from '../../projects/hooks/use-contexts.hook';
 import { useElsewhere } from '../../projects/hooks/use-elsewhere.hook';
 import { usePicker } from '../../projects/hooks/use-picker.hook';
 import { usePicking, type Picking } from '../../projects/hooks/use-picking.hook';
@@ -67,24 +71,24 @@ function lookups(
   };
 }
 
-/** Os estados de um chat que marcam a aba do contexto dele, do que mais pede a pessoa ao que menos. */
-const URGENT: readonly Status[] = ['approval', 'question', 'unread'];
+/** O sinal de um estado que espera a pessoa (o mesmo dos chats), se algum. */
+function signOf(status: ChatAttention | undefined): ReactNode {
+  return status && <MarkComponent status={status} />;
+}
 
 /**
- * O sinal da aba de cada contexto na faixa: o estado mais urgente entre os chats dele (uma aprovação,
- * uma pergunta, um terminado sem ser visto); trabalhando não marca.
+ * Os sinais da faixa, do que espera a pessoa em cada máquina, como o processo principal apura (a em
+ * foco também): o de cada contexto da máquina em foco, o de cada contexto das outras e o de cada
+ * máquina, todos com o sinal dos chats.
  */
-function useMarks(contexts: Contexts): (key: string) => ReactNode {
-  const library = useChats();
-  const statuses = useStatus();
-  const listed = library.state.status === 'ready' ? library.state.chats : [];
-  return (key) => {
-    const status = URGENT.find((urgent) =>
-      listed.some(
-        (chat) => statuses(chat).status === urgent && contexts.ownerOf(chat.project) === key,
-      ),
-    );
-    return status && <MarkComponent status={status} />;
+function signsOf(
+  marks: Marks,
+  focused: string,
+): Pick<ContextsProps, 'markOf' | 'markOn' | 'machineMarkOf'> {
+  return {
+    markOf: (key) => signOf(marks.context(focused, key)),
+    markOn: (machine, key) => signOf(marks.context(machine, key)),
+    machineMarkOf: (machine) => signOf(marks.machine(machine)),
   };
 }
 
@@ -207,16 +211,16 @@ function useWorkplace(
     },
     machine,
   );
-  const markOf = useMarks(contexts);
+  const signs = signsOf(useMarks(), machine);
   return {
     place,
     desk,
     strip: (
       <ContextsComponent
+        {...signs}
         browsing={desk.browsing}
         contexts={contexts}
         machines={machines}
-        markOf={markOf}
         onManage={onManage}
         place={place}
       />
@@ -448,8 +452,9 @@ function Stage({ machines, appearance, collapsed, onToggle }: WorkProps): ReactE
   const { focused } = machines;
   const arrival = useArrival(machines.arriving);
   useElsewhere(machines.several ? machines.list.map((machine) => machine.id) : []);
+  const signs = signsOf(useMarks(), focused ?? LOCAL_MACHINE);
   const manage = (): void => machines.focus(LOCAL_MACHINE, { kind: 'manage' });
-  const strip = <ContextsComponent machines={machines} onManage={manage} />;
+  const strip = <ContextsComponent {...signs} machines={machines} onManage={manage} />;
   if (focused === undefined)
     return (
       <Bare arriving machines={machines} strip={strip}>

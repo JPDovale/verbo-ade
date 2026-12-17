@@ -21,6 +21,13 @@ export interface ContextsProps {
   readonly contexts?: Contexts | undefined;
   /** O sinal do estado mais urgente dos chats de um contexto (pela chave), se algum. */
   readonly markOf?: ((key: string) => ReactNode) | undefined;
+  /**
+   * O sinal do estado mais urgente dos chats de um contexto de uma máquina fora de foco (pela máquina
+   * e pela chave), se algum: o mesmo sinal que a aba teria com ela em foco.
+   */
+  readonly markOn?: ((machine: string, key: string) => ReactNode) | undefined;
+  /** O sinal do estado mais urgente entre os contextos de uma máquina (pelo id), se algum. */
+  readonly machineMarkOf?: ((machine: string) => ReactNode) | undefined;
   /** Os contextos em que um agente mexeu no navegador desde a última vez que a pessoa os abriu. */
   readonly browsing?: readonly string[] | undefined;
   /**
@@ -107,19 +114,21 @@ function Own({
 }
 
 /**
- * As abas de uma máquina que não está em foco: a Pessoal e os projetos abertos nela, só com o nome e
- * o ícone (da mesma largura que teriam em foco), e o + dela. Tocar numa troca o foco para a máquina e
- * escolhe aquele contexto lá (o +, pede a pasta de um projeto novo lá). Sem conexão, as abas ficam
- * apagadas e o toque leva às Configurações → Máquinas, onde se vê o que falta. Enquanto o foco vai
- * para ela, a aba do contexto pedido (`chosen`) fica destacada.
+ * As abas de uma máquina que não está em foco: a Pessoal e os projetos abertos nela, com o nome, o
+ * ícone e o sinal do que pede a pessoa em cada uma (da mesma largura que teriam em foco), e o + dela.
+ * Tocar numa troca o foco para a máquina e escolhe aquele contexto lá (o +, pede a pasta de um projeto
+ * novo lá). Sem conexão, as abas ficam apagadas e sem sinal, e o toque leva às Configurações →
+ * Máquinas, onde se vê o que falta. Enquanto o foco vai para ela, a aba do contexto pedido (`chosen`)
+ * fica destacada, sem sinal, como a atual da máquina em foco.
  */
 function Elsewhere({
   machine,
   projects,
   chosen,
+  markOn,
   onEnter,
   onManage,
-}: {
+}: Pick<ContextsProps, 'markOn'> & {
   readonly machine: Machine;
   readonly projects: readonly Project[];
   readonly chosen: string | undefined;
@@ -137,6 +146,7 @@ function Elsewhere({
           icon={project ? 'folder' : 'chats'}
           key={key}
           label={project?.name ?? wording.personal}
+          mark={reachable && key !== chosen && markOn?.(machine.id, key)}
           onPress={() => (reachable ? onEnter(machine.id, { kind: 'context', key }) : onManage())}
         />
       ))}
@@ -160,8 +170,9 @@ function Elsewhere({
  *
  * Com máquinas remotas ligadas, a faixa tem um grupo por máquina, na ordem delas, separados por uma
  * divisória: cada um começa com o nome da máquina e o ponto do estado da conexão, e traz as abas e o
- * + dela. O grupo da máquina em foco é o de sempre; os das outras mostram só o nome e o ícone de cada
- * contexto. Com só a máquina local, nada disso aparece. A faixa mantém a forma numa troca de máquina:
+ * + dela. O grupo da máquina em foco é o de sempre; os das outras mostram o nome, o ícone e o sinal de
+ * cada contexto, e o rótulo deles, ao lado do ponto, o sinal mais urgente da máquina (uma máquina sem
+ * conexão não mostra sinal nenhum). Com só a máquina local, nada disso aparece. A faixa mantém a forma numa troca de máquina:
  * toda aba tem a mesma largura em foco ou fora; durante a troca (sem `place`, a moldura entre uma
  * árvore e outra), todos os grupos são de fora, e o de destino fica destacado, com a aba pedida; e o
  * grupo que entra em foco mostra as abas que já mostrava até os projetos dele chegarem. Trocar só move
@@ -171,6 +182,8 @@ export function ContextsComponent({
   place,
   contexts,
   markOf,
+  markOn,
+  machineMarkOf,
   browsing,
   machines,
   onManage = () => {},
@@ -181,8 +194,10 @@ export function ContextsComponent({
       <Groups
         browsing={browsing}
         contexts={contexts}
+        machineMarkOf={machineMarkOf}
         machines={machines}
         markOf={markOf}
+        markOn={markOn}
         onManage={onManage}
         place={place}
       />
@@ -206,12 +221,15 @@ export function ContextsComponent({
  * (`Own`) ou as de fora (`Elsewhere`). Lê a listagem de cada máquina mostrada com abas: as de fora e,
  * com o lugar dela (a árvore dela está montada), a em foco, para as abas dela enquanto o lugar carrega;
  * a em foco sem lugar (sem conexão) não é lida. Durante a troca, o destino (`arriving`) fica
- * destacado, com a aba do contexto pedido.
+ * destacado, com a aba do contexto pedido. O rótulo de cada grupo não destacado (o de uma máquina fora
+ * de foco) leva, se ela está conectada, o sinal mais urgente dela.
  */
 function Groups({
   place,
   contexts,
   markOf,
+  markOn,
+  machineMarkOf,
   browsing,
   machines,
   onManage,
@@ -241,27 +259,37 @@ function Groups({
   );
   return (
     <Strip label={wording.contexts} variant="title">
-      {machines.list.map((machine, index) => (
-        <Fragment key={machine.id}>
-          <GroupLabel
-            active={machine.id === (machines.focused ?? machines.arriving)}
-            divided={index > 0}
-            label={machine.name}
-            mark={<Dot {...signal(machine.state)} />}
-          />
-          {machine.id === machines.focused ? (
-            own
-          ) : (
-            <Elsewhere
-              chosen={machine.id === machines.arriving ? chosen : undefined}
-              machine={machine}
-              onEnter={machines.focus}
-              onManage={onManage}
-              projects={elsewhere(machine.id) ?? []}
+      {machines.list.map((machine, index) => {
+        const active = machine.id === (machines.focused ?? machines.arriving);
+        const marked = !active && machine.state === 'connected' && machineMarkOf?.(machine.id);
+        return (
+          <Fragment key={machine.id}>
+            <GroupLabel
+              active={active}
+              divided={index > 0}
+              label={machine.name}
+              mark={
+                <>
+                  <Dot {...signal(machine.state)} />
+                  {marked}
+                </>
+              }
             />
-          )}
-        </Fragment>
-      ))}
+            {machine.id === machines.focused ? (
+              own
+            ) : (
+              <Elsewhere
+                chosen={machine.id === machines.arriving ? chosen : undefined}
+                machine={machine}
+                markOn={markOn}
+                onEnter={machines.focus}
+                onManage={onManage}
+                projects={elsewhere(machine.id) ?? []}
+              />
+            )}
+          </Fragment>
+        );
+      })}
     </Strip>
   );
 }

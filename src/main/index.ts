@@ -27,6 +27,7 @@ import { SelectService as SelectTabService } from './modules/browser/services/se
 import { StateService as BrowserStateService } from './modules/browser/services/state.service';
 import { AlignHandler } from './modules/remotes/handlers/align.handler';
 import { FocusHandler } from './modules/remotes/handlers/focus.handler';
+import { MarksHandler } from './modules/remotes/handlers/marks.handler';
 import { OverviewHandler } from './modules/remotes/handlers/overview.handler';
 import { ProbeHandler } from './modules/remotes/handlers/probe.handler';
 import { ProjectsHandler } from './modules/remotes/handlers/projects.handler';
@@ -36,6 +37,7 @@ import { AlignService } from './modules/remotes/services/align.service';
 import { AnnounceService } from './modules/remotes/services/announce.service';
 import { DetailsService } from './modules/remotes/services/details.service';
 import { FocusService } from './modules/remotes/services/focus.service';
+import { MarksService } from './modules/remotes/services/marks.service';
 import { OverviewService } from './modules/remotes/services/overview.service';
 import { ProbeService } from './modules/remotes/services/probe.service';
 import { ProjectsService } from './modules/remotes/services/projects.service';
@@ -298,7 +300,9 @@ interface Machines {
  * foco e os eventos. As janelas recebem os eventos da máquina em foco (e os de transcrição e da lista
  * de máquinas, que são sempre da local), e são avisadas quando o foco ou alguma conexão muda. A lista
  * das remotas é lida no servidor local quando a conexão com ele entra e quando ela muda. O servidor
- * sem interface de cada remota é mantido na versão deste app (em desenvolvimento, nenhum).
+ * sem interface de cada remota é mantido na versão deste app (em desenvolvimento, nenhum). As marcas
+ * das abas de cada máquina conectada (em foco ou não) são relidas nos eventos dela, que chegam todos
+ * aqui.
  */
 function machineHandlers(link: WebsocketAdapter, ipc: ElectronAdapter, secret: string): Machines {
   const known = join(secret, 'known_hosts');
@@ -317,12 +321,15 @@ function machineHandlers(link: WebsocketAdapter, ipc: ElectronAdapter, secret: s
   const announce = new AnnounceService(ipc);
   const timer = new TimeoutAdapter();
   const details = new DetailsService(fleet, timer);
+  const marks = new MarksService(fleet, ipc, new TimeoutAdapter());
   fleet.listen((machine, channel, data) => {
     void relay.execute(machine, channel, data);
     details.execute({ machine, cause: channel });
+    marks.execute({ kind: 'event', machine, channel });
   });
   fleet.watch((change) => {
     announce.execute(change);
+    marks.execute({ kind: 'fleet' });
   });
   const halt = new AbortController();
   recheckEvery(timer, new RecheckService(fleet, details), halt.signal);
@@ -335,6 +342,7 @@ function machineHandlers(link: WebsocketAdapter, ipc: ElectronAdapter, secret: s
       new ReconnectHandler(new ReconnectService(fleet)),
       new AlignHandler(align),
       new ProjectsHandler(new ProjectsService(fleet)),
+      new MarksHandler(marks),
     ],
     route: new RouteService(fleet),
     // A conferência do login para; as conexões primeiro (nenhuma tenta de novo), depois os
