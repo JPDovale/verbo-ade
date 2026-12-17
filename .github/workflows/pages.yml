@@ -1,0 +1,39 @@
+# Publica a página de apresentação (site/) no GitHub Pages. Roda quando ela muda na main (a branch
+# que recebe cada versão: a página no ar é a da última versão publicada) ou à mão. A página é um HTML
+# só, sem build: o workflow empacota a pasta e publica. O Pages do repositório tem de estar ligado
+# com a fonte "GitHub Actions" (Settings > Pages); o ambiente github-pages que ele cria só aceita
+# publicação a partir da main.
+name: pages
+
+on:
+  push:
+    branches: [main]
+    paths: [site/**, .github/workflows/pages.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# Uma publicação por vez, e a que começou termina: cancelada no meio, a página ficaria sem a versão
+# que já estava a caminho.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Publicar
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/configure-pages@v6
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: site
+      - id: deployment
+        uses: actions/deploy-pages@v5
