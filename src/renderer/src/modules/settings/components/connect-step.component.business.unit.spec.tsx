@@ -140,4 +140,15 @@ describe('ConnectStepComponent', () => {
     rerender(<ConnectStepComponent connect={typing.connect} />);
     expect(stepOf(container)).toBe(browserStep(codeEntry('', ' disabled=""')));
   });
+
+  test('[STDLGC-BUS-U10] a login by device shows the one-time code to type on the page, with no field to paste a code', () => {
+    const { container, view } = stepIn({ ...browser, userCode: 'ABCD-12345' });
+    expect(stepOf(container)).toBe(
+      browserStep(
+        '<p class="text-xs text-muted">Enter this code on the page:</p>' +
+          '<p class="text-base font-medium text-text font-mono">ABCD-12345</p>',
+      ),
+    );
+    expect(view.queryByLabelText('Code')).toBe(null);
+  });
 });

@@ -45,16 +45,17 @@ export interface Connections {
 
 /**
  * As conexões: as contas dos harnesses (cada uma com o segredo no cofre), os logins em andamento, os
- * MCPs e os harnesses desta máquina.
+ * MCPs e os harnesses desta máquina. Sem interface nesta máquina (`headless`), quem a usa é a interface
+ * de outra, e os logins não podem voltar pelo `localhost` daqui.
  */
-export function connections(base: Base): Assembled<Connections> {
+export function connections(base: Base, headless: boolean): Assembled<Connections> {
   const { documents, secrets } = base;
   const registry = new RegistryRepository(documents);
   const bindings = new BindingsRepository(documents);
   const mcps = new McpsRepository(secrets);
   const accounts = new AccountService(registry, secrets, documents, mcps);
   const logins = new LoginsRepository();
-  const [first, second] = harnesses(base.limits.longWait);
+  const [first, second] = harnesses(base.limits.longWait, headless);
   const runtimes = new RuntimeService(first, second);
   const status = new StatusService(accounts, runtimes, registry);
   return {

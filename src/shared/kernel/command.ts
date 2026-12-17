@@ -61,6 +61,8 @@ export interface SignInFlow {
   readonly url: string;
   /** Se o provedor pode mostrar um código para colar de volta (o Claude Code mostra; o Codex volta sozinho). */
   readonly needsCode: boolean;
+  /** O código de uso único que o CLI mostrou para a pessoa digitar na página (um login por dispositivo). */
+  readonly userCode?: string;
   /** Entrega ao CLI o código que o provedor mostrou. */
   readonly answer: (code: string) => void;
   /** Desiste do login (o CLI é encerrado). */
@@ -72,13 +74,28 @@ export interface SignInFlow {
 /** O caractere que abre as cores do terminal (ESC). */
 const ESCAPE = String.fromCharCode(27);
 
+/** Uma cor (ou outro comando) do terminal: o ESC, o colchete, os números e a letra que a fecha. */
+const TERMINAL_CODE = new RegExp(`${ESCAPE}\\[[0-9;]*[A-Za-z]`, 'g');
+
+/** A saída sem as cores do terminal: cada uma (e cada ESC solto) vira um espaço. */
+function plain(output: string): string {
+  return output.replace(TERMINAL_CODE, ' ').split(ESCAPE).join(' ');
+}
+
 /**
  * A primeira URL https já completa da saída: só conta quando algo (um espaço, uma quebra, uma cor
  * do terminal) a encerra, para não pegar meia URL que chegou partida. A do localhost é http e fica
  * de fora.
  */
 function firstUrl(output: string): string | undefined {
-  return /https:\/\/\S+(?=\s)/.exec(output.split(ESCAPE).join(' '))?.[0];
+  return /https:\/\/\S+(?=\s)/.exec(plain(output))?.[0];
+}
+
+/** O código de uso único da saída, já completo: só conta quando algo vem depois dele. */
+function wholeCode(output: string, pattern: RegExp): string | undefined {
+  const text = plain(output);
+  const found = pattern.exec(text);
+  return found && found.index + found[0].length < text.length ? found[0] : undefined;
 }
 
 /** Como rodar o login de um CLI: o programa, o ambiente da conta e o que o provedor faz no fim. */
@@ -88,6 +105,27 @@ export interface SignInCommand {
   /** A API key da conta, se ela usa uma (aí não há login). */
   readonly apiKey: string | undefined;
   readonly needsCode: boolean;
+  /**
+   * O código de uso único que o CLI mostra junto da URL (um login por dispositivo): como ele aparece
+   * na saída, sem as cores do terminal, e o prazo para ele aparecer (termina quando o prazo estoura;
+   * quem chama arma o timer e o desarma quando o login volta).
+   */
+  readonly userCode?: { readonly pattern: RegExp; readonly deadline: Promise<void> };
+}
+
+/** O que o CLI mostrou antes de o login seguir no navegador: a página e, se pedido, o código. */
+interface Shown {
+  readonly url: string;
+  readonly userCode: string | undefined;
+}
+
+/** A página e o código (quando há um padrão), se a saída já mostrou os dois. */
+function shownIn(output: string, pattern: RegExp | undefined): Shown | undefined {
+  const url = firstUrl(output);
+  if (url === undefined) return undefined;
+  if (pattern === undefined) return { url, userCode: undefined };
+  const userCode = wholeCode(output, pattern);
+  return userCode === undefined ? undefined : { url, userCode };
 }
 
 function failed(code: string, message: string): { ok: false; error: AppError } {
@@ -102,11 +140,12 @@ function reasonOf(output: CommandOutput): string {
 
 /**
  * Começa o login por assinatura de um CLI: devolve o fluxo assim que o CLI mostra a URL do provedor
- * (ou falha, se ele terminar antes). Recusado para quem usa API key.
+ * e, num login por dispositivo, o código de uso único (ou falha, se ele terminar antes ou se o código
+ * não vier no prazo; aí o CLI é encerrado). Recusado para quem usa API key.
  */
 export async function startSignIn(
   runner: CommandRunner,
-  { command, env, apiKey, needsCode }: SignInCommand,
+  { command, env, apiKey, needsCode, userCode }: SignInCommand,
 ): Promise<Result<SignInFlow, AppError>> {
   if (apiKey !== undefined)
     return failed('login-not-needed', 'Esta conta usa uma API key: não há login.');
@@ -120,24 +159,31 @@ export async function startSignIn(
       ? { ok: true, value: undefined }
       : failed('login-failed', `O login não terminou: ${reasonOf(exit.value)}`);
   });
-  const url = await new Promise<string | undefined>((resolve) => {
+  const pattern = userCode?.pattern;
+  const shown = await new Promise<Shown | 'ended' | 'expired'>((resolve) => {
     let seen = '';
     running.onOutput((text) => {
       seen += text;
-      const found = firstUrl(seen);
+      const found = shownIn(seen, pattern);
       if (found) resolve(found);
     });
-    void running.exit.then(() => resolve(firstUrl(`${seen}\n`)));
+    void running.exit.then(() => resolve(shownIn(`${seen}\n`, pattern) ?? 'ended'));
+    void userCode?.deadline.then(() => resolve('expired'));
   });
-  if (url === undefined) {
+  if (shown === 'expired') {
+    running.kill();
+    return failed('login-failed', 'O CLI não mostrou o código a tempo.');
+  }
+  if (shown === 'ended') {
     const ended = await done;
     return ended.ok ? failed('login-failed', 'O CLI terminou sem abrir o login.') : ended;
   }
   return {
     ok: true,
     value: {
-      url,
+      url: shown.url,
       needsCode,
+      ...(shown.userCode === undefined ? {} : { userCode: shown.userCode }),
       answer: (code) => running.write(`${code.trim()}\n`),
       cancel: () => running.kill(),
       done,

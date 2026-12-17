@@ -45,10 +45,18 @@ export const connectionsContract = defineContract('connections', {
   },
   add: { input: addInput, output: connectionSchema },
   remove: { input: byId, output: byId },
-  /** Começa o login por assinatura: a página do provedor (e se ele pode mostrar um código). */
+  /**
+   * Começa o login por assinatura: a página do provedor (e se ele pode mostrar um código). Num login
+   * por dispositivo (a interface é de outra máquina), também o código de uso único para digitar nela.
+   */
   login: {
     input: byId,
-    output: z.strictObject({ id: slugSchema, url: z.url(), needsCode: z.boolean() }),
+    output: z.strictObject({
+      id: slugSchema,
+      url: z.url(),
+      needsCode: z.boolean(),
+      userCode: z.string().min(1).optional(),
+    }),
   },
   /** O código que o provedor mostrou, de volta para o CLI. */
   answer: {
