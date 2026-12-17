@@ -17,9 +17,10 @@ function settle(): Promise<void> {
   });
 }
 
-const LIMITS = ok({ tests: 2, sandboxes: 3, commands: null });
+const LIMITS = ok({ tests: 2, sandboxes: 3, commands: 4 });
 const TESTS = ok({ running: 1, queued: 0 });
 const SANDBOXES = ok({ running: 0, queued: 2 });
+const COMMANDS = ok({ running: 1, queued: 3 });
 const CASA = { id: 'codex-casa', provider: 'codex', label: 'Casa', auth: 'subscription' };
 const LISTED = ok({ connections: [CASA] });
 const SIGNED = ok({ id: 'codex-casa', signedIn: true, detail: 'Conectada.' });
@@ -32,6 +33,9 @@ const JOBS = {
   tests: { limit: 2, occupancy: { running: 1, queued: 0 } },
   sandboxes: { limit: 3, occupancy: { running: 0, queued: 2 } },
 };
+
+/** Os limites lidos com a fila de comandos, como a entrada da conexão e a amostra os leem. */
+const ALL_JOBS = { ...JOBS, commands: { limit: 4, occupancy: { running: 1, queued: 3 } } };
 
 /** A conta de provedor com o login dado (`null`, conferindo). */
 function casa(status: { signedIn: boolean; detail: string } | null) {
@@ -47,6 +51,7 @@ function forja(replies: NonNullable<FleetScript['replies']> = {}): Fleet {
       'forja machine:limits': [LIMITS, LIMITS],
       'forja tests:occupancy': [TESTS, TESTS],
       'forja sandboxes:occupancy': [SANDBOXES, SANDBOXES],
+      'forja commands:occupancy': [COMMANDS, COMMANDS],
       'forja connections:list': [LISTED, LISTED],
       'forja connections:status': [SIGNED, SIGNED],
       'forja code-host:describe': [HOST, HOST],
@@ -114,7 +119,7 @@ describe('DetailsService', () => {
     expect(details.execute({ machine: 'forja', cause: 'host:restored' })).toStrictEqual({});
     await settle();
     expect(details.execute({ machine: 'forja', cause: 'none' })).toStrictEqual({
-      jobs: JOBS,
+      jobs: ALL_JOBS,
       accounts: [casa({ signedIn: true, detail: 'Conectada.' }), ANA],
     });
   });
@@ -130,10 +135,11 @@ describe('DetailsService', () => {
       on('machine:limits'),
       on('tests:occupancy'),
       on('sandboxes:occupancy'),
+      on('commands:occupancy'),
       ...ACCOUNT_CALLS,
     ]);
     expect(details.execute({ machine: 'forja', cause: 'sample' })).toStrictEqual({
-      jobs: JOBS,
+      jobs: ALL_JOBS,
       accounts: [casa({ signedIn: true, detail: 'Conectada.' }), ANA],
     });
   });
@@ -192,7 +198,7 @@ describe('DetailsService', () => {
     details.execute({ machine: 'forja', cause: 'host:restored' });
     await settle();
     expect(details.execute({ machine: 'forja', cause: 'none' })).toStrictEqual({
-      jobs: { ...JOBS, tests: { limit: 2, occupancy: null } },
+      jobs: { ...ALL_JOBS, tests: { limit: 2, occupancy: null } },
       accounts: [casa({ signedIn: true, detail: 'Conectada.' })],
     });
   });
@@ -203,6 +209,7 @@ describe('DetailsService', () => {
         'forja machine:limits': missing('machine:limits'),
         'forja tests:occupancy': missing('tests:occupancy'),
         'forja sandboxes:occupancy': missing('sandboxes:occupancy'),
+        'forja commands:occupancy': missing('commands:occupancy'),
         'forja code-host:describe': missing('code-host:describe'),
       }),
       new EndlessMock([5_000]),
@@ -279,6 +286,7 @@ describe('DetailsService', () => {
       'forja machine:limits': missing('machine:limits'),
       'forja tests:occupancy': missing('tests:occupancy'),
       'forja sandboxes:occupancy': missing('sandboxes:occupancy'),
+      'forja commands:occupancy': missing('commands:occupancy'),
       'forja connections:list': missing('connections:list'),
       'forja code-host:describe': missing('code-host:describe'),
       'forja code-host:list': missing('code-host:list'),
@@ -291,7 +299,7 @@ describe('DetailsService', () => {
     const sampled = fleet.calls.length;
     details.execute({ machine: 'forja', cause: 'host:restored' });
     await settle();
-    expect([sampled, fleet.calls.length]).toStrictEqual([6, 12]);
+    expect([sampled, fleet.calls.length]).toStrictEqual([7, 14]);
     expect(details.execute({ machine: 'forja', cause: 'sample' })).toStrictEqual({});
   });
 
@@ -309,5 +317,62 @@ describe('DetailsService', () => {
       },
     });
     expect(details.execute({ machine: 'forja', cause: 'none' })).toStrictEqual({});
+  });
+
+  test('[DETAIL-BUS-U14] a change of the command queue rereads only its occupancy, and its limit comes from the limits of the machine', async () => {
+    const fleet = forja();
+    const details = new DetailsService(fleet, new EndlessMock([5_000]));
+    details.execute({ machine: 'forja', cause: 'commands:changed' });
+    await settle();
+    const alone = details.execute({ machine: 'forja', cause: 'none' });
+    details.execute({ machine: 'forja', cause: 'machine:changed' });
+    await settle();
+    expect(fleet.calls).toStrictEqual([on('commands:occupancy'), on('machine:limits')]);
+    expect(alone).toStrictEqual({
+      jobs: {
+        tests: { limit: null, occupancy: null },
+        sandboxes: { limit: null, occupancy: null },
+        commands: { limit: null, occupancy: { running: 1, queued: 3 } },
+      },
+    });
+    expect(details.execute({ machine: 'forja', cause: 'none' })).toStrictEqual({
+      jobs: {
+        tests: { limit: 2, occupancy: null },
+        sandboxes: { limit: 3, occupancy: null },
+        commands: { limit: 4, occupancy: { running: 1, queued: 3 } },
+      },
+    });
+  });
+
+  test('[DETAIL-BUS-U15] a server without the occupancy of the commands leaves only it out, and the sample does not ask it again', async () => {
+    const fleet = forja({ 'forja commands:occupancy': missing('commands:occupancy') });
+    const details = new DetailsService(fleet, new EndlessMock([5_000]));
+    details.execute({ machine: 'forja', cause: 'sample' });
+    await settle();
+    details.execute({ machine: 'forja', cause: 'sample' });
+    await settle();
+    expect(fleet.calls).toStrictEqual([
+      on('machine:limits'),
+      on('tests:occupancy'),
+      on('sandboxes:occupancy'),
+      on('commands:occupancy'),
+      ...ACCOUNT_CALLS,
+    ]);
+    expect(details.execute({ machine: 'forja', cause: 'none' })).toStrictEqual({
+      jobs: JOBS,
+      accounts: [casa({ signedIn: true, detail: 'Conectada.' }), ANA],
+    });
+  });
+
+  test('[DETAIL-BUS-U16] past the deadline the command queue is left without a reading, and it is not asked again before the last question answers', async () => {
+    const fleet = new Fleet({ silent: ['forja commands:occupancy'] });
+    const timer = new InstantMock();
+    const details = new DetailsService(fleet, timer);
+    expect(details.execute({ machine: 'forja', cause: 'commands:changed' })).toStrictEqual({});
+    await settle();
+    expect(details.execute({ machine: 'forja', cause: 'commands:changed' })).toStrictEqual({});
+    await settle();
+    expect(fleet.calls).toStrictEqual([on('commands:occupancy')]);
+    expect(timer.sleeps).toStrictEqual([5_000]);
   });
 });
