@@ -70,9 +70,9 @@ describe('StatusBarComponent', () => {
     const { container } = render(<StatusBarComponent />);
     const view = within(container);
     const limits = await view.findByRole('button', {
-      name: 'Machine limits: tests 2 of 2 in use, sandboxes 1 in use · No limit, commands 0 of 4 in use',
+      name: 'Machine limits: commands 0 of 4 in use',
     });
-    expect(limits.textContent).toBe('99/22/299199/40/4');
+    expect(limits.textContent).toBe('99/40/4');
     const machine = await view.findByRole('button', { name: 'Machine usage' });
     const bar = container.firstElementChild;
     expect(bar?.children[0]?.className).toBe('flex-1');
@@ -99,8 +99,8 @@ describe('StatusBarComponent', () => {
       server,
     } as const;
     const read = new Map([
-      ['local', usage],
-      ['fazenda', usage],
+      ['local', { usage }],
+      ['fazenda', { usage }],
     ]);
     const { container } = render(
       <StatusBarComponent
@@ -116,10 +116,10 @@ describe('StatusBarComponent', () => {
     await act(() => Promise.resolve());
     const view = within(container);
     expect(view.getByRole('button', { name: 'Usage of notebook' }).textContent).toBe(
-      'notebookCPU100%40%RAM8.0/8.0 GB2.0/8.0 GB',
+      'ConnectednotebookCPU100%40%RAM8.0/8.0 GB2.0/8.0 GB',
     );
     expect(view.getByRole('button', { name: 'Usage of Fazenda' }).textContent).toBe(
-      'FazendaCPU100%40%RAM8.0/8.0 GB2.0/8.0 GB',
+      'ConnectedFazendaCPU100%40%RAM8.0/8.0 GB2.0/8.0 GB',
     );
     expect(calls.filter((channel) => channel === 'machine:usage')).toStrictEqual([]);
   });

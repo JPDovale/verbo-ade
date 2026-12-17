@@ -1,7 +1,8 @@
 import { z } from 'zod';
 import { storedFile } from '../kernel/stored';
 import { slugSchema } from './agent.schema';
-import { machineUsageSchema } from './machine.schema';
+import { providerSchema } from './connection.schema';
+import { machineOccupancySchema, machineUsageSchema } from './machine.schema';
 import { serverInfoSchema } from './wire.schema';
 
 /** O id da máquina onde a interface roda (o servidor do socket local): nenhuma remota o usa. */
@@ -86,6 +87,42 @@ const remoteStateSchema = z.enum([
 
 export type RemoteState = z.infer<typeof remoteStateSchema>;
 
+/** Um limite da máquina: o número (`null`, sem limite) e a ocupação dele (`null`, sem leitura). */
+const machineJobSchema = z.strictObject({
+  limit: z.number().int().positive().nullable(),
+  occupancy: machineOccupancySchema.nullable(),
+});
+
+/** Os limites de testes e de sandboxes de uma máquina, com a ocupação de cada um, somando os projetos. */
+const machineJobsSchema = z.strictObject({
+  tests: machineJobSchema,
+  sandboxes: machineJobSchema,
+});
+
+export type MachineJobs = z.infer<typeof machineJobsSchema>;
+
+/**
+ * Uma conta conectada numa máquina: a de um provedor de agentes (com o status do login: `null`
+ * enquanto ele é conferido) ou a da hospedagem do código (sempre com o login de quem entrou).
+ */
+const machineAccountSchema = z.discriminatedUnion('kind', [
+  z.strictObject({
+    kind: z.literal('provider'),
+    id: slugSchema,
+    provider: providerSchema,
+    label: z.string().min(1),
+    status: z.strictObject({ signedIn: z.boolean(), detail: z.string() }).nullable(),
+  }),
+  z.strictObject({
+    kind: z.literal('code-host'),
+    id: slugSchema,
+    host: slugSchema,
+    login: z.string().min(1),
+  }),
+]);
+
+export type MachineAccount = z.infer<typeof machineAccountSchema>;
+
 /**
  * Como o servidor de uma máquina está com a versão da interface (`version`):
  * - `current`: na mesma versão (a local é sempre `current`);
@@ -133,7 +170,8 @@ export const SYNC_BLOCKING: ReadonlySet<SyncState> = new Set([
  * remotas. `address` é o endereço por extenso (`usuario@maquina:porta`; `null` na local), `server`
  * quem respondeu lá, `usage` a CPU e a memória dela agora (`null` sem conexão) e `focused` se é a
  * máquina do contexto escolhido (a que recebe as chamadas da interface). `sync` diz como o servidor
- * dela está com a versão da interface (sem ele, como `current`).
+ * dela está com a versão da interface (sem ele, como `current`). Conectada, `jobs` e `accounts`
+ * trazem os limites e as contas dela, quando já foram lidos.
  */
 export const machineViewSchema = z.strictObject({
   id: z.string().min(1),
@@ -147,6 +185,10 @@ export const machineViewSchema = z.strictObject({
   usage: machineUsageSchema.nullable(),
   focused: z.boolean(),
   sync: machineSyncSchema.optional(),
+  /** Os limites de testes e de sandboxes, com a ocupação (sem leitura, ou desconectada, não vem). */
+  jobs: machineJobsSchema.optional(),
+  /** As contas conectadas nela (sem leitura, ou desconectada, não vem). */
+  accounts: z.array(machineAccountSchema).optional(),
 });
 
 export type MachineView = z.infer<typeof machineViewSchema>;

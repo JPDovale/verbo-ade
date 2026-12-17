@@ -14,6 +14,7 @@ import { AccountsRepository } from '../repositories/accounts.repository';
 import { FlowsRepository } from '../repositories/flows.repository';
 import { FinishService } from './finish.service';
 import { LoginService } from './login.service';
+import { RecordedMock as TransportMock } from '../../../shared/providers/transport/mocks/recorded.mock';
 
 /** Um login que terminou bem. */
 const DONE: Result<void, AppError> = { ok: true, value: undefined };
@@ -38,7 +39,9 @@ async function world(script: CodeHostScript, id?: string) {
   const github = new ScriptedMock(script);
   const flows = new FlowsRepository();
   await new LoginService(accounts, github, flows, new FixedMock()).execute(id);
-  return { dir, accounts, github, flows, finish: new FinishService(flows, github, accounts) };
+  const transport = new TransportMock();
+  const finish = new FinishService(flows, github, accounts, transport);
+  return { dir, accounts, github, flows, finish, transport };
 }
 
 describe('FinishService (github)', () => {
@@ -105,5 +108,15 @@ describe('FinishService (github)', () => {
       ok: false,
       error: { code: 'no-login', message: 'Nenhum login do GitHub em andamento nesta conta.' },
     });
+  });
+
+  test('[GHFINI-BUS-U05] a login that ends well tells the clients once; one that fails, or none, tells nothing', async () => {
+    const good = await world({ done: DONE, whoami: ok('bia') });
+    const bad = await world({ done: fail({ code: 'login-failed', message: 'expirou' }) });
+    await good.finish.execute('github-t1');
+    await good.finish.execute('github-t1');
+    await bad.finish.execute('github-t1');
+    expect(good.transport.published).toStrictEqual([{ name: 'code-host:changed', data: {} }]);
+    expect(bad.transport.published).toStrictEqual([]);
   });
 });

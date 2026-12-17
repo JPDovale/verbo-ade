@@ -5,6 +5,7 @@ import { ScriptedMock as Fleet } from '../../../shared/providers/fleet/mocks/scr
 import { InstantMock } from '../../../shared/providers/timer/mocks/instant.mock';
 import { OverviewService } from '../services/overview.service';
 import { OverviewHandler } from './overview.handler';
+import { DetailsService } from '../services/details.service';
 
 const HERE: MachineState = {
   id: 'local',
@@ -31,7 +32,13 @@ const FAR: MachineState = {
 const USAGE = { cpu: 12.5, cores: 8, memory: { used: 4_000, total: 16_000 } };
 
 function handler(fleet: Fleet): OverviewHandler {
-  return new OverviewHandler(new OverviewService(fleet, new InstantMock()));
+  return new OverviewHandler(
+    new OverviewService(
+      fleet,
+      new InstantMock(),
+      new DetailsService(new Fleet(), new InstantMock()),
+    ),
+  );
 }
 
 describe('OverviewHandler', () => {

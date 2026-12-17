@@ -84,4 +84,9 @@ export abstract class ContainersProvider {
     folder: string,
     services: readonly string[],
   ): Promise<Result<readonly string[], AppError>>;
+  /**
+   * A pasta onde os contêineres desta máquina guardam os dados (as imagens e os volumes), com prazo;
+   * `null` quando a máquina não tem como rodar contêineres.
+   */
+  abstract root(): Promise<Result<string | null, AppError>>;
 }

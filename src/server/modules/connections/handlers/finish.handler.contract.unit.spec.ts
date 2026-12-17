@@ -17,6 +17,7 @@ import { RuntimeService } from '../services/runtime.service';
 import { StatusService } from '../services/status.service';
 import { FinishHandler } from './finish.handler';
 import { McpsRepository } from '../repositories/mcps.repository';
+import { RecordedMock as TransportMock } from '../../../shared/providers/transport/mocks/recorded.mock';
 
 /** Os nomes das contas, para quando o provedor diz o e-mail (os roteiros aqui não dizem). */
 const NAMES = new RegistryRepository(new FsAdapter(tmpdir()));
@@ -77,6 +78,7 @@ function handler(): FinishHandler {
         new RuntimeService(claude, new HarnessMock({ harness: 'codex' })),
         NAMES,
       ),
+      new TransportMock(),
     ),
   );
 }

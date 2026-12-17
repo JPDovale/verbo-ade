@@ -55,4 +55,16 @@ describe('Popover', () => {
     fireEvent.pointerLeave(root);
     expect(within(container).queryByText('detalhes')).toBe(null);
   });
+
+  test('[POPOVR-BUS-U04] the wide panel holds longer lines (the details of a machine)', () => {
+    const { container } = render(
+      <Popover label="Uso de Forja" trigger={<span>F</span>} width="wide">
+        <span>detalhes</span>
+      </Popover>,
+    );
+    fireEvent.click(within(container).getByRole('button', { name: 'Uso de Forja' }));
+    expect(within(container).getByText('detalhes').parentElement?.className).toBe(
+      'flex w-80 flex-col gap-3 rounded-xl border border-line bg-canvas p-3',
+    );
+  });
 });

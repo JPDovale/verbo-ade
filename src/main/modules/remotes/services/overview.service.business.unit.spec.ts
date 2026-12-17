@@ -2,8 +2,10 @@ import { describe, expect, test } from 'vitest';
 import { fail, ok } from '../../../../shared/kernel/result';
 import type { MachineState } from '../../../shared/providers/fleet/fleet.provider';
 import { ScriptedMock as Fleet } from '../../../shared/providers/fleet/mocks/scripted.mock';
+import { EndlessMock } from '../../../shared/providers/timer/mocks/endless.mock';
 import { InstantMock } from '../../../shared/providers/timer/mocks/instant.mock';
 import { OverviewService } from './overview.service';
+import { DetailsService } from './details.service';
 
 const HERE: MachineState = {
   id: 'local',
@@ -37,7 +39,32 @@ const DOWN: MachineState = {
 };
 
 const USAGE = { cpu: 12.5, cores: 8, memory: { used: 4_000, total: 16_000 } };
+const DISK = [{ kind: 'private', used: 30, free: 70, total: 100 }] as const;
 const BUSY = { cpu: 97, cores: 64, memory: { used: 90_000, total: 128_000 } };
+
+/** Deixa rodar tudo o que já está na fila das promessas (sem esperar tempo nenhum). */
+function settle(): Promise<void> {
+  return new Promise<void>((done) => {
+    setImmediate(() => {
+      done();
+    });
+  });
+}
+
+/** O que a forja diz dos limites, da ocupação e das contas dela. */
+const FORJA_DETAILS = {
+  'forja machine:limits': [ok({ tests: 2, sandboxes: null, commands: 4 })],
+  'forja tests:occupancy': [ok({ running: 1, queued: 3 })],
+  'forja sandboxes:occupancy': [ok({ running: 2, queued: 0 })],
+  'forja connections:list': [
+    ok({
+      connections: [{ id: 'codex-casa', provider: 'codex', label: 'Casa', auth: 'subscription' }],
+    }),
+  ],
+  'forja connections:status': [ok({ id: 'codex-casa', signedIn: true, detail: 'Conectada.' })],
+  'forja code-host:describe': [ok({ id: 'github', label: 'GitHub', mcp: null })],
+  'forja code-host:list': [ok({ accounts: [{ id: 'github-t1', login: 'ana' }] })],
+};
 
 describe('OverviewService', () => {
   test('[OVER0-BUS-U01] each connected machine says its usage, the local first', async () => {
@@ -46,7 +73,13 @@ describe('OverviewService', () => {
       replies: { 'local machine:usage': [ok(USAGE)], 'forja machine:usage': [ok(BUSY)] },
     });
     const timer = new InstantMock();
-    expect(await new OverviewService(fleet, timer).execute()).toStrictEqual({
+    expect(
+      await new OverviewService(
+        fleet,
+        timer,
+        new DetailsService(new Fleet(), new InstantMock()),
+      ).execute(),
+    ).toStrictEqual({
       ok: true,
       value: {
         machines: [
@@ -67,7 +100,13 @@ describe('OverviewService', () => {
       states: ok([HERE, DOWN]),
       replies: { 'local machine:usage': [ok(USAGE)] },
     });
-    expect(await new OverviewService(fleet, new InstantMock()).execute()).toStrictEqual({
+    expect(
+      await new OverviewService(
+        fleet,
+        new InstantMock(),
+        new DetailsService(new Fleet(), new InstantMock()),
+      ).execute(),
+    ).toStrictEqual({
       ok: true,
       value: {
         machines: [
@@ -87,7 +126,13 @@ describe('OverviewService', () => {
         'forja machine:usage': [fail({ code: 'server-offline', message: 'caiu' })],
       },
     });
-    expect(await new OverviewService(fleet, new InstantMock()).execute()).toStrictEqual({
+    expect(
+      await new OverviewService(
+        fleet,
+        new InstantMock(),
+        new DetailsService(new Fleet(), new InstantMock()),
+      ).execute(),
+    ).toStrictEqual({
       ok: true,
       value: {
         machines: [
@@ -104,7 +149,13 @@ describe('OverviewService', () => {
       replies: { 'local machine:usage': [ok(USAGE)] },
       silent: ['forja machine:usage'],
     });
-    expect(await new OverviewService(fleet, new InstantMock()).execute()).toStrictEqual({
+    expect(
+      await new OverviewService(
+        fleet,
+        new InstantMock(),
+        new DetailsService(new Fleet(), new InstantMock()),
+      ).execute(),
+    ).toStrictEqual({
       ok: true,
       value: {
         machines: [
@@ -121,7 +172,11 @@ describe('OverviewService', () => {
       replies: { 'local machine:usage': [ok(USAGE), ok(BUSY), ok(USAGE)] },
       silent: ['forja machine:usage'],
     });
-    const overview = new OverviewService(fleet, new InstantMock());
+    const overview = new OverviewService(
+      fleet,
+      new InstantMock(),
+      new DetailsService(new Fleet(), new InstantMock()),
+    );
     await overview.execute();
     await overview.execute();
     expect(await overview.execute()).toStrictEqual({
@@ -149,7 +204,11 @@ describe('OverviewService', () => {
         'forja machine:usage': [fail({ code: 'server-offline', message: 'caiu' }), ok(BUSY)],
       },
     });
-    const overview = new OverviewService(fleet, new InstantMock());
+    const overview = new OverviewService(
+      fleet,
+      new InstantMock(),
+      new DetailsService(new Fleet(), new InstantMock()),
+    );
     await overview.execute();
     expect(await overview.execute()).toStrictEqual({
       ok: true,
@@ -170,7 +229,13 @@ describe('OverviewService', () => {
         'forja machine:usage': [ok({ ...BUSY, gpu: 3 })],
       },
     });
-    expect(await new OverviewService(fleet, new InstantMock()).execute()).toStrictEqual({
+    expect(
+      await new OverviewService(
+        fleet,
+        new InstantMock(),
+        new DetailsService(new Fleet(), new InstantMock()),
+      ).execute(),
+    ).toStrictEqual({
       ok: true,
       value: {
         machines: [
@@ -183,14 +248,90 @@ describe('OverviewService', () => {
 
   test('[OVER0-BUS-U06] a fleet that cannot say its machines fails the overview', async () => {
     const fleet = new Fleet({ states: fail({ code: 'boom', message: 'b' }) });
-    expect(await new OverviewService(fleet, new InstantMock()).execute()).toStrictEqual({
+    expect(
+      await new OverviewService(
+        fleet,
+        new InstantMock(),
+        new DetailsService(new Fleet(), new InstantMock()),
+      ).execute(),
+    ).toStrictEqual({
       ok: false,
       error: { code: 'boom', message: 'b' },
     });
     expect(fleet.calls).toStrictEqual([]);
   });
 
-  test('[OVER0-BUS-U09] each machine comes with how its server is with the version of the interface', async () => {
+  test('[OVER0-BUS-U09] a connected machine comes with its limits and accounts once read; one out of the air comes without them', async () => {
+    const fleet = new Fleet({
+      states: ok([HERE, FAR, DOWN]),
+      replies: {
+        'local machine:usage': [ok(USAGE), ok(USAGE)],
+        'forja machine:usage': [ok(BUSY), ok(BUSY)],
+        ...FORJA_DETAILS,
+      },
+    });
+    const overview = new OverviewService(
+      fleet,
+      new InstantMock(),
+      new DetailsService(fleet, new EndlessMock([5_000])),
+    );
+    await overview.execute();
+    await settle();
+    expect(await overview.execute()).toStrictEqual({
+      ok: true,
+      value: {
+        machines: [
+          { ...HERE, usage: USAGE },
+          {
+            ...FAR,
+            usage: BUSY,
+            jobs: {
+              tests: { limit: 2, occupancy: { running: 1, queued: 3 } },
+              sandboxes: { limit: null, occupancy: { running: 2, queued: 0 } },
+            },
+            accounts: [
+              {
+                kind: 'provider',
+                id: 'codex-casa',
+                provider: 'codex',
+                label: 'Casa',
+                status: { signedIn: true, detail: 'Conectada.' },
+              },
+              { kind: 'code-host', id: 'github-t1', host: 'github', login: 'ana' },
+            ],
+          },
+          { ...DOWN, usage: null },
+        ],
+      },
+    });
+  });
+
+  test('[OVER0-BUS-U10] the usage of an older server, without the disks, comes without them; a newer one brings them', async () => {
+    const fleet = new Fleet({
+      states: ok([HERE, FAR]),
+      replies: {
+        'local machine:usage': [ok({ ...USAGE, disk: DISK })],
+        'forja machine:usage': [ok(BUSY)],
+      },
+    });
+    expect(
+      await new OverviewService(
+        fleet,
+        new InstantMock(),
+        new DetailsService(new Fleet(), new EndlessMock([5_000])),
+      ).execute(),
+    ).toStrictEqual({
+      ok: true,
+      value: {
+        machines: [
+          { ...HERE, usage: { ...USAGE, disk: [...DISK] } },
+          { ...FAR, usage: BUSY },
+        ],
+      },
+    });
+  });
+
+  test('[OVER0-BUS-U11] each machine comes with how its server is with the version of the interface', async () => {
     const waiting = {
       state: 'waiting',
       version: '1.1.0',
@@ -206,7 +347,13 @@ describe('OverviewService', () => {
       ]),
       replies: { 'local machine:usage': [ok(USAGE)], 'forja machine:usage': [ok(BUSY)] },
     });
-    expect(await new OverviewService(fleet, new InstantMock()).execute()).toStrictEqual(
+    expect(
+      await new OverviewService(
+        fleet,
+        new InstantMock(),
+        new DetailsService(new Fleet(), new EndlessMock([5_000])),
+      ).execute(),
+    ).toStrictEqual(
       ok({
         machines: [
           { ...HERE, sync: current, usage: USAGE },

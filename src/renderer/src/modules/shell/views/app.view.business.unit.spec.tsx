@@ -665,10 +665,10 @@ describe('AppView', () => {
     expect(
       (await within(fleet.container).findByRole('button', { name: 'Usage of Fazenda' }))
         .textContent,
-    ).toBe('FazendaCPU100%40%RAM8.0/8.0 GB2.0/8.0 GB');
+    ).toBe('ConnectedFazendaCPU100%40%RAM8.0/8.0 GB2.0/8.0 GB');
     expect(
       within(fleet.container).getByRole('button', { name: 'Usage of notebook' }).textContent,
-    ).toBe('notebookCPU100%40%RAM8.0/8.0 GB2.0/8.0 GB');
+    ).toBe('ConnectednotebookCPU100%40%RAM8.0/8.0 GB2.0/8.0 GB');
     expect(calls.filter((call) => call.channel === 'machine:usage')).toStrictEqual([]);
     fleet.unmount();
     fleetAnswering([HERE]);

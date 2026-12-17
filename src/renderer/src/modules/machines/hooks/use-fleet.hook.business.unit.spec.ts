@@ -97,7 +97,7 @@ describe('useFleet', () => {
     expect(result.current.list).toStrictEqual([plain(local)]);
     expect(result.current.several).toBe(false);
     expect(result.current.entry).toBe(undefined);
-    expect([...result.current.gauges.read()]).toStrictEqual([['local', calm]]);
+    expect([...result.current.gauges.read()]).toStrictEqual([['local', { usage: calm }]]);
     expect(calls).toStrictEqual([
       { channel: 'remotes:focus', input: { machine: 'local' } },
       { channel: 'remotes:overview', input: {} },
@@ -219,7 +219,7 @@ describe('useFleet', () => {
     await act(() => Promise.resolve());
     await act(() => Promise.resolve());
     expect(result.current.list).toBe(first);
-    expect(result.current.gauges.read().get('local')).toStrictEqual(busy);
+    expect(result.current.gauges.read().get('local')).toStrictEqual({ usage: busy });
     expect(heard).toStrictEqual([0]);
     answers['remotes:overview'] = ok({
       machines: [
@@ -231,7 +231,7 @@ describe('useFleet', () => {
     await act(() => Promise.resolve());
     await act(() => Promise.resolve());
     expect(result.current.list).toStrictEqual([plain(local), { ...plain(farm), state: 'offline' }]);
-    expect(result.current.gauges.read().get('fazenda')).toBe(null);
+    expect(result.current.gauges.read().get('fazenda')).toStrictEqual({ usage: null });
     expect(heard).toStrictEqual([0, 1]);
     off();
     unmount();
@@ -446,5 +446,40 @@ describe('useFleet', () => {
     await act(() => listed.resolve(ok({ machines: [local, farm] })));
     await waitFor(() => expect(result.current.focused).toBe('fazenda'));
     expect(result.current.arriving).toBe(undefined);
+  });
+
+  test('[USEFLE-BUS-U17] the limits and the accounts of a machine go to the gauges with its usage: a reading where only they changed keeps the same list', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+    const jobs = {
+      tests: { limit: 2, occupancy: { running: 1, queued: 0 } },
+      sandboxes: { limit: null, occupancy: { running: 0, queued: 0 } },
+    };
+    const accounts = [
+      { kind: 'code-host', id: 'github-t1', host: 'github', login: 'ana' },
+    ] as const;
+    const answers = overview([local, { ...farm, jobs }]);
+    mainAnswering(answers);
+    const { result } = renderHook(() => useFleet());
+    await act(() => Promise.resolve());
+    await act(() => Promise.resolve());
+    const first = result.current.list;
+    expect(first).toStrictEqual([plain(local), plain(farm)]);
+    expect(result.current.gauges.read().get('fazenda')).toStrictEqual({ usage: farm.usage, jobs });
+    const heard: number[] = [];
+    const off = result.current.gauges.subscribe(() => heard.push(heard.length));
+    answers['remotes:overview'] = ok({
+      machines: [local, { ...farm, jobs, accounts: [...accounts] }],
+    });
+    act(() => vi.advanceTimersByTime(2000));
+    await act(() => Promise.resolve());
+    await act(() => Promise.resolve());
+    expect(result.current.list).toBe(first);
+    expect(result.current.gauges.read().get('fazenda')).toStrictEqual({
+      usage: farm.usage,
+      jobs,
+      accounts: [...accounts],
+    });
+    expect(heard).toStrictEqual([0]);
+    off();
   });
 });

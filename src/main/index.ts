@@ -10,6 +10,7 @@ import { updatesEvents } from '../shared/contracts/updates.contract';
 import type { Remote } from '../shared/schemas/remote.schema';
 import { CAPABILITIES } from '../shared/schemas/wire.schema';
 import type { Handler } from '../shared/kernel/handler';
+import { cycle } from '../shared/kernel/background';
 import { unixSocket, windowsPipe } from '../shared/kernel/socket';
 import { CloseHandler as CloseTabHandler } from './modules/browser/handlers/close.handler';
 import { GoHandler } from './modules/browser/handlers/go.handler';
@@ -33,10 +34,12 @@ import { ReconnectHandler } from './modules/remotes/handlers/reconnect.handler';
 import { TrustHandler } from './modules/remotes/handlers/trust.handler';
 import { AlignService } from './modules/remotes/services/align.service';
 import { AnnounceService } from './modules/remotes/services/announce.service';
+import { DetailsService } from './modules/remotes/services/details.service';
 import { FocusService } from './modules/remotes/services/focus.service';
 import { OverviewService } from './modules/remotes/services/overview.service';
 import { ProbeService } from './modules/remotes/services/probe.service';
 import { ProjectsService } from './modules/remotes/services/projects.service';
+import { RecheckService } from './modules/remotes/services/recheck.service';
 import { ReconnectService } from './modules/remotes/services/reconnect.service';
 import { RelayService } from './modules/remotes/services/relay.service';
 import { RouteService } from './modules/remotes/services/route.service';
@@ -76,6 +79,7 @@ import { WebsocketAdapter } from './shared/providers/link/adapters/websocket.ada
 import { SystemAdapter } from './shared/providers/opener/adapters/system.adapter';
 import { ProcessAdapter } from './shared/providers/runtime/adapters/process.adapter';
 import { TimeoutAdapter } from './shared/providers/timer/adapters/timeout.adapter';
+import type { TimerProvider } from './shared/providers/timer/timer.provider';
 import { SshAdapter } from './shared/providers/tunnel/adapters/ssh.adapter';
 import {
   ElectronUpdaterAdapter,
@@ -263,6 +267,24 @@ function remoteLine(tunnel: SshAdapter, remote: Remote): Line {
   };
 }
 
+/** De quanto em quanto tempo o login das contas de cada máquina conectada é conferido de novo. */
+const RECHECK_MS = 5 * 60_000;
+
+/**
+ * A conferência do login das contas, de 5 em 5 minutos, até `stop` abortar (o app fechando): as
+ * esperas não seguram o processo, e uma rodada não pergunta de novo o que ainda não respondeu.
+ */
+function recheckEvery(timer: TimerProvider, recheck: RecheckService, stop: AbortSignal): void {
+  cycle({
+    step: () => timer.sleep(RECHECK_MS).then(() => stop.aborted || recheck.execute()),
+    rest: () => timer.sleep(RECHECK_MS),
+    stop,
+    failed: () => {
+      // Uma rodada que lançou só perde a vez: a próxima tenta de novo.
+    },
+  });
+}
+
 /** O que a montagem das máquinas devolve: os handlers dela e para onde vai cada chamada repassada. */
 interface Machines {
   readonly handlers: Handler[];
@@ -293,13 +315,20 @@ function machineHandlers(link: WebsocketAdapter, ipc: ElectronAdapter, secret: s
   const align = new AlignService(fleet, new TimeoutAdapter());
   const relay = new RelayService(fleet, ipc, new SyncService(fleet), align);
   const announce = new AnnounceService(ipc);
-  fleet.listen((machine, channel, data) => void relay.execute(machine, channel, data));
+  const timer = new TimeoutAdapter();
+  const details = new DetailsService(fleet, timer);
+  fleet.listen((machine, channel, data) => {
+    void relay.execute(machine, channel, data);
+    details.execute({ machine, cause: channel });
+  });
   fleet.watch((change) => {
     announce.execute(change);
   });
+  const halt = new AbortController();
+  recheckEvery(timer, new RecheckService(fleet, details), halt.signal);
   return {
     handlers: [
-      new OverviewHandler(new OverviewService(fleet, new TimeoutAdapter())),
+      new OverviewHandler(new OverviewService(fleet, timer, details)),
       new ProbeHandler(new ProbeService(tunnel)),
       new TrustHandler(new TrustService(tunnel)),
       new FocusHandler(new FocusService(fleet)),
@@ -308,8 +337,10 @@ function machineHandlers(link: WebsocketAdapter, ipc: ElectronAdapter, secret: s
       new ProjectsHandler(new ProjectsService(fleet)),
     ],
     route: new RouteService(fleet),
-    // As conexões primeiro (nenhuma tenta de novo), depois os processos: nenhum `ssh` sobra.
+    // A conferência do login para; as conexões primeiro (nenhuma tenta de novo), depois os
+    // processos: nenhum `ssh` sobra.
     close: () => {
+      halt.abort();
       fleet.close();
       tunnel.stop();
     },
