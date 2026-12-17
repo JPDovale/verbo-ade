@@ -5,7 +5,7 @@ import { ROLES } from '../shared/roles.js';
 import { isRoleCode, matchFolder, type AppFile, type AppProject } from './project.js';
 
 const SPEC_NAME =
-  /^[a-z0-9-]+(?:\.[a-z]+)?\.(?:business|validation|contract)\.(?:unit|e2e)\.spec\.tsx?$/;
+  /^[a-z0-9-]+(?:\.[a-z]+)?\.(?:business|validation|contract|browser)\.(?:unit|e2e)\.spec\.tsx?$/;
 const PLAIN_CODE = /^[a-z0-9-]+\.ts$/;
 const ASSET_NAME = /^[a-z0-9-]+\.[a-z0-9]+$/;
 

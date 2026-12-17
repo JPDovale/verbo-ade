@@ -4,6 +4,7 @@ import { Bar } from '../../../design-system/primitives/bar.primitive';
 import { Wallpaper } from '../../../design-system/primitives/wallpaper.primitive';
 import { LOCAL_MACHINE, SYNC_BLOCKING } from '../../../../../shared/schemas/remote.schema';
 import { Layout } from '../../../design-system/primitives/layout.primitive';
+import { Sketch } from '../../../design-system/primitives/sketch.primitive';
 import { Spacer } from '../../../design-system/primitives/spacer.primitive';
 import { PanelComponent as AgentsPanel } from '../../agents/components/panel.component';
 import { RunningComponent } from '../../agents/components/running.component';
@@ -27,6 +28,7 @@ import { useFleet, type Fleet } from '../../machines/hooks/use-fleet.hook';
 import { ContextsComponent } from '../../projects/components/contexts.component';
 import { PickerComponent } from '../../projects/components/picker.component';
 import { useContexts, type Contexts } from '../../projects/hooks/use-contexts.hook';
+import { useElsewhere } from '../../projects/hooks/use-elsewhere.hook';
 import { usePicker } from '../../projects/hooks/use-picker.hook';
 import { usePicking, type Picking } from '../../projects/hooks/use-picking.hook';
 import { usePlace } from '../../projects/hooks/use-place.hook';
@@ -170,6 +172,14 @@ interface WorkProps {
   readonly onToggle: () => void;
 }
 
+interface ArrivalProps {
+  /**
+   * A árvore nasceu de uma troca de máquina: os quadros que já estão na mesa dela nascem parados (só
+   * reaparecem), e os que a pessoa abrir depois entram como sempre.
+   */
+  readonly arrived: boolean;
+}
+
 /**
  * O contexto escolhido, as mesas de janelas de cada contexto (a do escolhido aparece) e a faixa de
  * contextos da barra de título, com o sinal de cada um e, com máquinas remotas, um grupo por máquina.
@@ -287,7 +297,8 @@ function Frame({
   collapsed,
   onToggle,
   picking,
-}: WorkProps & { readonly picking: Picking }): ReactElement {
+  arrived,
+}: WorkProps & ArrivalProps & { readonly picking: Picking }): ReactElement {
   const { section, asked, setSection, manage } = useSection(machines.entry?.kind === 'manage');
   const { place, desk, strip } = useWorkplace(machines, manage);
   // Sair da seção desfaz as criações abertas: o rascunho delas não sobrevive a ela.
@@ -326,6 +337,7 @@ function Frame({
           {!appearance.settled && <BootComponent collapsed={collapsed} />}
           {appearance.settled && section === 'agents' && (
             <AgentsPanel
+              arrived={arrived}
               chats={chats}
               collapsed={collapsed}
               desk={desk}
@@ -361,11 +373,13 @@ function Frame({
 /**
  * A parte de trabalho do app, a de uma máquina só: a casca a monta com `key` na máquina em foco, e
  * tudo aqui dentro (o contexto escolhido, os chats, as mesas de janelas, os recursos lidos) nasce de
- * novo quando o foco troca, sem nada da máquina de antes. Com uma máquina remota, a pasta de um
- * projeto é pedida no seletor do próprio app (o diálogo do sistema só enxerga este aparelho): quem
- * pede lá embaixo o acha pelo `Provider`, e a janela dele abre ao lado.
+ * novo quando o foco troca, sem nada da máquina de antes. Enquanto o que é dela chega, cada área fica
+ * na mesma caixa: a faixa com as abas que já mostrava, a barra lateral com o esboço, e os quadros da
+ * mesa dela sem a entrada (`arrived`). Com uma máquina remota, a pasta de um projeto é pedida no
+ * seletor do próprio app (o diálogo do sistema só enxerga este aparelho): quem pede lá embaixo o acha
+ * pelo `Provider`, e a janela dele abre ao lado.
  */
-function Work(props: WorkProps): ReactElement {
+function Work(props: WorkProps & ArrivalProps): ReactElement {
   const picking = usePicking();
   const { Provider } = usePicker();
   const remote = (props.machines.focused ?? LOCAL_MACHINE) !== LOCAL_MACHINE;
@@ -377,17 +391,20 @@ function Work(props: WorkProps): ReactElement {
 }
 
 /**
- * A moldura sem o trabalho de nenhuma máquina: a barra de título (com a faixa dada, se há uma), o
- * lugar da barra de atividades, o que vai no palco e, na barra de status, só o uso das máquinas (os
- * limites e as contas são da máquina em foco, que não está sendo lida).
+ * A moldura sem o trabalho de nenhuma máquina: a barra de título (com a faixa dada), o lugar da barra
+ * de atividades, o que vai no palco e, na barra de status, só o uso das máquinas (os limites e as
+ * contas são da máquina em foco, que não está sendo lida). Enquanto o trabalho está chegando
+ * (`arriving`: o foco trocando), o lugar dos limites e o das contas ficam com um esboço, sem texto.
  */
 function Bare({
   machines,
   strip,
+  arriving = false,
   children,
 }: {
   readonly machines: Fleet;
-  readonly strip?: ReactNode;
+  readonly strip: ReactNode;
+  readonly arriving?: boolean;
   readonly children: ReactNode;
 }): ReactElement {
   return (
@@ -400,25 +417,42 @@ function Bare({
       </Layout>
       <Bar orientation="status">
         <Spacer />
+        {arriving && <Sketch />}
         <MachinesComponent machines={machines} />
+        {arriving && <Sketch />}
       </Bar>
     </>
   );
 }
 
 /**
- * O que o app mostra dentro da casca. Enquanto o foco troca, só a moldura com o esboço da seção. Com
- * a máquina em foco sem conexão (ou bloqueada pela sincronização da versão do servidor de lá), a
- * moldura com a faixa (as abas das outras máquinas levam a elas) e, no lugar das janelas, o aviso
- * com as saídas: nada dela é lido, e ninguém fica vendo a árvore carregar e falhar. Senão, o
- * trabalho na máquina em foco, com `key` nela.
+ * A última máquina para onde o foco foi numa troca (`arriving`): a árvore dela, quando monta, sabe que
+ * chegou de uma troca.
+ */
+function useArrival(arriving: string | undefined): string | undefined {
+  const [arrival, setArrival] = useState(arriving);
+  if (arriving !== undefined && arriving !== arrival) setArrival(arriving);
+  return arrival;
+}
+
+/**
+ * O que o app mostra dentro da casca. Enquanto o foco troca, a moldura com a faixa (o grupo de
+ * destino destacado, com a aba pedida) e o esboço da seção, nas mesmas caixas do trabalho: a troca só
+ * muda o que há dentro das áreas. Com a máquina em foco sem conexão (ou bloqueada pela sincronização da
+ * versão do servidor de lá), a moldura com a faixa (as abas das outras máquinas levam a elas) e, no lugar das janelas, o aviso com as saídas: nada dela é lido,
+ * e ninguém fica vendo a árvore carregar e falhar. Senão, o trabalho na máquina em foco, com `key`
+ * nela. As listagens das máquinas (as abas de cada grupo da faixa) ficam lidas aqui, na casca, que
+ * não remonta: a faixa da moldura e a do trabalho, que nascem de novo na troca, já as acham.
  */
 function Stage({ machines, appearance, collapsed, onToggle }: WorkProps): ReactElement {
   const { focused } = machines;
+  const arrival = useArrival(machines.arriving);
+  useElsewhere(machines.several ? machines.list.map((machine) => machine.id) : []);
   const manage = (): void => machines.focus(LOCAL_MACHINE, { kind: 'manage' });
+  const strip = <ContextsComponent machines={machines} onManage={manage} />;
   if (focused === undefined)
     return (
-      <Bare machines={machines}>
+      <Bare arriving machines={machines} strip={strip}>
         <BootComponent collapsed={collapsed} />
       </Bare>
     );
@@ -427,7 +461,7 @@ function Stage({ machines, appearance, collapsed, onToggle }: WorkProps): ReactE
     machine?.state !== 'connected' || SYNC_BLOCKING.has(machine.sync?.state ?? 'current');
   if (machine !== undefined && !machine.local && blocked)
     return (
-      <Bare machines={machines} strip={<ContextsComponent machines={machines} onManage={manage} />}>
+      <Bare machines={machines} strip={strip}>
         <DownComponent
           machine={machine}
           onChanged={machines.reload}
@@ -439,6 +473,7 @@ function Stage({ machines, appearance, collapsed, onToggle }: WorkProps): ReactE
   return (
     <Work
       appearance={appearance}
+      arrived={arrival === focused}
       collapsed={collapsed}
       key={focused}
       machines={machines}
@@ -454,7 +489,9 @@ function Stage({ machines, appearance, collapsed, onToggle }: WorkProps): ReactE
  * título com a faixa de contextos, a barra de atividades, a seção escolhida e a barra de status) é de
  * uma máquina só, e monta com `key` nela: ao trocar de máquina, tudo desmonta e nasce de novo, para o
  * que é de uma nunca aparecer na outra. Entre uma e outra (o processo principal ainda trocando o
- * foco), e enquanto a máquina em foco está sem conexão, fica só a moldura (`Stage`).
+ * foco), e enquanto a máquina em foco está sem conexão, fica só a moldura (`Stage`). A troca não mexe
+ * no layout: a faixa, a barra lateral, a área das janelas e as barras ficam nas mesmas caixas antes,
+ * durante e depois dela, com um esboço onde o que é da outra máquina ainda não chegou.
  */
 export function AppView(): ReactElement {
   const [collapsed, setCollapsed] = useState(false);

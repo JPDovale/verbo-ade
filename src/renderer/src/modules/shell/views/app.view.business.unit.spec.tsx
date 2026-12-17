@@ -191,9 +191,10 @@ const FOLDERS: Record<string, unknown> = {
 /**
  * A ponte com várias máquinas: o processo principal diz as máquinas (trocáveis em `world`, cada uma
  * com o foco que ele guarda), as chamadas dos outros contratos respondem o que é da em foco (e a
- * troca empurra `host:restored`), e os projetos de cada uma vêm sem trocar o foco. Começa sem nenhum
- * app na tela: os dos casos de antes dividiriam com este os recursos já lidos, e o que é de uma
- * máquina não sairia da memória na troca.
+ * troca empurra `host:restored`), e os projetos de cada uma vêm sem trocar o foco. A latência é a de
+ * `held` (sem espera, até um caso trocá-la): `remotes:focus` espera `held.focus`, e as respostas da em
+ * foco, `held.world`. Começa sem nenhum app na tela: os dos casos de antes dividiriam com este os
+ * recursos já lidos, e o que é de uma máquina não sairia da memória na troca.
  */
 function fleetOf(machines: readonly Readonly<Record<string, unknown>>[]) {
   cleanup();
@@ -202,6 +203,7 @@ function fleetOf(machines: readonly Readonly<Record<string, unknown>>[]) {
   const bus = new Bus();
   const world = { machines };
   const main = { focused: 'local' };
+  const held = { focus: Promise.resolve(), world: Promise.resolve() };
   const own: Record<string, (input: unknown) => unknown> = {
     'remotes:overview': () =>
       ok({
@@ -210,11 +212,12 @@ function fleetOf(machines: readonly Readonly<Record<string, unknown>>[]) {
           focused: machine['id'] === main.focused,
         })),
       }),
-    'remotes:focus': (input) => {
-      main.focused = remotesContract.focus.input.parse(input).machine;
-      bus.emit(hostEvents.restored.channel, {});
-      return ok({ machine: main.focused });
-    },
+    'remotes:focus': (input) =>
+      held.focus.then(() => {
+        main.focused = remotesContract.focus.input.parse(input).machine;
+        bus.emit(hostEvents.restored.channel, {});
+        return ok({ machine: main.focused });
+      }),
     'remotes:reconnect': (input) => ok(remotesContract.reconnect.input.parse(input)),
     'remotes:projects': (input) =>
       WORLDS[remotesContract.projects.input.parse(input).machine]?.['projects:list'],
@@ -224,19 +227,46 @@ function fleetOf(machines: readonly Readonly<Record<string, unknown>>[]) {
     verboContracts,
     ScriptedMock.answering((channel, input) => {
       calls.push({ channel, input });
-      return Promise.resolve(
-        own[channel]?.(input) ??
-          { ...HARNESSES, ...QUIET, ...answers, ...WORLDS[main.focused] }[channel],
-      );
+      const answer = { ...HARNESSES, ...QUIET, ...answers, ...WORLDS[main.focused] }[channel];
+      return Promise.resolve(own[channel]?.(input) ?? held.world.then(() => answer));
     }),
     bus.subscribe,
   );
-  return { calls, bus, world };
+  return { calls, bus, world, held };
 }
 
 /** A ponte com as máquinas dadas, e só as chamadas anotadas. */
 function fleetAnswering(machines: readonly Readonly<Record<string, unknown>>[]): Call[] {
   return fleetOf(machines).calls;
+}
+
+/** As classes do destaque de uma aba (e da apagada): o resto é o tamanho dela. */
+const HIGHLIGHT = 'bg-line text-text text-muted hover:bg-line hover:text-text opacity-50'.split(
+  ' ',
+);
+
+/**
+ * A forma da faixa e do palco, na ordem: o tipo e o nome de cada parte da faixa (o rótulo de um grupo
+ * e uma aba pelo título; o + pelo ícone), as classes de tamanho de cada aba e o tipo e as classes de
+ * cada filho do palco (a barra lateral e a área das janelas).
+ */
+function shapeOf(container: HTMLElement) {
+  const strip = within(container).getByRole('group', { name: 'Contexts' });
+  const stage = Array.from(container.firstElementChild?.children[1]?.children[1]?.children ?? []);
+  return {
+    strip: Array.from(
+      strip.children,
+      (part) =>
+        `${part.tagName}:${part.querySelector('button')?.getAttribute('title') ?? part.querySelector('[data-icon]')?.getAttribute('data-icon') ?? part.getAttribute('title')}`,
+    ),
+    tabs: Array.from(strip.querySelectorAll(':scope > div'), (tab) =>
+      tab.className
+        .split(' ')
+        .filter((name) => !HIGHLIGHT.includes(name))
+        .join(' '),
+    ),
+    stage: stage.map((part) => `${part.tagName}:${part.className}`),
+  };
 }
 
 /** A fazenda sem responder, como o processo principal a diz. */
@@ -554,7 +584,7 @@ describe('AppView', () => {
     expect(view.queryByRole('img', { name: 'Finished, unread' })).toBe(null);
   });
 
-  test('[SHAPPV-BUS-U17] pressing a tab of another machine takes the whole work off the screen, tells the main process, and only then mounts it again from that machine, on that context: nothing of one leaks to the other', async () => {
+  test('[SHAPPV-BUS-U17] pressing a tab of another machine keeps the strip, with the same parts in the same order, takes the work off the screen, tells the main process, and only then mounts it again from that machine, on that context: nothing of one leaks to the other', async () => {
     const calls = fleetAnswering([HERE, FARM]);
     const { container } = render(<AppView />);
     const view = within(container);
@@ -563,9 +593,10 @@ describe('AppView', () => {
     expect(
       view.getAllByTitle('Personal').map((one) => one.getAttribute('aria-current')),
     ).toStrictEqual(['page', null]);
+    const shape = shapeOf(container);
     const before = calls.length;
     fireEvent.click(tab);
-    expect(view.queryByRole('group', { name: 'Contexts' })).toBe(null);
+    expect(shapeOf(container)).toStrictEqual(shape);
     expect(view.queryByText('Chat daqui')).toBe(null);
     await view.findByText('Chat de lá');
     await waitFor(() => expect(view.getByTitle('API').getAttribute('aria-current')).toBe('page'));
@@ -750,7 +781,39 @@ describe('AppView', () => {
     expect(localStorage.getItem('verbo-ade.machine')).toBe('local');
   });
 
-  test('[SHAPPV-BUS-U24] with the machine in focus held by the sync of its version, a notice with the state of the sync takes the place of its windows; up to date, its work mounts again', async () => {
+  test('[SHAPPV-BUS-U24] switching to a slow machine, the strip and the stage keep their parts in the same order, and the tabs and the areas the same size classes: before, while asked, while its data are held and once they come', async () => {
+    const main = fleetOf([HERE, FARM]);
+    const { container } = render(<AppView />);
+    const view = within(container);
+    await view.findByText('Chat daqui');
+    await view.findByTitle('API');
+    const shape = shapeOf(container);
+    expect(shape.strip.length).toBe(8);
+    expect(shape.stage).toStrictEqual([
+      'NAV:flex shrink-0 overflow-hidden transition-all duration-200 ease-out mr-2 w-80 opacity-100',
+      'DIV:flex min-h-0 min-w-0 basis-0 grow-48 flex-row',
+    ]);
+    const focus = Promise.withResolvers<void>();
+    const world = Promise.withResolvers<void>();
+    main.held.focus = focus.promise;
+    main.held.world = world.promise;
+    fireEvent.click(view.getByTitle('API'));
+    expect(shapeOf(container)).toStrictEqual(shape);
+    expect(view.getByTitle('API').getAttribute('aria-current')).toBe('page');
+    expect(container.firstElementChild?.children[1]?.children[1]?.textContent).toBe('');
+    await act(() => focus.resolve());
+    const sidebar = await view.findByRole('navigation', { name: 'Conversations' });
+    expect(shapeOf(container)).toStrictEqual(shape);
+    expect(sidebar.querySelectorAll('[aria-hidden="true"]').length).toBe(1);
+    expect(view.queryByText('Chat daqui')).toBe(null);
+    expect(view.queryByText('Chat de lá')).toBe(null);
+    await act(() => world.resolve());
+    await view.findByText('Chat de lá');
+    expect(shapeOf(container)).toStrictEqual(shape);
+    expect(view.getByTitle('API').getAttribute('aria-current')).toBe('page');
+  });
+
+  test('[SHAPPV-BUS-U26] with the machine in focus held by the sync of its version, a notice with the state of the sync takes the place of its windows; up to date, its work mounts again', async () => {
     const main = fleetOf([HERE, FARM]);
     const { container } = render(<AppView />);
     const view = within(container);

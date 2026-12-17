@@ -64,6 +64,12 @@ export interface Fleet {
    * enquanto o foco troca (nada dela pode estar na tela).
    */
   readonly focused: string | undefined;
+  /**
+   * A máquina para onde o foco vai, enquanto `focused` é `undefined` porque o processo principal ainda
+   * não confirmou a troca: a faixa a destaca no lugar da em foco. `undefined` fora de uma troca (e na
+   * espera pela remota lembrada, ao abrir: aí o foco não está indo a lugar nenhum ainda).
+   */
+  readonly arriving: string | undefined;
   /** O que a árvore da máquina em foco faz ao montar, quando o foco veio com um pedido. */
   readonly entry: Entry | undefined;
   readonly gauges: Gauges;
@@ -259,8 +265,8 @@ function useFocus(onAsk: () => void): readonly [Focus, Dispatch<SetStateAction<F
  * para os medidores, e o resto só muda o estado quando muda de verdade. O foco é lembrado neste
  * aparelho: ao abrir, o app só vai sozinho para a remota lembrada quando ela está conectada (espera
  * um instante por ela; senão fica na local, sem esquecê-la, até a pessoa escolher algo). Ao trocar, primeiro a árvore da máquina
- * de antes sai da tela (`focused` fica `undefined`), depois o processo principal troca, e só então a
- * da nova monta: o que uma mostra nunca vaza para a outra. Quando o processo principal aponta para
+ * de antes sai da tela (`focused` fica `undefined`, e `arriving` diz para onde o foco vai), depois o
+ * processo principal troca, e só então a da nova monta: o que uma mostra nunca vaza para a outra. Quando o processo principal aponta para
  * outra máquina que a mostrada, ou a em foco sai da lista, a interface se acerta.
  */
 export function useFleet(every = EVERY): Fleet {
@@ -331,6 +337,7 @@ export function useFleet(every = EVERY): Fleet {
     list: overview.list,
     several: overview.list.some((machine) => !machine.local),
     focused: focus.ready && focus.held === 0 ? focus.machine : undefined,
+    arriving: focus.ready ? undefined : focus.machine,
     entry: focus.entry,
     gauges: meter,
     focus: choose,

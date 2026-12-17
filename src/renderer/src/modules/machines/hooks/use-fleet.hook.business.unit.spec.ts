@@ -391,4 +391,60 @@ describe('useFleet', () => {
       calls.filter((call) => call.channel === 'remotes:focus').map((call) => call.input),
     ).toStrictEqual([{ machine: 'local' }, { machine: 'fazenda' }, { machine: 'local' }]);
   });
+
+  test('[USEFLE-BUS-U14] while a switch waits for the main process, arriving tells where the focus goes; before it and once it is taken, arriving is undefined', async () => {
+    const answers = overview([local, farm]);
+    mainAnswering(answers);
+    const { result } = renderHook(() => useFleet());
+    expect(result.current.arriving).toBe(undefined);
+    await waitFor(() => expect(result.current.status).toBe('ready'));
+    expect(result.current.arriving).toBe(undefined);
+    const taken = Promise.withResolvers<unknown>();
+    answers['remotes:focus'] = taken.promise;
+    act(() => result.current.focus('fazenda', { kind: 'context', key: '/srv/loja' }));
+    expect(result.current.focused).toBe(undefined);
+    expect(result.current.arriving).toBe('fazenda');
+    await settle();
+    expect(result.current.focused).toBe(undefined);
+    expect(result.current.arriving).toBe('fazenda');
+    expect(result.current.entry).toStrictEqual({ kind: 'context', key: '/srv/loja' });
+    await act(() => taken.resolve(ok({ machine: 'fazenda' })));
+    await waitFor(() => expect(result.current.focused).toBe('fazenda'));
+    expect(result.current.arriving).toBe(undefined);
+  });
+
+  test('[USEFLE-BUS-U15] a switch the main process refuses arrives at the local machine instead, then nothing is arriving; picking the machine already in focus is no switch', async () => {
+    const answers = overview([local, farm]);
+    mainAnswering(answers);
+    const { result } = renderHook(() => useFleet());
+    await waitFor(() => expect(result.current.status).toBe('ready'));
+    act(() => result.current.focus('local'));
+    expect(result.current.focused).toBe('local');
+    expect(result.current.arriving).toBe(undefined);
+    const back = Promise.withResolvers<unknown>();
+    answers['remotes:focus'] = fail({ code: 'not-found', message: 'Não existe.' });
+    act(() => result.current.focus('fazenda'));
+    answers['remotes:focus'] = back.promise;
+    expect(result.current.arriving).toBe('fazenda');
+    await waitFor(() => expect(result.current.arriving).toBe('local'));
+    expect(result.current.focused).toBe(undefined);
+    await act(() => back.resolve(ok({ machine: 'local' })));
+    await waitFor(() => expect(result.current.focused).toBe('local'));
+    expect(result.current.arriving).toBe(undefined);
+  });
+
+  test('[USEFLE-BUS-U16] on opening, waiting for the remembered remote is no switch: nothing is arriving until it shows connected, and nothing once it is taken', async () => {
+    const answers = overview([local, farm]);
+    mainAnswering(answers);
+    localStorage.setItem('verbo-ade.machine', 'fazenda');
+    const listed = Promise.withResolvers<unknown>();
+    answers['remotes:overview'] = listed.promise;
+    const { result } = renderHook(() => useFleet());
+    await settle();
+    expect(result.current.focused).toBe(undefined);
+    expect(result.current.arriving).toBe(undefined);
+    await act(() => listed.resolve(ok({ machines: [local, farm] })));
+    await waitFor(() => expect(result.current.focused).toBe('fazenda'));
+    expect(result.current.arriving).toBe(undefined);
+  });
 });

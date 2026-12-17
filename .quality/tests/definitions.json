@@ -1360,6 +1360,15 @@
       },
       "level": "unit"
     },
+    "src/renderer/src/design-system/primitives/sketch.primitive.tsx": {
+      "code": "SKETCH",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
     "src/renderer/src/design-system/primitives/slider.primitive.tsx": {
       "code": "SLIDER",
       "categories": {
@@ -3759,7 +3768,8 @@
       "categories": {
         "business": true,
         "validation": false,
-        "contract": false
+        "contract": false,
+        "browser": true
       },
       "level": "unit"
     },

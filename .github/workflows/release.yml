@@ -35,6 +35,9 @@ jobs:
       - name: A tag é a versão do package.json
         shell: bash
         run: test "v$(node -p "require('./package.json').version")" = "$GITHUB_REF_NAME"
+      # O Chromium (e as bibliotecas do sistema dele) das specs `browser`: o projeto `browser` do
+      # Vitest as roda num navegador de verdade, e o gate `tests` falha sem ele.
+      - run: pnpm exec playwright install --with-deps chromium
       # Os gates rodam como numa máquina de desenvolvimento: com CI e GITHUB_ACTIONS o Prettier e o
       # oxlint mudam a saída (cores, símbolos), e as specs deles conferem essa saída como texto.
       - run: env -u CI -u GITHUB_ACTIONS -u TERM pnpm check --full
