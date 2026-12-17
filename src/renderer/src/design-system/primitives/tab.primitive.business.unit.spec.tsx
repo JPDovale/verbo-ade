@@ -93,18 +93,25 @@ describe('Tab', () => {
     expect(pressed).toStrictEqual(['press']);
   });
 
-  test('[TAB-BUS-U07] fitted, the tab is as wide as its name, with no minimum, and still cuts a long one', () => {
-    const { container } = render(
-      <Tab active={false} fit icon="folder" label="API" onPress={() => {}} />,
+  test('[TAB-BUS-U07] the sign has a place of its own, the same with a sign or without, so the tab keeps its size; a long name is cut', () => {
+    const marked = render(
+      <Tab active={false} icon="folder" label="API" mark={<i>ponto</i>} onPress={() => {}} />,
     );
-    expect(container.firstElementChild?.className).toBe(
-      'flex h-7 max-w-48 shrink-0 items-center gap-1 rounded-md pr-0.5 pl-2 text-xs transition-colors text-muted hover:bg-line hover:text-text',
+    const bare = render(<Tab active={false} dim icon="folder" label="API" onPress={() => {}} />);
+    const slot = 'flex size-5 shrink-0 items-center justify-center gap-0.5';
+    const parts = (container: HTMLElement) =>
+      Array.from(container.querySelectorAll('button > span'), (part) => part.className);
+    expect(parts(marked.container)).toStrictEqual(['truncate', slot]);
+    expect(parts(bare.container)).toStrictEqual(['truncate', slot]);
+    expect(marked.container.querySelector('button > span:last-child')?.innerHTML).toBe(
+      '<i>ponto</i>',
     );
-    const dimmed = render(
-      <Tab active={false} dim fit icon="chats" label="Pessoal" onPress={() => {}} />,
+    expect(bare.container.querySelector('button > span:last-child')?.innerHTML).toBe('');
+    expect(marked.container.firstElementChild?.className).toBe(
+      `${BASE} text-muted hover:bg-line hover:text-text`,
     );
-    expect(dimmed.container.firstElementChild?.className).toBe(
-      'flex h-7 max-w-48 shrink-0 items-center gap-1 rounded-md pr-0.5 pl-2 text-xs transition-colors text-muted hover:bg-line hover:text-text opacity-50',
+    expect(bare.container.firstElementChild?.className).toBe(
+      `${BASE} text-muted hover:bg-line hover:text-text opacity-50`,
     );
   });
 });

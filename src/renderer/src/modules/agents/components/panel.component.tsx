@@ -92,11 +92,14 @@ function TilesView({
   dragging,
   markOf,
   hidden,
+  still,
   children,
 }: {
   readonly tiles: Tiles;
   /** Escondida, mas montada: a mesa de outro contexto. */
   readonly hidden: boolean;
+  /** Os quadros que nascem agora nascem parados, sem a entrada (a mesa chegando de uma troca). */
+  readonly still: boolean;
   /** Arrastar janelas e abas (sem ele, com uma aba só, nada se arrasta). */
   readonly dragging: Dragging | undefined;
   /** O sinal do estado do que cada aba mostra, na faixa das abas. */
@@ -152,6 +155,7 @@ function TilesView({
                 <Area
                   frame
                   hidden={!split && tile.id !== alone}
+                  still={still}
                   weight={SCALE * tiles.heightOf(tile.id)}
                 >
                   {tile.tabs.map((tab) => (
@@ -204,6 +208,7 @@ type Shared = Omit<
 function ParkedComponent({
   parked,
   present,
+  still,
   dragging,
   shared,
   desk,
@@ -211,6 +216,8 @@ function ParkedComponent({
   readonly parked: Parked;
   /** É a mesa do contexto atual, a que aparece. */
   readonly present: boolean;
+  /** Os quadros que nascem agora nascem parados (a mesa chegando de uma troca de máquina). */
+  readonly still: boolean;
   readonly dragging: Dragging | undefined;
   readonly shared: Shared;
   readonly desk: Desk;
@@ -223,6 +230,7 @@ function ParkedComponent({
       dragging={present ? dragging : undefined}
       hidden={!present}
       markOf={(context) => context.kind === 'chat' && chats?.renderMark?.(context.slug)}
+      still={still}
       tiles={tiles}
     >
       {(tab, tile, { moves, onLabel }) => {
@@ -259,6 +267,12 @@ export interface PanelProps {
   readonly random?: (() => number) | undefined;
   /** Os chats, na barra e nas janelas (sem eles, só agentes e salas). */
   readonly chats?: ChatsSlot | undefined;
+  /**
+   * A seção nasceu com a árvore de uma máquina que chegou por uma troca de foco: enquanto o lugar
+   * dela carrega, os quadros da mesa nascem parados (só reaparecem, na mesma caixa); uma janela que
+   * a pessoa abre depois entra como sempre.
+   */
+  readonly arrived?: boolean | undefined;
 }
 
 /**
@@ -294,6 +308,7 @@ export function PanelComponent({
   onConnect,
   random,
   chats,
+  arrived = false,
 }: PanelProps): ReactElement {
   const text = useText();
   const projects = useWording();
@@ -352,6 +367,7 @@ export function PanelComponent({
           parked={parked}
           present={parked.key === desk.key}
           shared={shared}
+          still={arrived && place.loading}
         />
       ))}
     </>

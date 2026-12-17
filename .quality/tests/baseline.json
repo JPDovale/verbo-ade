@@ -1029,6 +1029,10 @@
       "spec": "src/renderer/src/design-system/primitives/area.primitive.business.unit.spec.tsx",
       "assertions": 4
     },
+    "AREA-BUS-U05": {
+      "spec": "src/renderer/src/design-system/primitives/area.primitive.business.unit.spec.tsx",
+      "assertions": 4
+    },
     "ASAR-BUS-U01": {
       "spec": "src/shared/kernel/asar.business.unit.spec.ts",
       "assertions": 2
@@ -1363,11 +1367,11 @@
     },
     "BOOT-BUS-U01": {
       "spec": "src/renderer/src/modules/shell/components/boot.component.business.unit.spec.tsx",
-      "assertions": 4
+      "assertions": 5
     },
     "BOOT-BUS-U02": {
       "spec": "src/renderer/src/modules/shell/components/boot.component.business.unit.spec.tsx",
-      "assertions": 1
+      "assertions": 3
     },
     "BRAN0-BUS-U01": {
       "spec": "src/server/modules/projects/services/branches.service.business.unit.spec.ts",
@@ -5175,7 +5179,7 @@
     },
     "CONT1-BUS-U10": {
       "spec": "src/renderer/src/modules/projects/components/contexts.component.business.unit.spec.tsx",
-      "assertions": 1
+      "assertions": 7
     },
     "CONT1-BUS-U11": {
       "spec": "src/renderer/src/modules/projects/components/contexts.component.business.unit.spec.tsx",
@@ -5184,6 +5188,22 @@
     "CONT1-BUS-U12": {
       "spec": "src/renderer/src/modules/projects/components/contexts.component.business.unit.spec.tsx",
       "assertions": 1
+    },
+    "CONT1-BUS-U13": {
+      "spec": "src/renderer/src/modules/projects/components/contexts.component.business.unit.spec.tsx",
+      "assertions": 1
+    },
+    "CONT1-BUS-U14": {
+      "spec": "src/renderer/src/modules/projects/components/contexts.component.business.unit.spec.tsx",
+      "assertions": 5
+    },
+    "CONT1-BUS-U15": {
+      "spec": "src/renderer/src/modules/projects/components/contexts.component.business.unit.spec.tsx",
+      "assertions": 4
+    },
+    "CONT1-BUS-U16": {
+      "spec": "src/renderer/src/modules/projects/components/contexts.component.business.unit.spec.tsx",
+      "assertions": 5
     },
     "CONTEX-BUS-U01": {
       "spec": "src/renderer/src/modules/projects/components/context.component.business.unit.spec.tsx",
@@ -13917,6 +13937,34 @@
       "spec": "src/renderer/src/modules/shell/components/account-usage.component.business.unit.spec.tsx",
       "assertions": 3
     },
+    "SHAPPV-BRW-U01": {
+      "spec": "src/renderer/src/modules/shell/views/app.view.browser.unit.spec.tsx",
+      "assertions": 7
+    },
+    "SHAPPV-BRW-U02": {
+      "spec": "src/renderer/src/modules/shell/views/app.view.browser.unit.spec.tsx",
+      "assertions": 6
+    },
+    "SHAPPV-BRW-U03": {
+      "spec": "src/renderer/src/modules/shell/views/app.view.browser.unit.spec.tsx",
+      "assertions": 8
+    },
+    "SHAPPV-BRW-U04": {
+      "spec": "src/renderer/src/modules/shell/views/app.view.browser.unit.spec.tsx",
+      "assertions": 10
+    },
+    "SHAPPV-BRW-U05": {
+      "spec": "src/renderer/src/modules/shell/views/app.view.browser.unit.spec.tsx",
+      "assertions": 5
+    },
+    "SHAPPV-BRW-U06": {
+      "spec": "src/renderer/src/modules/shell/views/app.view.browser.unit.spec.tsx",
+      "assertions": 4
+    },
+    "SHAPPV-BRW-U07": {
+      "spec": "src/renderer/src/modules/shell/views/app.view.browser.unit.spec.tsx",
+      "assertions": 4
+    },
     "SHAPPV-BUS-U01": {
       "spec": "src/renderer/src/modules/shell/views/app.view.business.unit.spec.tsx",
       "assertions": 8
@@ -14008,6 +14056,10 @@
     "SHAPPV-BUS-U23": {
       "spec": "src/renderer/src/modules/shell/views/app.view.business.unit.spec.tsx",
       "assertions": 6
+    },
+    "SHAPPV-BUS-U24": {
+      "spec": "src/renderer/src/modules/shell/views/app.view.business.unit.spec.tsx",
+      "assertions": 11
     },
     "SHEET-BUS-U01": {
       "spec": "src/renderer/src/design-system/primitives/sheet.primitive.business.unit.spec.tsx",
@@ -14272,6 +14324,10 @@
     "SKELET-BUS-U03": {
       "spec": "src/renderer/src/design-system/primitives/skeleton.primitive.business.unit.spec.tsx",
       "assertions": 1
+    },
+    "SKETCH-BUS-U01": {
+      "spec": "src/renderer/src/design-system/primitives/sketch.primitive.business.unit.spec.tsx",
+      "assertions": 5
     },
     "SLIDER-BUS-U01": {
       "spec": "src/renderer/src/design-system/primitives/slider.primitive.business.unit.spec.tsx",
@@ -16119,7 +16175,7 @@
     },
     "TAB-BUS-U07": {
       "spec": "src/renderer/src/design-system/primitives/tab.primitive.business.unit.spec.tsx",
-      "assertions": 2
+      "assertions": 6
     },
     "TABS-BUS-U01": {
       "spec": "src/renderer/src/modules/agents/components/tabs.component.business.unit.spec.tsx",
@@ -18288,6 +18344,18 @@
     "USEFLE-BUS-U13": {
       "spec": "src/renderer/src/modules/machines/hooks/use-fleet.hook.business.unit.spec.ts",
       "assertions": 6
+    },
+    "USEFLE-BUS-U14": {
+      "spec": "src/renderer/src/modules/machines/hooks/use-fleet.hook.business.unit.spec.ts",
+      "assertions": 10
+    },
+    "USEFLE-BUS-U15": {
+      "spec": "src/renderer/src/modules/machines/hooks/use-fleet.hook.business.unit.spec.ts",
+      "assertions": 8
+    },
+    "USEFLE-BUS-U16": {
+      "spec": "src/renderer/src/modules/machines/hooks/use-fleet.hook.business.unit.spec.ts",
+      "assertions": 4
     },
     "USEFOC-BUS-U01": {
       "spec": "src/renderer/src/modules/agents/hooks/use-focus-mode.hook.business.unit.spec.ts",

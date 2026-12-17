@@ -1,0 +1,405 @@
+import { cleanup, fireEvent, render, within } from '@testing-library/react';
+import { describe, expect, test } from 'vitest';
+import { page } from 'vitest/browser';
+import { verboContracts } from '../../../../../shared/bridge/verbo.bridge';
+import { hostEvents } from '../../../../../shared/contracts/host.contract';
+import { remotesContract } from '../../../../../shared/contracts/remotes.contract';
+import { bridgeOf } from '../../../../../shared/kernel/bridge';
+import { Bus } from '../../../../../shared/kernel/bus';
+import { fail, ok } from '../../../../../shared/kernel/result';
+import { ScriptedMock } from '../../../../../server/shared/providers/harness/mocks/scripted.mock';
+import { AppView } from './app.view';
+
+/**
+ * As caixas da janela num navegador de verdade (o projeto `browser`: Chromium headless, viewport de
+ * 1280×800, com os tokens e o Tailwind do app): a troca de máquina só muda o que há dentro das áreas.
+ * Cada caixa é comparada com a da mesma área em outra fase da mesma execução, nunca com números
+ * escritos aqui (que dependem da fonte).
+ */
+
+/** O que a moldura relê sozinha: o navegador embutido, sem abas, e a atualização do app, sem nada novo. */
+const QUIET: Record<string, unknown> = {
+  'browser:state': ok({ tabs: [], active: null, driven: 0 }),
+  'browser:place': ok({ tabs: [], active: null, driven: 0 }),
+  'updates:state': ok({
+    status: 'idle',
+    current: '1.0.0',
+    version: null,
+    progress: null,
+    detail: null,
+  }),
+  'connections:harnesses': ok({ harnesses: ScriptedMock.harnesses }),
+};
+
+/** O que qualquer máquina responde: nenhuma conta, nenhum agente, nada rodando. */
+const ANSWERS: Record<string, unknown> = {
+  'window:state': ok({ maximized: false }),
+  'settings:appearance': ok({ theme: 'nord' }),
+  'settings:language': ok({ theme: 'nord', language: 'en' }),
+  'code-host:describe': ok({ id: 'github', label: 'GitHub', mcp: null }),
+  'code-host:list': ok({ accounts: [] }),
+  'connections:list': ok({ connections: [] }),
+  'agents:list': ok({ agents: [], invalid: [], revisions: {} }),
+  'rooms:list': ok({ rooms: [], invalid: [], revisions: {} }),
+  'settings:composer': ok({}),
+  'connections:usage': ok({ accounts: [] }),
+  'machine:usage': fail({ code: 'io-failed', message: 'sem /proc' }),
+  'chats:activity': ok({ working: [], asking: [], approving: [], unread: [] }),
+  'sandboxes:list': ok({ sandboxes: [] }),
+  'sandboxes:recipe': ok({ text: 'version: 1\n', suggested: '' }),
+  'tests:list': ok({ parallel: 0, suites: [], runs: [], total: 0 }),
+  'projects:branches': ok({ branches: ['main'], current: 'main', base: null }),
+  'projects:folders': ok({ folders: [], primary: null }),
+  'projects:mine': ok({ person: 'ana', runtimes: {}, accounts: {} }),
+};
+
+const RUNTIME = {
+  provider: 'codex',
+  model: 'gpt-6.2-sol',
+  effort: null,
+  account: null,
+  sandbox: 'workspace-write',
+};
+
+/** Um chat da pasta dada (a Pessoal, sem ela). */
+function chatOf(id: string, title: string, project?: string) {
+  return { id, title, runtime: RUNTIME, createdAt: '2026-11-27T09:00:00.000Z', project };
+}
+
+const GB = 1024 ** 3;
+const SERVER = { id: 'srv-1', name: 'notebook', version: '0.0.6', build: 'abc' };
+const USAGE = { cpu: 40, cores: 4, memory: { used: 2 * GB, total: 8 * GB } };
+const HERE = {
+  id: 'local',
+  name: 'notebook',
+  local: true,
+  address: null,
+  state: 'connected',
+  error: null,
+  server: SERVER,
+  usage: USAGE,
+};
+const FARM = { ...HERE, id: 'fazenda', name: 'Fazenda', local: false, address: 'ana@fazenda' };
+const MACHINES = [HERE, FARM];
+
+/** O que cada máquina responde: a local tem a loja e um chat; a fazenda, a API e outro chat. */
+const WORLDS: Record<string, Record<string, unknown>> = {
+  local: {
+    'projects:list': ok({
+      projects: [{ path: '/home/ana/loja', name: 'Loja', person: 'ana' }],
+      invalid: [],
+    }),
+    'chats:list': ok({
+      chats: [chatOf('um', 'Chat daqui'), chatOf('tres', 'Chat da loja', '/home/ana/loja')],
+      invalid: [],
+    }),
+  },
+  fazenda: {
+    'projects:list': ok({
+      projects: [{ path: '/srv/api', name: 'API', person: 'ana' }],
+      invalid: [],
+    }),
+    'chats:list': ok({ chats: [chatOf('dois', 'Chat de lá', '/srv/api')], invalid: [] }),
+  },
+};
+
+/** O que a remota lenta segura: a confirmação do foco e o mundo da máquina que entra (soltos pela spec). */
+interface Held {
+  focus: PromiseWithResolvers<void>;
+  world: PromiseWithResolvers<void>;
+}
+
+/** Nada segurado: tudo responde logo. */
+function open(): Held {
+  const focus = Promise.withResolvers<void>();
+  const world = Promise.withResolvers<void>();
+  focus.resolve();
+  world.resolve();
+  return { focus, world };
+}
+
+/**
+ * A ponte com a local e a fazenda: o processo principal diz as máquinas e guarda o foco; as listagens
+ * de cada máquina vêm sem trocar o foco; as outras chamadas respondem o mundo da em foco. A latência é
+ * a do que está em `held`: `remotes:focus` espera `held.focus`, e o mundo da máquina (os projetos, os
+ * chats e o resto), `held.world`. Trocar `held` por um novo segura a próxima troca.
+ */
+function slowFleet(): { held: Held } {
+  cleanup();
+  localStorage.clear();
+  document.documentElement.lang = 'en';
+  const bus = new Bus();
+  const main = { focused: 'local' };
+  const state = { held: open() };
+  const own: Record<string, (input: unknown) => Promise<unknown>> = {
+    'remotes:overview': () =>
+      Promise.resolve(
+        ok({ machines: MACHINES.map((one) => ({ ...one, focused: one.id === main.focused })) }),
+      ),
+    'remotes:focus': (input) =>
+      state.held.focus.promise.then(() => {
+        main.focused = remotesContract.focus.input.parse(input).machine;
+        bus.emit(hostEvents.restored.channel, {});
+        return ok({ machine: main.focused });
+      }),
+    'remotes:projects': (input) =>
+      Promise.resolve(
+        WORLDS[remotesContract.projects.input.parse(input).machine]?.['projects:list'],
+      ),
+  };
+  window.verbo = bridgeOf(
+    verboContracts,
+    (channel, input) =>
+      own[channel]?.(input) ??
+      state.held.world.promise.then(
+        () => ({ ...QUIET, ...ANSWERS, ...WORLDS[main.focused] })[channel],
+      ),
+    bus.subscribe,
+  );
+  return state;
+}
+
+/** Segura a próxima troca: o foco e o mundo da máquina que entra só respondem quando a spec soltar. */
+function hold(state: { held: Held }): Held {
+  state.held = { focus: Promise.withResolvers<void>(), world: Promise.withResolvers<void>() };
+  return state.held;
+}
+
+interface Box {
+  readonly x: number;
+  readonly y: number;
+  readonly width: number;
+  readonly height: number;
+}
+
+/** A caixa de um elemento na janela. */
+function boxOf(element: Element | null | undefined): Box | undefined {
+  const rect = element?.getBoundingClientRect();
+  return rect && { x: rect.x, y: rect.y, width: rect.width, height: rect.height };
+}
+
+/** As áreas da janela: a barra de título, a faixa, a barra de atividades, o palco e a barra de status. */
+function areasOf(container: HTMLElement) {
+  const root = container.firstElementChild;
+  const workspace = root?.children[1];
+  return {
+    title: root?.children[0],
+    strip: within(container).getByRole('group', { name: 'Contexts' }),
+    activity: workspace?.children[0],
+    stage: workspace?.children[1],
+    status: root?.children[2],
+  };
+}
+
+/**
+ * A forma da faixa e do palco, na ordem: o tipo e o nome de cada parte da faixa (o rótulo de um grupo
+ * e uma aba pelo título; o + pelo ícone) e o tipo de cada filho do palco (a barra lateral e a área das
+ * janelas).
+ */
+function shapeOf(container: HTMLElement) {
+  const { strip, stage } = areasOf(container);
+  return {
+    strip: Array.from(
+      strip.children,
+      (part) =>
+        `${part.tagName}:${part.querySelector('button')?.getAttribute('title') ?? part.querySelector('[data-icon]')?.getAttribute('data-icon') ?? part.getAttribute('title')}`,
+    ),
+    stage: Array.from(stage?.children ?? [], (part) => part.tagName),
+  };
+}
+
+/** Espera as fontes e um quadro da tela: o que se mede é o que a pessoa vê. */
+async function painted(): Promise<void> {
+  await document.fonts.ready;
+  await new Promise(requestAnimationFrame);
+}
+
+/** As caixas de cada área, e as de cada parte da faixa e de cada filho do palco, na ordem. */
+async function boxesOf(container: HTMLElement) {
+  await painted();
+  const { title, strip, activity, stage, status } = areasOf(container);
+  return {
+    title: boxOf(title),
+    strip: boxOf(strip),
+    parts: Array.from(strip.children, boxOf),
+    activity: boxOf(activity),
+    stage: boxOf(stage),
+    children: Array.from(stage?.children ?? [], boxOf),
+    status: boxOf(status),
+  };
+}
+
+/** O texto das áreas onde mora o trabalho de uma máquina: a barra lateral e as janelas. */
+function stageText(container: HTMLElement): string | null | undefined {
+  return areasOf(container).stage?.textContent;
+}
+
+/** Abre o app na local, com tudo dela já na tela (e as abas da fazenda na faixa). */
+async function opened() {
+  const state = slowFleet();
+  const { container } = render(<AppView />);
+  const view = within(container);
+  await view.findByText('Chat daqui');
+  await view.findByTitle('API');
+  return { state, container, view };
+}
+
+/** Uma troca com a máquina de destino lenta, medindo cada fase: pedida, confirmada sem os dados, com eles. */
+async function measuredSwitch(
+  container: HTMLElement,
+  state: { held: Held },
+  tab: string,
+  arrived: string,
+) {
+  const view = within(container);
+  const held = hold(state);
+  fireEvent.click(view.getByTitle(tab));
+  const asked = { shape: shapeOf(container), boxes: await boxesOf(container) };
+  held.focus.resolve();
+  await view.findByRole('button', { name: 'Settings' });
+  const waiting = { shape: shapeOf(container), boxes: await boxesOf(container) };
+  held.world.resolve();
+  await view.findByText(arrived);
+  const done = { shape: shapeOf(container), boxes: await boxesOf(container) };
+  return { asked, waiting, done };
+}
+
+describe('AppView in a real browser', () => {
+  test('[SHAPPV-BRW-U01] from this machine to a slow remote one, the strip, the bars, the sidebar and the windows keep their boxes before, while asked, while its data are held and once they come', async () => {
+    const { state, container } = await opened();
+    const shape = shapeOf(container);
+    const boxes = await boxesOf(container);
+    expect(shape).toStrictEqual({
+      strip: [
+        'SPAN:notebook',
+        'DIV:Personal',
+        'DIV:Loja',
+        'BUTTON:add',
+        'SPAN:Fazenda',
+        'DIV:Personal',
+        'DIV:API',
+        'BUTTON:add',
+      ],
+      stage: ['NAV', 'DIV'],
+    });
+    const { asked, waiting, done } = await measuredSwitch(container, state, 'API', 'Chat de lá');
+    expect(asked.shape).toStrictEqual(shape);
+    expect(asked.boxes).toStrictEqual(boxes);
+    expect(waiting.shape).toStrictEqual(shape);
+    expect(waiting.boxes).toStrictEqual(boxes);
+    expect(done.shape).toStrictEqual(shape);
+    expect(done.boxes).toStrictEqual(boxes);
+  });
+
+  test('[SHAPPV-BRW-U02] from a remote machine back to a slow local one, every box is the same in the four phases', async () => {
+    const { state, container, view } = await opened();
+    fireEvent.click(view.getByTitle('API'));
+    await view.findByText('Chat de lá');
+    const shape = shapeOf(container);
+    const boxes = await boxesOf(container);
+    const { asked, waiting, done } = await measuredSwitch(container, state, 'Loja', 'Chat da loja');
+    expect(asked.shape).toStrictEqual(shape);
+    expect(asked.boxes).toStrictEqual(boxes);
+    expect(waiting.shape).toStrictEqual(shape);
+    expect(waiting.boxes).toStrictEqual(boxes);
+    expect(done.shape).toStrictEqual(shape);
+    expect(done.boxes).toStrictEqual(boxes);
+  });
+
+  test('[SHAPPV-BRW-U03] three round trips between the machines add no shift: every box is the one of the first measure', async () => {
+    const { state, container } = await opened();
+    const boxes = await boxesOf(container);
+    const first = await measuredSwitch(container, state, 'API', 'Chat de lá');
+    const second = await measuredSwitch(container, state, 'Loja', 'Chat da loja');
+    const third = await measuredSwitch(container, state, 'API', 'Chat de lá');
+    const fourth = await measuredSwitch(container, state, 'Loja', 'Chat da loja');
+    const fifth = await measuredSwitch(container, state, 'API', 'Chat de lá');
+    const sixth = await measuredSwitch(container, state, 'Loja', 'Chat da loja');
+    expect(first.done.boxes).toStrictEqual(boxes);
+    expect(second.done.boxes).toStrictEqual(boxes);
+    expect(third.done.boxes).toStrictEqual(boxes);
+    expect(fourth.done.boxes).toStrictEqual(boxes);
+    expect(fifth.done.boxes).toStrictEqual(boxes);
+    expect(sixth.done.boxes).toStrictEqual(boxes);
+    expect(sixth.waiting.boxes).toStrictEqual(boxes);
+    expect(sixth.asked.boxes).toStrictEqual(boxes);
+  });
+
+  test('[SHAPPV-BRW-U04] while the remote is slow, the sidebar and the windows show a sketch with no text of either machine, and the status bar a sketch in the place of the limits and of the accounts, in the same boxes', async () => {
+    const { state, container, view } = await opened();
+    const boxes = await boxesOf(container);
+    const held = hold(state);
+    fireEvent.click(view.getByTitle('API'));
+    const { stage, status } = areasOf(container);
+    expect(stageText(container)).toBe('');
+    expect(stage?.querySelectorAll('nav [aria-hidden="true"]').length).toBe(2);
+    expect(
+      Array.from(
+        status?.children ?? [],
+        (part) => `${part.tagName}:${part.getAttribute('aria-hidden')}:${part.textContent}`,
+      ),
+    ).toStrictEqual([
+      'DIV:true:',
+      'SPAN:true:',
+      'DIV:null:notebookCPU100%40%RAM8.0/8.0 GB2.0/8.0 GB',
+      'DIV:null:FazendaCPU100%40%RAM8.0/8.0 GB2.0/8.0 GB',
+      'SPAN:true:',
+    ]);
+    expect(await boxesOf(container)).toStrictEqual(boxes);
+    held.focus.resolve();
+    await view.findByRole('button', { name: 'Settings' });
+    const sidebar = view.getByRole('navigation', { name: 'Conversations' });
+    expect(sidebar.querySelectorAll('[aria-hidden="true"]').length).toBe(1);
+    expect(within(sidebar).queryByText('Chat daqui')).toBe(null);
+    expect(within(sidebar).queryByText('Chat de lá')).toBe(null);
+    expect(within(areasOf(container).stage ?? container).queryByText('Chat daqui')).toBe(null);
+    expect(await boxesOf(container)).toStrictEqual(boxes);
+    held.world.resolve();
+    expect((await within(sidebar).findByText('Chat de lá')).tagName).toBe('SPAN');
+  });
+
+  test('[SHAPPV-BRW-U05] a tab of the remote has the same width out of focus and in focus: only the highlight moves', async () => {
+    const { state, container, view } = await opened();
+    const before = boxOf(view.getByTitle('API').parentElement);
+    expect(view.getByTitle('API').getAttribute('aria-current')).toBe(null);
+    const { asked, done } = await measuredSwitch(container, state, 'API', 'Chat de lá');
+    expect(view.getByTitle('API').getAttribute('aria-current')).toBe('page');
+    expect(boxOf(view.getByTitle('API').parentElement)).toStrictEqual(before);
+    expect(asked.boxes.parts).toStrictEqual(done.boxes.parts);
+    expect(
+      view.getAllByTitle('Personal').map((tab) => tab.getAttribute('aria-current')),
+    ).toStrictEqual([null, null]);
+  });
+
+  test('[SHAPPV-BRW-U06] right after the data come no animation runs in the measured areas; a window the person opens afterwards still enters', async () => {
+    const { state, container, view } = await opened();
+    await measuredSwitch(container, state, 'API', 'Chat de lá');
+    expect(container.getAnimations({ subtree: true }).length).toBe(0);
+    // O chat toma o lugar das boas-vindas; uma janela a mais só cabe ao lado dele (cada uma com
+    // 720px) numa tela mais larga.
+    fireEvent.click(view.getByText('Chat de lá'));
+    await page.viewport(1920, 800);
+    await painted();
+    await painted();
+    fireEvent.click(view.getByRole('button', { name: 'Browser' }));
+    const frames = areasOf(container).stage?.querySelectorAll('[data-frame]');
+    expect(frames?.length).toBe(2);
+    expect(frames?.[0]?.getAnimations().length).toBe(0);
+    expect(frames?.[1]?.getAnimations().length).toBe(1);
+    await page.viewport(1280, 800);
+  });
+
+  test('[SHAPPV-BRW-U07] with the sidebar collapsed, the boxes are the same in every phase too', async () => {
+    const { state, container, view } = await opened();
+    fireEvent.click(view.getByRole('button', { name: 'Hide the sidebar' }));
+    await Promise.all(
+      container.getAnimations({ subtree: true }).map((animation) => animation.finished),
+    );
+    const boxes = await boxesOf(container);
+    const { asked, waiting, done } = await measuredSwitch(container, state, 'API', 'Chat de lá');
+    expect(asked.boxes).toStrictEqual(boxes);
+    expect(waiting.boxes).toStrictEqual(boxes);
+    expect(done.boxes).toStrictEqual(boxes);
+    expect(view.queryByRole('navigation')).toBe(null);
+  });
+});

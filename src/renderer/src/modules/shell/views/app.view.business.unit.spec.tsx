@@ -239,6 +239,98 @@ function fleetAnswering(machines: readonly Readonly<Record<string, unknown>>[]):
   return fleetOf(machines).calls;
 }
 
+/** O que uma troca lenta segura: a confirmação do foco e o mundo da máquina que entra. */
+interface Held {
+  focus: PromiseWithResolvers<void>;
+  world: PromiseWithResolvers<void>;
+}
+
+/**
+ * Como `fleetOf`, com a latência do que está em `held`: `remotes:focus` espera `held.focus`, e o mundo
+ * da máquina em foco (os projetos, os chats e o resto), `held.world`. Começa com tudo solto.
+ */
+function slowFleetOf(machines: readonly Readonly<Record<string, unknown>>[]) {
+  cleanup();
+  localStorage.clear();
+  const bus = new Bus();
+  const main = { focused: 'local' };
+  const focus = Promise.withResolvers<void>();
+  const world = Promise.withResolvers<void>();
+  focus.resolve();
+  world.resolve();
+  const state: { held: Held } = { held: { focus, world } };
+  const own: Record<string, (input: unknown) => Promise<unknown>> = {
+    'remotes:overview': () =>
+      Promise.resolve(
+        ok({ machines: machines.map((one) => ({ ...one, focused: one['id'] === main.focused })) }),
+      ),
+    'remotes:focus': (input) =>
+      state.held.focus.promise.then(() => {
+        main.focused = remotesContract.focus.input.parse(input).machine;
+        bus.emit(hostEvents.restored.channel, {});
+        return ok({ machine: main.focused });
+      }),
+    'remotes:projects': (input) =>
+      Promise.resolve(
+        WORLDS[remotesContract.projects.input.parse(input).machine]?.['projects:list'],
+      ),
+  };
+  window.verbo = bridgeOf(
+    verboContracts,
+    ScriptedMock.answering(
+      (channel, input) =>
+        own[channel]?.(input) ??
+        state.held.world.promise.then(
+          () => ({ ...HARNESSES, ...QUIET, ...answers, ...WORLDS[main.focused] })[channel],
+        ),
+    ),
+    bus.subscribe,
+  );
+  return state;
+}
+
+/**
+ * A forma da faixa e do palco, na ordem: o tipo e o nome de cada parte da faixa (o rótulo de um grupo
+ * e uma aba pelo título; o + pelo ícone) e o tipo de cada filho do palco.
+ */
+function shapeOf(container: HTMLElement) {
+  const strip = within(container).getByRole('group', { name: 'Contexts' });
+  const stage = container.firstElementChild?.children[1]?.children[1];
+  return {
+    strip: Array.from(
+      strip.children,
+      (part) =>
+        `${part.tagName}:${part.querySelector('button')?.getAttribute('title') ?? part.querySelector('[data-icon]')?.getAttribute('data-icon') ?? part.getAttribute('title')}`,
+    ),
+    stage: Array.from(stage?.children ?? [], (part) => part.tagName),
+  };
+}
+
+/** As classes do destaque de uma aba (e da apagada): o resto é o tamanho dela. */
+const HIGHLIGHT = [
+  'bg-line',
+  'text-text',
+  'text-muted',
+  'hover:bg-line',
+  'hover:text-text',
+  'opacity-50',
+];
+
+/** As classes de tamanho de cada aba da faixa e as de cada filho do palco, na ordem. */
+function sizesOf(container: HTMLElement) {
+  const strip = within(container).getByRole('group', { name: 'Contexts' });
+  const stage = container.firstElementChild?.children[1]?.children[1];
+  return {
+    tabs: Array.from(strip.querySelectorAll(':scope > div'), (tab) =>
+      tab.className
+        .split(' ')
+        .filter((name) => !HIGHLIGHT.includes(name))
+        .join(' '),
+    ),
+    stage: Array.from(stage?.children ?? [], (part) => part.className),
+  };
+}
+
 /** A fazenda sem responder, como o processo principal a diz. */
 const FARM_DOWN = { ...FARM, state: 'offline', error: 'ssh: timed out', usage: null } as const;
 
@@ -554,7 +646,7 @@ describe('AppView', () => {
     expect(view.queryByRole('img', { name: 'Finished, unread' })).toBe(null);
   });
 
-  test('[SHAPPV-BUS-U17] pressing a tab of another machine takes the whole work off the screen, tells the main process, and only then mounts it again from that machine, on that context: nothing of one leaks to the other', async () => {
+  test('[SHAPPV-BUS-U17] pressing a tab of another machine keeps the strip, with the same parts in the same order, takes the work off the screen, tells the main process, and only then mounts it again from that machine, on that context: nothing of one leaks to the other', async () => {
     const calls = fleetAnswering([HERE, FARM]);
     const { container } = render(<AppView />);
     const view = within(container);
@@ -563,9 +655,10 @@ describe('AppView', () => {
     expect(
       view.getAllByTitle('Personal').map((one) => one.getAttribute('aria-current')),
     ).toStrictEqual(['page', null]);
+    const shape = shapeOf(container);
     const before = calls.length;
     fireEvent.click(tab);
-    expect(view.queryByRole('group', { name: 'Contexts' })).toBe(null);
+    expect(shapeOf(container)).toStrictEqual(shape);
     expect(view.queryByText('Chat daqui')).toBe(null);
     await view.findByText('Chat de lá');
     await waitFor(() => expect(view.getByTitle('API').getAttribute('aria-current')).toBe('page'));
@@ -748,5 +841,48 @@ describe('AppView', () => {
       main.calls.filter((call) => call.channel === 'remotes:focus').map((call) => call.input),
     ).toStrictEqual([{ machine: 'local' }]);
     expect(localStorage.getItem('verbo-ade.machine')).toBe('local');
+  });
+
+  test('[SHAPPV-BUS-U24] switching to a slow machine, the strip and the stage keep their parts in the same order, and the tabs and the areas the same size classes: before, while asked, while its data are held and once they come', async () => {
+    const state = slowFleetOf([HERE, FARM]);
+    const { container } = render(<AppView />);
+    const view = within(container);
+    await view.findByText('Chat daqui');
+    await view.findByTitle('API');
+    const shape = shapeOf(container);
+    const sizes = sizesOf(container);
+    expect(shape).toStrictEqual({
+      strip: [
+        'SPAN:notebook',
+        'DIV:Personal',
+        'DIV:Loja',
+        'BUTTON:add',
+        'SPAN:Fazenda',
+        'DIV:Personal',
+        'DIV:API',
+        'BUTTON:add',
+      ],
+      stage: ['NAV', 'DIV'],
+    });
+    expect(sizes.stage).toStrictEqual([
+      'flex shrink-0 overflow-hidden transition-all duration-200 ease-out mr-2 w-80 opacity-100',
+      'flex min-h-0 min-w-0 basis-0 grow-48 flex-row',
+    ]);
+    const held = { focus: Promise.withResolvers<void>(), world: Promise.withResolvers<void>() };
+    state.held = held;
+    fireEvent.click(view.getByTitle('API'));
+    expect(shapeOf(container)).toStrictEqual(shape);
+    expect(sizesOf(container)).toStrictEqual(sizes);
+    expect(view.getByTitle('API').getAttribute('aria-current')).toBe('page');
+    await act(() => held.focus.resolve());
+    await view.findByRole('navigation', { name: 'Conversations' });
+    expect(shapeOf(container)).toStrictEqual(shape);
+    expect(sizesOf(container)).toStrictEqual(sizes);
+    expect(view.queryByText('Chat daqui')).toBe(null);
+    await act(() => held.world.resolve());
+    await view.findByText('Chat de lá');
+    expect(shapeOf(container)).toStrictEqual(shape);
+    expect(sizesOf(container)).toStrictEqual(sizes);
+    expect(view.getByTitle('API').getAttribute('aria-current')).toBe('page');
   });
 });

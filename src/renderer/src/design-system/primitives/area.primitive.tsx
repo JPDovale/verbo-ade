@@ -80,6 +80,11 @@ export interface AreaProps {
    * a aparecer, depois de escondido, não repete), e o que há dentro (cada aba) não entra de novo.
    */
   readonly frame?: boolean;
+  /**
+   * O quadro nasce parado, sem a transição de entrada: ele não está chegando, só aparecendo de novo
+   * (a mesa de uma máquina que volta à tela numa troca de foco). Só vale ao nascer.
+   */
+  readonly still?: boolean;
 }
 
 /** Uma área das janelas (uma coluna, ou uma janela numa coluna), do tamanho do peso dela. */
@@ -90,9 +95,10 @@ export function Area({
   hidden = false,
   onSize,
   frame = false,
+  still = false,
 }: AreaProps): ReactElement {
   const element = useRef<HTMLDivElement>(null);
-  const [entering, setEntering] = useState(frame);
+  const [entering, setEntering] = useState(frame && !still);
   const report = useRef(onSize);
   useEffect(() => {
     report.current = onSize;
