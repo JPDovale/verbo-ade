@@ -33,8 +33,9 @@ const LOCAL_ONLY: ReadonlySet<string> = new Set(
 /**
  * Leva ao servidor certo uma operação que o processo principal não atende: as que são sempre desta
  * máquina vão a ela; o resto, à máquina em foco (a do contexto escolhido). Uma remota cuja versão
- * está mudando, ou não ficou a da interface (sincronizando, baixando, esperando o reinício ou com a
- * sincronização falha), não recebe trabalho: a chamada falha com `out-of-sync`.
+ * está mudando, ou não ficou a da interface (sincronizando, baixando ou com a sincronização falha),
+ * não recebe trabalho: a chamada falha com `out-of-sync`. Esperando o reinício, ela segue recebendo:
+ * o reinício só vem quando os turnos de lá acabam, e a pessoa precisa responder os que esperam por ela.
  */
 export class RouteService {
   constructor(private readonly fleet: FleetProvider) {}

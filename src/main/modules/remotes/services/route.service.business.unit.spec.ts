@@ -103,7 +103,7 @@ describe('RouteService', () => {
     expect(await route.execute('chats:list', {})).toStrictEqual(refused);
     fleet.mark('forja', syncOf('downloading'));
     expect(await route.execute('chats:list', {})).toStrictEqual(refused);
-    fleet.mark('forja', syncOf('waiting'));
+    fleet.mark('forja', { ...syncOf('downloading'), received: 450, total: 900 });
     expect(await route.execute('chats:list', {})).toStrictEqual(refused);
     fleet.mark('forja', syncOf('failed'));
     expect(await route.execute('chats:list', {})).toStrictEqual(refused);
@@ -123,6 +123,20 @@ describe('RouteService', () => {
     expect(await route.execute('chats:list', {})).toStrictEqual(ok(2));
     fleet.mark('forja', syncOf('current'));
     expect(await route.execute('chats:list', {})).toStrictEqual(ok(3));
+  });
+
+  test('[ROUTE-BUS-U07] a remote waiting for the restart (installed, the turns there still going) gets the work: a turn waiting for the person can be answered', async () => {
+    const fleet = new Fleet({
+      states: ok([HERE, FORJA]),
+      replies: { 'forja chats:list': [ok(1)] },
+    });
+    fleet.focus('forja');
+    fleet.mark('forja', syncOf('waiting'));
+    expect(await new RouteService(fleet).execute('chats:list', {})).toStrictEqual(ok(1));
+    expect(fleet.calls).toStrictEqual([
+      ['focus', 'forja'],
+      ['call', null, 'chats:list', {}],
+    ]);
   });
 
   test('[ROUTE-BUS-U06] what always goes to this machine still does, with a remote in focus held by its sync', async () => {

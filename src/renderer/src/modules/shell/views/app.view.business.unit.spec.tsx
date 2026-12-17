@@ -815,7 +815,7 @@ describe('AppView', () => {
     fireEvent.click(await view.findByTitle('API'));
     await view.findByText('Chat de lá');
     const sync = { version: '0.1.0', received: null, total: null, reason: null };
-    main.place([HERE, { ...FARM, sync: { ...sync, state: 'waiting' } }]);
+    main.place([HERE, { ...FARM, sync: { ...sync, state: 'downloading' } }]);
     expect((await view.findByText('Fazenda is not on the version of this app')).tagName).toBe('P');
     expect(view.queryByText('Chat de lá')).toBe(null);
     main.place([HERE, { ...FARM, sync: { ...sync, state: 'current' } }]);

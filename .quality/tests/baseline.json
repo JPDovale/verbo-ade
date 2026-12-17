@@ -789,6 +789,18 @@
       "spec": "src/main/modules/remotes/services/align.service.business.unit.spec.ts",
       "assertions": 2
     },
+    "ALIG0-BUS-U14": {
+      "spec": "src/main/modules/remotes/services/align.service.business.unit.spec.ts",
+      "assertions": 4
+    },
+    "ALIG0-BUS-U15": {
+      "spec": "src/main/modules/remotes/services/align.service.business.unit.spec.ts",
+      "assertions": 4
+    },
+    "ALIG0-BUS-U16": {
+      "spec": "src/main/modules/remotes/services/align.service.business.unit.spec.ts",
+      "assertions": 3
+    },
     "ALIGN-BUS-U01": {
       "spec": "src/main/modules/remotes/handlers/align.handler.business.unit.spec.ts",
       "assertions": 2
@@ -6352,6 +6364,10 @@
     "DOWN-BUS-U07": {
       "spec": "src/renderer/src/modules/machines/components/down.component.business.unit.spec.tsx",
       "assertions": 3
+    },
+    "DOWN-BUS-U08": {
+      "spec": "src/renderer/src/modules/machines/components/down.component.business.unit.spec.tsx",
+      "assertions": 1
     },
     "DOWN0-BUS-U01": {
       "spec": "src/server/modules/transcription/services/download.service.business.unit.spec.ts",
@@ -13641,6 +13657,10 @@
       "spec": "src/main/modules/remotes/services/route.service.business.unit.spec.ts",
       "assertions": 2
     },
+    "ROUTE-BUS-U07": {
+      "spec": "src/main/modules/remotes/services/route.service.business.unit.spec.ts",
+      "assertions": 2
+    },
     "ROW-BUS-U01": {
       "spec": "src/renderer/src/design-system/primitives/row.primitive.business.unit.spec.tsx",
       "assertions": 1
@@ -18902,6 +18922,10 @@
       "assertions": 1
     },
     "UPGR1-BUS-U06": {
+      "spec": "src/server/modules/host/services/upgrade.service.business.unit.spec.ts",
+      "assertions": 2
+    },
+    "UPGR1-BUS-U07": {
       "spec": "src/server/modules/host/services/upgrade.service.business.unit.spec.ts",
       "assertions": 2
     },

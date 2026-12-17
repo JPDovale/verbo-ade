@@ -15,8 +15,10 @@ const DOWNLOADS = 'upgrades';
  * Começa a sincronização do servidor sem interface com a versão pedida pela interface conectada: a
  * preparação (baixar, conferir e instalar ao lado) segue em segundo plano, e o pedido volta na hora
  * com o estado. Recusa no servidor que não é o do pacote instalado (`not-headless`), na versão que já
- * roda (`already-current`) e com outra versão andando (`upgrade-busy`); com a mesma versão andando,
- * devolve como ela está.
+ * roda (`already-current`) e com outra versão ainda a caminho, baixando, conferindo ou instalando
+ * (`upgrade-busy`). Com a mesma versão andando, devolve como ela está; com outra já pronta, também a
+ * devolve (com a versão dela): falta só o reinício, e quem pediu decide. Instalar a pedida por cima
+ * não serve: o `install.sh` apagaria a versão que roda, já que o `current` aponta para a pronta.
  */
 export class UpgradeService {
   constructor(
@@ -40,7 +42,7 @@ export class UpgradeService {
       return fail({ code: 'already-current', message: `O servidor já está na versão ${version}.` });
     const now = this.upgrades.state();
     if (now !== null && this.upgrades.ongoing())
-      return now.version === version
+      return now.version === version || now.phase === 'ready'
         ? ok(now)
         : fail({
             code: 'upgrade-busy',

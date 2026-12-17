@@ -137,13 +137,9 @@ describe('DownComponent', () => {
   test('[DOWN-BUS-U05] connected but held by the sync, the window says which machine, how the sync goes, and the two ways out: trying again aligns that machine, going back tells who shows the app', async () => {
     document.documentElement.lang = 'en';
     const calls = mainAnswering({ 'remotes:align': ok({ machine: 'fazenda' }) });
-    const { view, done } = shown(held('waiting'));
+    const { view, done } = shown(held('syncing'));
     expect(view.getByText('Fazenda is not on the version of this app').tagName).toBe('P');
-    expect(
-      view.getByText(
-        'Version 0.1.0 is installed: the server there restarts once its turns are over.',
-      ).className,
-    ).toBe('text-xs text-muted');
+    expect(view.getByText('Installing version 0.1.0…').className).toBe('text-xs text-muted');
     expect(view.getAllByRole('button').map((button) => button.textContent)).toStrictEqual([
       'Try again',
       'Back to this machine',
@@ -183,5 +179,10 @@ describe('DownComponent', () => {
     expect(shown(held('manual')).container.innerHTML).toBe('');
     expect(shown(held('unavailable', { reason: 'app' })).container.innerHTML).toBe('');
     expect(shown(held('current')).container.innerHTML).toBe('');
+  });
+
+  test('[DOWN-BUS-U08] connected and waiting for the restart (installed, the turns there still going), nothing shows: the machine stays in use, so a turn waiting for the person can be answered', () => {
+    mainAnswering({});
+    expect(shown(held('waiting')).container.innerHTML).toBe('');
   });
 });

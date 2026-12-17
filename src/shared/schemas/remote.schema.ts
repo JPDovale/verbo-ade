@@ -156,14 +156,11 @@ export type SyncState = MachineSync['state'];
 
 /**
  * Os estados da sincronização em que a remota não recebe trabalho: a versão dela está mudando, ou
- * não ficou a da interface. Em `manual` e `unavailable` ela segue em uso, só com o aviso.
+ * não ficou a da interface. Em `manual` e `unavailable` ela segue em uso, só com o aviso. Em
+ * `waiting` também: a versão nova já está ao lado, o servidor de agora segue atendendo, e o
+ * reinício só vem quando os turnos de lá acabam (um deles pode estar esperando a pessoa responder).
  */
-export const SYNC_BLOCKING: ReadonlySet<SyncState> = new Set([
-  'syncing',
-  'downloading',
-  'waiting',
-  'failed',
-]);
+export const SYNC_BLOCKING: ReadonlySet<SyncState> = new Set(['syncing', 'downloading', 'failed']);
 
 /**
  * Uma máquina como a interface a mostra: a local (`local: true`, com o id `local`), primeiro, e as

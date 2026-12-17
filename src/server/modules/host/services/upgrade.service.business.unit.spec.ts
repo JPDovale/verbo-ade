@@ -113,6 +113,15 @@ describe('UpgradeService', () => {
     );
   });
 
+  test('[UPGR1-BUS-U07] another version while one is ready (waiting for the restart) answers the ready one, and nothing starts', async () => {
+    const { service, upgrades, download } = upgrading();
+    service.execute('1.3.0');
+    await Promise.resolve();
+    upgrades.enter('ready');
+    expect(service.execute('1.4.0')).toStrictEqual(ok({ ...STARTED, phase: 'ready' }));
+    expect(download.reads.length).toBe(1);
+  });
+
   test('[UPGR1-BUS-U06] after a failed one, the same version (or another) starts again', () => {
     const { service, upgrades, download } = upgrading();
     service.execute('1.3.0');

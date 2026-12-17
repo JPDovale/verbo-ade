@@ -30,10 +30,12 @@ export type Alignment =
 /**
  * Até onde a sincronização desta sessão com uma remota foi: pedida (o servidor está preparando),
  * reiniciando (pronta, pedindo o reinício), reiniciada (ele aceitou), feita (chegou à versão da
- * interface) ou falhou (com o motivo). Uma remota com uma já gastou a automática da sessão.
+ * interface) ou falhou (com o motivo). Cedendo é o reinício pedido para a versão de outra interface,
+ * que o servidor deixou pronta antes: aceito ou sem resposta, a sincronização é esquecida, e a volta
+ * da remota pede a versão desta interface do zero. Uma remota com uma já gastou a automática da sessão.
  */
 type Course =
-  | { readonly step: 'asked' | 'restarting' | 'restarted' | 'done' }
+  | { readonly step: 'asked' | 'restarting' | 'yielding' | 'restarted' | 'done' }
   | { readonly step: 'failed'; readonly reason: string };
 
 /** Como cada fase da sincronização no servidor aparece na lista de máquinas. */
@@ -69,6 +71,10 @@ function accepted(value: unknown): boolean | null {
  * - O pedido automático é um por remota a cada sessão do app: depois da sincronização, uma versão
  *   que diverge de novo (outra interface a trocou) vira `failed` (`contested`); o botão pede de novo.
  * - Voltar do reinício pedido ainda na versão antiga é `failed` (`install-failed`).
+ * - Com a versão de outra interface já pronta lá (o servidor a devolve no lugar da pedida), a remota
+ *   aparece esperando e o reinício é pedido do mesmo jeito; aceito, a sincronização é esquecida, e a
+ *   volta (na versão pronta) pede a desta interface de novo. Outra versão que não está pronta é
+ *   `failed` (`upgrade-busy`).
  */
 export class AlignService {
   private readonly courses = new Map<string, Course>();
@@ -100,7 +106,8 @@ export class AlignService {
    */
   private reopen(machine: string): void {
     const step = this.courses.get(machine)?.step;
-    if (step !== 'asked' && step !== 'restarting') this.courses.delete(machine);
+    if (step !== 'asked' && step !== 'restarting' && step !== 'yielding')
+      this.courses.delete(machine);
   }
 
   /** A remota na frota e a interface dona dela. */
@@ -156,8 +163,25 @@ export class AlignService {
     }
     const upgrade = tolerate(upgradeSchema, asked.value);
     if (!upgrade.success) return this.failed(machine, release, 'install-failed');
+    if (upgrade.data.version !== release.version)
+      return this.foreign(machine, release, upgrade.data);
     if (!this.courses.has(machine)) this.courses.set(machine, { step: 'asked' });
     return this.show(machine, release, upgrade.data);
+  }
+
+  /**
+   * O servidor devolveu a sincronização de outra versão (a de outra interface): pronta, falta só o
+   * reinício, e a remota espera por ele como numa da versão desta interface; senão, ela ainda anda.
+   */
+  private foreign(
+    machine: string,
+    release: Release,
+    upgrade: Upgrade,
+  ): Result<MachineSync, AppError> {
+    if (upgrade.phase !== 'ready') return this.mark(machine, release, 'failed', 'upgrade-busy');
+    const marked = this.mark(machine, release, 'waiting');
+    this.restart(machine, 'yielding');
+    return marked;
   }
 
   /** Um `host:upgrading` da remota: mostra a fase, se a versão é a da interface. */
@@ -183,26 +207,37 @@ export class AlignService {
     return marked;
   }
 
-  /** Pede o reinício até o servidor aceitar (uma vez por sincronização). */
-  private restart(machine: string): void {
-    const step = this.courses.get(machine)?.step;
-    if (step === 'restarting' || step === 'restarted') return;
-    this.courses.set(machine, { step: 'restarting' });
+  /**
+   * Pede o reinício até o servidor aceitar (uma vez por sincronização): `restarting` para a versão
+   * desta interface, `yielding` para a de outra, já pronta lá.
+   */
+  private restart(machine: string, step: 'restarting' | 'yielding' = 'restarting'): void {
+    const now = this.courses.get(machine)?.step;
+    if (now === 'restarting' || now === 'yielding' || now === 'restarted') return;
+    this.courses.set(machine, { step });
     background(
-      () => this.restarting(machine),
-      () => this.courses.set(machine, { step: 'asked' }),
+      () => this.restarting(machine, step),
+      () => this.after(machine, step, false),
     );
   }
 
-  private async restarting(machine: string): Promise<void> {
+  private async restarting(machine: string, step: 'restarting' | 'yielding'): Promise<void> {
     for (;;) {
       const asked = await this.fleet.call(machine, hostContract.restart.channel, {});
       const answer = asked.ok ? accepted(asked.value) : null;
-      // Sem resposta (a conexão caiu), a volta dela decide: o pedido é refeito se ele não reiniciou.
-      if (answer === null) return void this.courses.set(machine, { step: 'asked' });
-      if (answer) return void this.courses.set(machine, { step: 'restarted' });
+      if (answer !== false) return this.after(machine, step, answer === true);
       await this.timer.sleep(BUSY_RETRY_MS);
     }
+  }
+
+  /**
+   * Depois do pedido de reinício, aceito ou sem resposta (a conexão caiu): a volta da remota decide.
+   * Para a versão desta interface, reiniciada, ou de novo pedida (o pedido é refeito se ele não
+   * reiniciou); para a de outra, esquecida: a volta pede a versão desta interface do zero.
+   */
+  private after(machine: string, step: 'restarting' | 'yielding', taken: boolean): void {
+    if (step === 'yielding') this.courses.delete(machine);
+    else this.courses.set(machine, { step: taken ? 'restarted' : 'asked' });
   }
 
   private failed(machine: string, release: Release, reason: string): Result<MachineSync, AppError> {

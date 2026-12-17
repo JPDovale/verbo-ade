@@ -289,4 +289,67 @@ describe('AlignService', () => {
     await settle();
     expect(fleet.calls).toStrictEqual([UPGRADE, RESTART, UPGRADE]);
   });
+
+  test('[ALIG0-BUS-U14] the server answers the ready sync of another version (left by another interface): the remote shows waiting, and the restart is asked every minute until the server takes it', async () => {
+    const fleet = new Fleet({
+      states: ok([HERE, forja('0.9.0')]),
+      replies: {
+        'forja host:upgrade': [ok({ ...upgrade('ready'), version: '0.9.5' })],
+        'forja host:restart': [ok({ restarting: false }), ok({ restarting: true })],
+      },
+    });
+    const timer = new InstantMock();
+    const align = new AlignService(fleet, timer);
+    expect(await align.execute(RESTORED)).toStrictEqual(ok(sync('waiting')));
+    await settle();
+    expect(fleet.calls).toStrictEqual([UPGRADE, RESTART, RESTART]);
+    expect(timer.sleeps).toStrictEqual([60_000]);
+    expect(fleet.marks).toStrictEqual([['forja', sync('waiting')]]);
+  });
+
+  test('[ALIG0-BUS-U15] back from the restart taken for the ready version of another interface, on that version, the sync is not failed: the version of the interface is asked again from scratch', async () => {
+    const fleet = new Fleet({
+      states: ok([HERE, forja('0.9.0')]),
+      replies: {
+        'forja host:upgrade': [
+          ok({ ...upgrade('ready'), version: '0.9.5' }),
+          ok(upgrade('downloading')),
+        ],
+        'forja host:restart': [ok({ restarting: true }), ok({ restarting: true })],
+      },
+    });
+    const align = new AlignService(fleet, new InstantMock());
+    await align.execute(RESTORED);
+    await settle();
+    fleet.place([HERE, forja('0.9.5')]);
+    expect(await align.execute(RESTORED)).toStrictEqual(ok(sync('downloading')));
+    expect(
+      await align.execute({ machine: 'forja', cause: 'upgrading', data: upgrade('ready') }),
+    ).toStrictEqual(ok(sync('waiting')));
+    await settle();
+    expect(fleet.calls).toStrictEqual([UPGRADE, RESTART, UPGRADE, RESTART]);
+    fleet.place([HERE, forja('0.9.5')]);
+    expect(await align.execute(RESTORED)).toStrictEqual(
+      ok(sync('failed', { reason: 'install-failed' })),
+    );
+  });
+
+  test('[ALIG0-BUS-U16] the server answers a sync of another version still on its way: upgrade-busy, with no restart, and the next comeback asks again', async () => {
+    const fleet = new Fleet({
+      states: ok([HERE, forja('0.9.0')]),
+      replies: {
+        'forja host:upgrade': [
+          ok({ ...upgrade('installing'), version: '0.9.5' }),
+          ok(upgrade('downloading')),
+        ],
+      },
+    });
+    const align = new AlignService(fleet, new InstantMock());
+    expect(await align.execute(RESTORED)).toStrictEqual(
+      ok(sync('failed', { reason: 'upgrade-busy' })),
+    );
+    await settle();
+    expect(await align.execute(RESTORED)).toStrictEqual(ok(sync('downloading')));
+    expect(fleet.calls).toStrictEqual([UPGRADE, UPGRADE]);
+  });
 });
