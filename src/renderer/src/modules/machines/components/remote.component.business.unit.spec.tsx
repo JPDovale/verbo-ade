@@ -215,4 +215,26 @@ describe('RemoteComponent', () => {
     expect(down.container.querySelector('pre')).toBe(null);
     document.documentElement.lang = 'en';
   });
+
+  test('[REMO5-BUS-U08] out of reach, the state in a word sits under the name, and what to do has a line of its own under the row, at full width, not squeezed beside the buttons; everything of one machine is one block of the card', () => {
+    document.documentElement.lang = 'en';
+    const down: Machine = { ...farm, state: 'offline', error: 'ssh: timed out', server: null };
+    const { container } = render(<RemoteComponent machine={down} remotes={remotesOf().remotes} />);
+    const view = within(container);
+    expect(container.children).toHaveLength(1);
+    expect(view.getByText('No answer', { selector: 'span' }).className).toBe(
+      'min-w-0 truncate text-xs text-faint',
+    );
+    const advice = view.getByText(
+      'The machine did not answer. It is tried again on its own; check the network and the address.',
+    );
+    const head = view.getByRole('button', { name: 'Reconnect' }).parentElement;
+    expect(head?.contains(advice)).toBe(false);
+    expect(head?.nextElementSibling?.contains(advice)).toBe(true);
+    expect(head?.nextElementSibling?.textContent).toBe(
+      'The machine did not answer. It is tried again on its own; check the network and the address.ssh: timed out',
+    );
+    const up = render(<RemoteComponent machine={farm} remotes={remotesOf().remotes} />);
+    expect(up.container.firstElementChild?.children).toHaveLength(1);
+  });
 });

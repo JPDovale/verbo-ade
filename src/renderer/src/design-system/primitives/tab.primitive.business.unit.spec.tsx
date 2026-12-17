@@ -92,4 +92,19 @@ describe('Tab', () => {
     fireEvent.click(within(container).getByTitle('Pessoal'));
     expect(pressed).toStrictEqual(['press']);
   });
+
+  test('[TAB-BUS-U07] fitted, the tab is as wide as its name, with no minimum, and still cuts a long one', () => {
+    const { container } = render(
+      <Tab active={false} fit icon="folder" label="API" onPress={() => {}} />,
+    );
+    expect(container.firstElementChild?.className).toBe(
+      'flex h-7 max-w-48 shrink-0 items-center gap-1 rounded-md pr-0.5 pl-2 text-xs transition-colors text-muted hover:bg-line hover:text-text',
+    );
+    const dimmed = render(
+      <Tab active={false} dim fit icon="chats" label="Pessoal" onPress={() => {}} />,
+    );
+    expect(dimmed.container.firstElementChild?.className).toBe(
+      'flex h-7 max-w-48 shrink-0 items-center gap-1 rounded-md pr-0.5 pl-2 text-xs transition-colors text-muted hover:bg-line hover:text-text opacity-50',
+    );
+  });
 });

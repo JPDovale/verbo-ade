@@ -9,6 +9,12 @@ const VARIANTS = {
   stage: 'mr-2 mb-2 min-w-0 flex-1 flex-row',
   /** Janelas lado a lado, sem divisa para redimensionar (as das configurações). */
   tiles: 'min-w-0 flex-1 flex-row gap-2',
+  /**
+   * Uma janela a mais ao lado das do palco, de largura própria (o seletor de pastas de uma máquina
+   * remota): não disputa o espaço pelo peso das vizinhas, que encolhem para ela caber; numa janela
+   * estreita, fica com até dois quintos.
+   */
+  beside: 'ml-2 w-104 max-w-2/5 shrink-0 flex-row',
 } as const;
 
 export interface LayoutProps {

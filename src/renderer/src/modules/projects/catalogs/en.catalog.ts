@@ -56,7 +56,7 @@ export interface Wording {
    * repositório git, a pasta sem pastas dentro, a espera e a lista cortada.
    */
   readonly picker: {
-    readonly hint: string;
+    readonly hint: (machine: string) => string;
     readonly up: string;
     readonly path: string;
     readonly go: string;
@@ -309,7 +309,7 @@ export const enCatalog: Wording = {
   newContext: 'New context',
   newContextOn: (machine) => `New context on ${machine}`,
   picker: {
-    hint: 'The folders of the machine in focus. Go into the project folder and open it.',
+    hint: (machine) => `The folders of ${machine}. Go into the project folder and open it.`,
     up: 'Parent folder',
     path: 'Folder path',
     go: 'Go',

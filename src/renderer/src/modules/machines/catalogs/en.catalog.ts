@@ -48,10 +48,12 @@ export interface Wording {
   /** O título de cada resultado que não é o de pronto, e o que fazer. */
   readonly outcomes: Readonly<Record<Unready, { readonly title: string; readonly hint: string }>>;
   /**
-   * A chave ainda não conferida: o pedido de conferir, o comando para ver a de lá (o do arquivo da
-   * chave daquele tipo; sem saber o arquivo, o que mostra todas) e o botão.
+   * A chave ainda não conferida, na ordem em que a pessoa confere: a que a máquina apresenta, o
+   * pedido de comparar com a de lá, o comando para vê-la (o do arquivo da chave daquele tipo; sem
+   * saber o arquivo, o que mostra todas) e o botão.
    */
-  readonly keyHint: string;
+  readonly keyShown: string;
+  readonly keyCompare: string;
   readonly keysCommand: (file: string) => string;
   readonly keysCommandAny: string;
   readonly trust: string;
@@ -167,7 +169,9 @@ export const enCatalog: Wording = {
       hint: 'Update the server on the machine, or this app, so the two speak the same version.',
     },
   },
-  keyHint: 'Compare this fingerprint with the one of the machine. To see it there, run this on it:',
+  keyShown: 'The machine shows the key with this fingerprint:',
+  keyCompare:
+    'Before trusting, run this command on the machine itself and see if the fingerprint is the same:',
   keysCommand: (file) => `ssh-keygen -lf ${file}`,
   keysCommandAny: 'for f in /etc/ssh/ssh_host_*_key.pub; do ssh-keygen -lf "$f"; done',
   trust: 'Trust this machine',
@@ -191,7 +195,7 @@ export const enCatalog: Wording = {
     'The keys could not be read from here. Connect once from the terminal, check the key there, and test again:',
   connectOnce: (address) => `ssh ${address}`,
   copyKey: (address) => `ssh-copy-id ${address}`,
-  releases: 'Releases page',
+  releases: 'Download the package from the releases page',
   releasesPage: 'https://github.com/JPDovale/verbo-ade/releases',
   install:
     'tar -xzf verbo-ade-server-<version>-linux-x64.tar.gz\ncd verbo-ade-server\n./install.sh',

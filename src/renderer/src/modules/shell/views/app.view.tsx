@@ -246,6 +246,32 @@ function useSection(managing: boolean): {
 }
 
 /**
+ * O seletor de pastas do app, enquanto há um pedido de pasta em aberto: numa janela ao lado das do
+ * palco, com largura própria (as outras encolhem para ela caber), dizendo de qual máquina são as
+ * pastas (a em foco).
+ */
+function Picker({
+  picking,
+  machines,
+}: {
+  readonly picking: Picking;
+  readonly machines: Fleet;
+}): ReactElement | null {
+  if (picking.request === undefined) return null;
+  const here = machines.list.find((machine) => machine.id === machines.focused)?.name ?? '';
+  return (
+    <Layout variant="beside">
+      <PickerComponent
+        machine={here}
+        onCancel={picking.cancel}
+        onChoose={picking.choose}
+        title={picking.request.title}
+      />
+    </Layout>
+  );
+}
+
+/**
  * O trabalho numa máquina: a barra de título (com a faixa de contextos ao lado da marca) e a barra
  * de atividades direto no fundo da janela, e a seção escolhida em quadros flutuantes que ocupam o
  * resto (a barra lateral, que pode ser recolhida, e as janelas): a de trabalho (os chats, os agentes
@@ -315,13 +341,7 @@ function Frame({
               open={asked}
             />
           )}
-          {picking.request !== undefined && (
-            <PickerComponent
-              onCancel={picking.cancel}
-              onChoose={picking.choose}
-              title={picking.request.title}
-            />
-          )}
+          <Picker machines={machines} picking={picking} />
         </Layout>
       </Layout>
       <StatusBarComponent machines={machines}>

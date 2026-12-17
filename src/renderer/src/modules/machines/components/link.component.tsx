@@ -28,7 +28,7 @@ function Address({ link }: { readonly link: Link }): ReactElement {
     if (ready) link.test();
   };
   return (
-    <Stack align="stretch" gap="small">
+    <Stack align="stretch" gap="medium">
       <Text size="small" tone="muted">
         {wording.requirement}
       </Text>

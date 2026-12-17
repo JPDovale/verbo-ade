@@ -16,6 +16,8 @@ import { useWording } from '../hooks/use-wording.hook';
 export interface PickerProps {
   /** Para que é a pasta (o mesmo título que o diálogo do sistema levaria). */
   readonly title: string;
+  /** O nome da máquina cujas pastas aparecem (a em foco). */
+  readonly machine: string;
   readonly onChoose: (path: string) => void;
   readonly onCancel: () => void;
 }
@@ -143,9 +145,10 @@ function Listing({
  * na pasta pessoal da máquina; o campo mostra o caminho da pasta à mostra e aceita um digitado (Enter
  * ou Ir vai até ele); o botão de subir vai para a pasta de cima; tocar numa pasta entra nela. Abrir
  * escolhe o caminho do campo: a pasta à mostra, ou o que a pessoa digitou. O que foi digitado fica no
- * campo até uma pasta ser lida: um caminho que não se lê não some, para a pessoa corrigir.
+ * campo até uma pasta ser lida: um caminho que não se lê não some, para a pessoa corrigir. Cancelar
+ * e Abrir ficam presos no pé da janela: numa pasta com muitas pastas, não rolam para longe.
  */
-export function PickerComponent({ title, onChoose, onCancel }: PickerProps): ReactElement {
+export function PickerComponent({ title, machine, onChoose, onCancel }: PickerProps): ReactElement {
   const text = useText();
   const wording = useWording();
   const browse = useBrowse();
@@ -160,6 +163,17 @@ export function PickerComponent({ title, onChoose, onCancel }: PickerProps): Rea
   const visit = (next: string): void => browse.go(next);
   return (
     <Window
+      footer={
+        <Stack direction="row" gap="small">
+          <Spacer />
+          <Button onPress={onCancel} variant="quiet">
+            {wording.cancel}
+          </Button>
+          <Button disabled={path === ''} onPress={() => onChoose(path)} variant="primary">
+            {wording.picker.open}
+          </Button>
+        </Stack>
+      }
       header={
         <>
           <Icon name="newProject" size="small" tone="faint" />
@@ -171,19 +185,10 @@ export function PickerComponent({ title, onChoose, onCancel }: PickerProps): Rea
     >
       <Stack align="stretch" gap="small">
         <Text size="small" tone="muted">
-          {wording.picker.hint}
+          {wording.picker.hint(machine)}
         </Text>
         <Path browsed={browse.browsed} onType={setTyped} onVisit={visit} typed={typed} />
         <Listing browse={browse} onVisit={visit} />
-        <Stack direction="row" gap="small">
-          <Spacer />
-          <Button onPress={onCancel} variant="quiet">
-            {wording.cancel}
-          </Button>
-          <Button disabled={path === ''} onPress={() => onChoose(path)} variant="primary">
-            {wording.picker.open}
-          </Button>
-        </Stack>
       </Stack>
     </Window>
   );

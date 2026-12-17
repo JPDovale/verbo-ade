@@ -2,6 +2,7 @@ import type { ReactElement } from 'react';
 import { Button } from '../../../design-system/primitives/button.primitive';
 import { Icon } from '../../../design-system/primitives/icon.primitive';
 import { Link as Anchor } from '../../../design-system/primitives/link.primitive';
+import { Output } from '../../../design-system/primitives/output.primitive';
 import { Spacer } from '../../../design-system/primitives/spacer.primitive';
 import { Stack } from '../../../design-system/primitives/stack.primitive';
 import { Text } from '../../../design-system/primitives/text.primitive';
@@ -30,16 +31,18 @@ function fileOf(type: string): string | undefined {
   return type.startsWith('ecdsa-sha2-') ? '/etc/ssh/ssh_host_ecdsa_key.pub' : undefined;
 }
 
-/** A chave que a máquina apresenta: o tipo e a impressão digital, em letra de código. */
+/**
+ * A chave que a máquina apresenta: o tipo e, num bloco de letra de código, a impressão digital. O
+ * bloco quebra de linha e dá para selecionar: ela é para comparar caractere a caractere, e nunca pode
+ * aparecer cortada, por mais estreita que a janela esteja.
+ */
 function Key({ hostKey }: { readonly hostKey: HostKey }): ReactElement {
   return (
-    <Stack direction="row" gap="small">
-      <Text inline size="small" tone="faint">
+    <Stack align="stretch" gap="tiny">
+      <Text size="small" tone="faint">
         {hostKey.type}
       </Text>
-      <Text inline mono size="small" whole>
-        {hostKey.fingerprint}
-      </Text>
+      <Output language="plaintext" text={hostKey.fingerprint} />
     </Stack>
   );
 }
@@ -47,44 +50,47 @@ function Key({ hostKey }: { readonly hostKey: HostKey }): ReactElement {
 /**
  * A chave da máquina ainda não é conhecida. Se ela mudou desde a última vez, um aviso forte (com
  * onde a antiga pode estar guardada) e nada a aceitar por aqui; sem dar para lê-la daqui, o pedido de
- * conectar uma vez pelo terminal; senão, a impressão digital dela e o comando que mostra, na máquina,
- * a da chave daquele mesmo tipo, para comparar antes de confiar.
+ * conectar uma vez pelo terminal; senão, na ordem em que a pessoa confere: a impressão digital que a
+ * máquina apresenta e, depois, o comando que mostra, na máquina, a da chave daquele mesmo tipo.
  */
 function Untrusted({ link, probe }: Tested): ReactElement {
   const wording = useWording();
   const [hostKey] = probe.keys;
   if (probe.changed)
     return (
-      <>
+      <Stack align="stretch" gap="small">
         <Text tone="danger">{wording.keyChanged}</Text>
         {hostKey !== undefined && <Key hostKey={hostKey} />}
-      </>
+      </Stack>
     );
   if (hostKey === undefined)
     return (
-      <>
+      <Stack align="stretch" gap="small">
         <Text size="small" tone="muted">
           {wording.keysUnread}
         </Text>
         <CommandComponent text={wording.connectOnce(link.address)} />
-      </>
+      </Stack>
     );
   const file = fileOf(hostKey.type);
   return (
-    <>
+    <Stack align="stretch" gap="small">
       <Text size="small" tone="muted">
-        {wording.keyHint}
+        {wording.keyShown}
+      </Text>
+      <Key hostKey={hostKey} />
+      <Text size="small" tone="muted">
+        {wording.keyCompare}
       </Text>
       <CommandComponent
         text={file === undefined ? wording.keysCommandAny : wording.keysCommand(file)}
       />
-      <Key hostKey={hostKey} />
       {link.refused && (
         <Text size="small" tone="danger">
           {wording.trustRefused}
         </Text>
       )}
-    </>
+    </Stack>
   );
 }
 
@@ -92,16 +98,16 @@ function Untrusted({ link, probe }: Tested): ReactElement {
 function Stopped(): ReactElement {
   const wording = useWording();
   return (
-    <>
+    <Stack align="stretch" gap="small">
       <CommandComponent text={wording.startServer} />
       <Text size="small" tone="faint">
         {wording.startByApp}
       </Text>
-    </>
+    </Stack>
   );
 }
 
-/** O que cada resultado pede além da frase: as chaves a conferir, ou o comando a rodar. */
+/** O que cada resultado pede além da frase: a chave a conferir, ou o comando a rodar. */
 function Remedy({ link, probe }: Tested): ReactElement | null {
   const wording = useWording();
   if (probe.outcome === 'untrusted') return <Untrusted link={link} probe={probe} />;
@@ -110,10 +116,14 @@ function Remedy({ link, probe }: Tested): ReactElement | null {
   if (probe.outcome === 'stopped') return <Stopped />;
   if (probe.outcome !== 'missing') return null;
   return (
-    <>
-      <Anchor href={wording.releasesPage}>{wording.releases}</Anchor>
+    <Stack align="stretch" gap="small">
+      <Stack direction="row" gap="small">
+        <Anchor href={wording.releasesPage} icon="update">
+          {wording.releases}
+        </Anchor>
+      </Stack>
       <CommandComponent text={wording.install} />
-    </>
+    </Stack>
   );
 }
 
@@ -171,6 +181,21 @@ function Failure({ link }: Pick<Tested, 'link'>): ReactElement | null {
   );
 }
 
+/** O que o `ssh` disse, discreto, e por que a última chamada não deu; sem um nem outro, nada. */
+function Notes({ link, probe }: Tested): ReactElement | null {
+  if (probe.detail === '' && link.error === undefined) return null;
+  return (
+    <Stack align="stretch" gap="tiny">
+      {probe.detail !== '' && (
+        <Text mono size="small" tone="faint">
+          {probe.detail}
+        </Text>
+      )}
+      <Failure link={link} />
+    </Stack>
+  );
+}
+
 /**
  * O próximo passo do resultado: pronto, adicionar (conferindo uma máquina já ligada, reconectar);
  * com uma chave que dá para conferir, confiar; senão, testar de novo.
@@ -218,23 +243,21 @@ export function OutcomeComponent({
 }: Tested & { readonly busy: boolean }): ReactElement {
   const wording = useWording();
   return (
-    <Stack align="stretch" gap="small">
+    <Stack align="stretch" gap="medium">
       <Verdict probe={probe} />
       <Remedy link={link} probe={probe} />
-      {probe.detail !== '' && (
-        <Text mono size="small" tone="faint">
-          {probe.detail}
-        </Text>
-      )}
-      <Failure link={link} />
-      <Stack direction="row" gap="small">
+      <Notes link={link} probe={probe} />
+      <Stack direction="row" gap="small" wrap>
         {link.checking === undefined && (
           <Button onPress={link.back} variant="quiet">
             {wording.editAddress}
           </Button>
         )}
         <Spacer />
-        <Next busy={busy} link={link} probe={probe} />
+        {/* Juntos: sem lugar na linha, descem os dois, e nenhum sai da janela. */}
+        <Stack direction="row" gap="small">
+          <Next busy={busy} link={link} probe={probe} />
+        </Stack>
       </Stack>
     </Stack>
   );

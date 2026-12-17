@@ -45,10 +45,16 @@ function buttonsOf(container: HTMLElement): (string | null)[] {
     .map((button) => button.getAttribute('aria-label') ?? button.textContent);
 }
 
-/** Os comandos mostrados, na ordem. */
+/** Os comandos mostrados, na ordem (os blocos de código, menos o da impressão digital). */
 function commandsOf(container: HTMLElement): (string | null)[] {
-  return Array.from(container.querySelectorAll('pre'), (block) => block.textContent);
+  return Array.from(container.querySelectorAll('pre'), (block) => block.textContent).filter(
+    (text) => !String(text).startsWith('SHA256:'),
+  );
 }
+
+/** A classe do bloco de código (um comando, a impressão digital): quebra de linha e dá para selecionar. */
+const BLOCK =
+  'max-h-80 overflow-auto rounded-md bg-chrome px-3 py-2 font-mono text-xs break-all whitespace-pre-wrap text-muted select-text';
 
 describe('OutcomeComponent', () => {
   test('[OUTCOM-BUS-U01] ready says who answered, by name and version, and the next step is adding the machine', () => {
@@ -77,10 +83,8 @@ describe('OutcomeComponent', () => {
     );
     const view = within(container);
     expect(view.getByText('Check the key of this machine').tagName).toBe('P');
-    expect(view.getByText(FINGERPRINT).className).toBe(
-      'min-w-0 truncate text-xs text-text font-mono',
-    );
-    expect(view.getByText('ssh-ed25519').className).toBe('min-w-0 truncate text-xs text-faint');
+    expect(view.getByText(FINGERPRINT).className).toBe(BLOCK);
+    expect(view.getByText('ssh-ed25519').className).toBe('text-xs text-faint');
     expect(commandsOf(container)).toStrictEqual([
       'ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub',
     ]);
@@ -114,7 +118,7 @@ describe('OutcomeComponent', () => {
       'text-sm text-danger',
     );
     expect(buttonsOf(changed.container)).toStrictEqual(['Change the address', 'Test again']);
-    expect(within(changed.container).getByText(FINGERPRINT).tagName).toBe('SPAN');
+    expect(within(changed.container).getByText(FINGERPRINT).tagName).toBe('PRE');
     const refused = render(
       <OutcomeComponent
         busy={false}
@@ -158,9 +162,11 @@ describe('OutcomeComponent', () => {
     expect(commandsOf(missing.container)).toStrictEqual([
       'tar -xzf verbo-ade-server-<versão>-linux-x64.tar.gz\ncd verbo-ade-server\n./install.sh',
     ]);
-    expect(within(missing.container).getByText('Página de releases').getAttribute('href')).toBe(
-      'https://github.com/JPDovale/verbo-ade/releases',
-    );
+    expect(
+      within(missing.container)
+        .getByText('Baixar o pacote na página de releases')
+        .getAttribute('href'),
+    ).toBe('https://github.com/JPDovale/verbo-ade/releases');
     const stopped = render(
       <OutcomeComponent busy={false} link={link} probe={probeOf('stopped')} />,
     );
@@ -228,11 +234,11 @@ describe('OutcomeComponent', () => {
       'ssh-keygen -lf /etc/ssh/ssh_host_ecdsa_key.pub',
     ]);
     expect(within(ecdsa.container).getByText('ecdsa-sha2-nistp256').className).toBe(
-      'min-w-0 truncate text-xs text-faint',
+      'text-xs text-faint',
     );
     expect(
       within(ecdsa.container).getByText(
-        'Compare this fingerprint with the one of the machine. To see it there, run this on it:',
+        'Before trusting, run this command on the machine itself and see if the fingerprint is the same:',
       ).className,
     ).toBe('text-xs text-muted');
     const rsa = render(
@@ -275,7 +281,7 @@ describe('OutcomeComponent', () => {
         })}
       />,
     );
-    expect(within(container).getByText(FINGERPRINT).tagName).toBe('SPAN');
+    expect(within(container).getByText(FINGERPRINT).tagName).toBe('PRE');
     expect(within(container).queryByText(OTHER)).toBe(null);
     expect(commandsOf(container)).toStrictEqual([
       'ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub',
@@ -424,5 +430,46 @@ describe('OutcomeComponent', () => {
       />,
     );
     expect(buttonsOf(changed.container)).toStrictEqual(['Test again']);
+  });
+
+  test('[OUTCOM-BUS-U14] the key reads in the order the person checks it: what the machine shows, the whole fingerprint in a block that wraps and can be selected, and only then the command that shows the one on the machine', () => {
+    document.documentElement.lang = 'pt';
+    const { container } = render(
+      <OutcomeComponent
+        busy={false}
+        link={linkOf().link}
+        probe={probeOf('untrusted', { keys: [{ type: 'ssh-ed25519', fingerprint: FINGERPRINT }] })}
+      />,
+    );
+    const view = within(container);
+    const shown = view.getByText('A máquina apresenta a chave com esta impressão digital:');
+    const compare = view.getByText(
+      'Antes de confiar, rode este comando na própria máquina e veja se a impressão digital é a mesma:',
+    );
+    expect(shown.className).toBe('text-xs text-muted');
+    expect(
+      Array.from(container.querySelectorAll('pre'), (block) => block.textContent),
+    ).toStrictEqual([FINGERPRINT, 'ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub']);
+    expect(
+      Array.from(shown.parentElement?.children ?? [], (part) => part.textContent).slice(0, 3),
+    ).toStrictEqual([shown.textContent, `ssh-ed25519${FINGERPRINT}`, compare.textContent]);
+    document.documentElement.lang = 'en';
+  });
+
+  test('[OUTCOM-BUS-U15] the buttons can go down a line in a narrow window, the two of the right together, so none leaves the window', () => {
+    document.documentElement.lang = 'en';
+    const { container } = render(
+      <OutcomeComponent
+        busy={false}
+        link={linkOf().link}
+        probe={probeOf('untrusted', { keys: [{ type: 'ssh-ed25519', fingerprint: FINGERPRINT }] })}
+      />,
+    );
+    const view = within(container);
+    const together = view.getByText('Trust this machine').parentElement;
+    expect(together?.className).toBe('flex flex-row gap-2 items-center');
+    expect(together?.textContent).toBe('Test againTrust this machine');
+    expect(together?.parentElement?.className).toBe('flex flex-row gap-2 items-center flex-wrap');
+    expect(view.getByText('Change the address').parentElement).toBe(together?.parentElement);
   });
 });

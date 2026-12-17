@@ -47,44 +47,58 @@ function Outdated({
   );
 }
 
-/** O que se diz de uma máquina embaixo do nome: conectada, o servidor de lá; senão, o que fazer. */
-function Detail({ machine }: Pick<RemoteProps, 'machine'>): ReactElement {
+/**
+ * A linha curta embaixo do nome: esta máquina, ou o estado da conexão numa palavra; conectada, também
+ * a versão do servidor de lá.
+ */
+function Status({ machine }: Pick<RemoteProps, 'machine'>): ReactElement {
   const wording = useWording();
   const signal = useSignal()(machine.state);
-  if (machine.state === 'connected')
-    return (
-      <Stack direction="row" gap="small">
+  return (
+    <Stack direction="row" gap="small">
+      <Text inline size="small" tone="faint">
+        {machine.local ? wording.thisMachine : signal.label}
+      </Text>
+      {machine.state === 'connected' && machine.server !== null && (
         <Text inline size="small" tone="faint">
-          {machine.local ? wording.thisMachine : signal.label}
+          {wording.serverVersion(machine.server.version)}
         </Text>
-        {machine.server !== null && (
-          <Text inline size="small" tone="faint">
-            {wording.serverVersion(machine.server.version)}
+      )}
+    </Stack>
+  );
+}
+
+/**
+ * Sem conexão: o que fazer e o que o `ssh` disse, numa linha própria, na largura toda. Ao lado dos
+ * botões, numa janela estreita, o texto ficaria espremido numa palavra por linha.
+ */
+function Advice({ machine }: Pick<RemoteProps, 'machine'>): ReactElement | null {
+  const wording = useWording();
+  if (machine.state === 'connected') return null;
+  return (
+    <Row>
+      <Stack align="stretch" fill gap="hair">
+        <Text size="small" tone="muted">
+          {wording.advice[machine.state]}
+        </Text>
+        {machine.error !== null && (
+          <Text mono size="small" tone="faint">
+            {machine.error}
           </Text>
         )}
       </Stack>
-    );
-  return (
-    <>
-      <Text size="small" tone="muted">
-        {wording.advice[machine.state]}
-      </Text>
-      {machine.error !== null && (
-        <Text mono size="small" tone="faint">
-          {machine.error}
-        </Text>
-      )}
-    </>
+    </Row>
   );
 }
 
 /**
  * Uma máquina na lista das Configurações: o ponto do estado, o nome, o endereço (nas remotas) e,
- * embaixo, o estado em texto claro: conectada, a versão do servidor de lá; senão, o que fazer e o que
- * o `ssh` disse. Uma remota tem as ações à direita: reconectar e remover, este com a confirmação na
- * própria linha; com a chave por conferir, também o botão que abre a conferência. Conectada com o
- * servidor de outra versão que o desta máquina, uma linha embaixo diz as duas e como atualizar. Esta
- * máquina não tem ação nenhuma.
+ * embaixo, o estado numa palavra (conectada, com a versão do servidor de lá). Sem conexão, uma linha
+ * embaixo diz o que fazer e o que o `ssh` disse. Uma remota tem as ações à direita: reconectar e
+ * remover, este com a confirmação logo abaixo; com a chave por conferir, também o botão que abre a
+ * conferência. Conectada com o servidor de outra versão que o desta máquina, outra linha diz as duas
+ * e como atualizar. Esta máquina não tem ação nenhuma. Tudo o que é de uma máquina fica junto, num
+ * bloco só do cartão (o fio separa uma máquina da outra, não as linhas dela).
  */
 export function RemoteComponent({ machine, remotes, version, onCheck }: RemoteProps): ReactElement {
   const wording = useWording();
@@ -92,7 +106,7 @@ export function RemoteComponent({ machine, remotes, version, onCheck }: RemotePr
   const [asking, setAsking] = useState(false);
   const busy = remotes.busy === machine.id;
   return (
-    <>
+    <Stack align="stretch" gap="none">
       <Row>
         <Dot label={signal.label} tone={signal.tone} />
         <Stack align="stretch" fill gap="none">
@@ -106,7 +120,7 @@ export function RemoteComponent({ machine, remotes, version, onCheck }: RemotePr
               </Text>
             )}
           </Stack>
-          <Detail machine={machine} />
+          <Status machine={machine} />
         </Stack>
         {!machine.local && !asking && (
           <>
@@ -133,6 +147,7 @@ export function RemoteComponent({ machine, remotes, version, onCheck }: RemotePr
           </>
         )}
       </Row>
+      <Advice machine={machine} />
       <Outdated machine={machine} version={version} />
       {asking && (
         <Row>
@@ -154,6 +169,6 @@ export function RemoteComponent({ machine, remotes, version, onCheck }: RemotePr
           </Button>
         </Row>
       )}
-    </>
+    </Stack>
   );
 }

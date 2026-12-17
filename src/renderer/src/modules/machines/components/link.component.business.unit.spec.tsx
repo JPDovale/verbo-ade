@@ -144,9 +144,9 @@ describe('LinkComponent', () => {
       },
     });
     rerender(<LinkComponent link={tested.link} />);
-    expect(container.querySelector('pre')?.textContent).toBe(
-      'ssh-keygen -lf /etc/ssh/ssh_host_rsa_key.pub',
-    );
+    expect(
+      Array.from(container.querySelectorAll('pre'), (block) => block.textContent),
+    ).toStrictEqual([`SHA256:${'A'.repeat(43)}`, 'ssh-keygen -lf /etc/ssh/ssh_host_rsa_key.pub']);
     expect(view.queryByText('Change the address')).toBe(null);
     fireEvent.click(view.getByText('Trust this machine'));
     expect(tested.done).toStrictEqual(['trust']);

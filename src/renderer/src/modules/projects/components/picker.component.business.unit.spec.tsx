@@ -39,6 +39,7 @@ function opened() {
   const answers: string[] = [];
   const { container } = render(
     <PickerComponent
+      machine="Fazenda"
       onCancel={() => answers.push('cancel')}
       onChoose={(path) => answers.push(path)}
       title="New context"
@@ -211,6 +212,26 @@ describe('PickerComponent', () => {
         'Só as primeiras pastas desta aparecem. Para ir a uma que não está na lista, digite o caminho dela.',
       ).className,
     ).toBe('text-xs text-faint');
+    document.documentElement.lang = 'en';
+  });
+
+  test('[PICKER-BUS-U08] the sentence on top says whose folders they are, and Cancel and Open stay at the foot of the window, outside what scrolls: in a folder with many folders they do not scroll away', async () => {
+    mainAnswering({ '{"path":null}': ok(home) });
+    const { view, container } = opened();
+    const loja = await view.findByRole('button', { name: 'loja' });
+    expect(
+      view.getByText('The folders of Fazenda. Go into the project folder and open it.').className,
+    ).toBe('text-xs text-muted');
+    const foot = container.querySelector('footer');
+    expect(foot?.textContent).toBe('CancelOpen this folder');
+    expect(container.querySelector('main')?.contains(foot)).toBe(false);
+    expect(container.querySelector('main')?.contains(loja)).toBe(true);
+    document.documentElement.lang = 'pt';
+    const pt = opened();
+    await pt.view.findByRole('button', { name: 'loja' });
+    expect(
+      pt.view.getByText('As pastas de Fazenda. Entre na pasta do projeto e abra.').tagName,
+    ).toBe('P');
     document.documentElement.lang = 'en';
   });
 });

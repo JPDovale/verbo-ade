@@ -103,6 +103,7 @@ function Elsewhere({
         <Tab
           active={false}
           dim={!reachable}
+          fit
           icon={key === '' ? 'chats' : 'folder'}
           key={key}
           label={projects.find((one) => one.path === key)?.name ?? wording.personal}

@@ -15,7 +15,7 @@ export const ptCatalog: Wording = {
   newContext: 'Novo contexto',
   newContextOn: (machine) => `Novo contexto em ${machine}`,
   picker: {
-    hint: 'As pastas da máquina em foco. Entre na pasta do projeto e abra.',
+    hint: (machine) => `As pastas de ${machine}. Entre na pasta do projeto e abra.`,
     up: 'Pasta de cima',
     path: 'Caminho da pasta',
     go: 'Ir',
