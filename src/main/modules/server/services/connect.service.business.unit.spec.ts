@@ -2,6 +2,7 @@ import { describe, expect, test } from 'vitest';
 import { fail, ok } from '../../../../shared/kernel/result';
 import { ScriptedMock as Launcher } from '../../../shared/providers/launcher/mocks/scripted.mock';
 import { ScriptedMock as Link } from '../../../shared/providers/link/mocks/scripted.mock';
+import { EndlessMock } from '../../../shared/providers/timer/mocks/endless.mock';
 import { InstantMock } from '../../../shared/providers/timer/mocks/instant.mock';
 import { ConnectService } from './connect.service';
 
@@ -10,6 +11,13 @@ const NEWER = { id: 'srv-here', name: 'here', version: '1.1.0', build: 'b2' };
 const OFFLINE = fail({ code: 'server-offline', message: 'Fora do ar.' });
 /** O teto da espera pela saída do servidor que aceitou reiniciar (o sinal é a conexão cair). */
 const LEAVE_CAP = 10_000;
+/**
+ * O relógio em que o teto da saída nunca acaba: com a queda chegando, o fluxo só termina se a espera
+ * pela saída acabou pela queda, não pelo teto.
+ */
+function leaving(): EndlessMock {
+  return new EndlessMock([LEAVE_CAP]);
+}
 const COMING = ok({ state: 'connecting' as const, server: null, error: null });
 const BACK_HERE = ok({ state: 'connected' as const, server: HERE, error: null });
 const BACK_NEWER = ok({ state: 'connected' as const, server: NEWER, error: null });
@@ -34,7 +42,7 @@ describe('ConnectService', () => {
       drops: [ok(true)],
       status: ok({ state: 'connected', server: NEWER, error: null }),
     });
-    const timer = new InstantMock();
+    const timer = leaving();
     expect(await connect(link, new Launcher({ build: ok('b2') }), timer).execute()).toStrictEqual(
       ok(NEWER),
     );
@@ -146,7 +154,7 @@ describe('ConnectService', () => {
       drops: [ok(true)],
       status: BACK_NEWER,
     });
-    const timer = new InstantMock();
+    const timer = leaving();
     expect(await connect(link, new Launcher({ build: ok('b2') }), timer).execute()).toStrictEqual(
       ok(NEWER),
     );
@@ -161,7 +169,8 @@ describe('ConnectService', () => {
       states: [BACK_HERE, BACK_NEWER],
     });
     const launcher = new Launcher({ build: ok('b2') });
-    expect(await connect(link, launcher).execute()).toStrictEqual(ok(NEWER));
+    const timer = leaving();
+    expect(await connect(link, launcher, timer).execute()).toStrictEqual(ok(NEWER));
     expect(launcher.calls).toStrictEqual(['build', 'install']);
     expect(link.calls).toStrictEqual([
       ['connect'],
@@ -171,6 +180,7 @@ describe('ConnectService', () => {
       ['dropped'],
       ['call', 'host:status', {}],
     ]);
+    expect(timer.sleeps).toStrictEqual([LEAVE_CAP, LEAVE_CAP]);
   });
 
   test('[CONNEC-BUS-U18] when that install fails the server that came back stays', async () => {
@@ -184,8 +194,10 @@ describe('ConnectService', () => {
       build: ok('b2'),
       install: fail({ code: 'install-failed', message: 'x' }),
     });
-    expect(await connect(link, launcher).execute()).toStrictEqual(ok(HERE));
+    const timer = leaving();
+    expect(await connect(link, launcher, timer).execute()).toStrictEqual(ok(HERE));
     expect(launcher.calls).toStrictEqual(['build', 'install']);
+    expect(timer.sleeps).toStrictEqual([LEAVE_CAP]);
   });
 
   test('[CONNEC-BUS-U19] a server speaking another protocol is replaced by the service of this app', async () => {
@@ -213,7 +225,8 @@ describe('ConnectService', () => {
       drops: [ok(true)],
       status: BACK_NEWER,
     });
-    expect(await connect(link, new Launcher({ build: ok('b2') })).execute()).toStrictEqual(
+    const timer = leaving();
+    expect(await connect(link, new Launcher({ build: ok('b2') }), timer).execute()).toStrictEqual(
       ok(NEWER),
     );
     expect(link.calls).toStrictEqual([
@@ -222,6 +235,7 @@ describe('ConnectService', () => {
       ['dropped'],
       ['call', 'host:status', {}],
     ]);
+    expect(timer.sleeps).toStrictEqual([LEAVE_CAP]);
   });
 
   test('[CONNEC-BUS-U22] the old server leaving as the interface opens: one restart, the drop, and the connection back with the new build, without connecting again', async () => {
@@ -232,7 +246,7 @@ describe('ConnectService', () => {
       states: [COMING, BACK_NEWER],
     });
     const launcher = new Launcher({ build: ok('b2') });
-    const timer = new InstantMock();
+    const timer = leaving();
     expect(await connect(link, launcher, timer).execute()).toStrictEqual(ok(NEWER));
     expect(link.calls).toStrictEqual([
       ['connect'],
@@ -246,6 +260,7 @@ describe('ConnectService', () => {
   });
 
   test('[CONNEC-BUS-U23] a drop that does not come before the cap moves on to wait for the connection back', async () => {
+    // Sem `drops`, a queda nunca vem: só o teto (que aqui acaba na hora) encerra a espera.
     const link = new Link({
       connects: [ok(HERE)],
       replies: { 'host:restart': [ok({ restarting: true })], 'host:status': [ok({})] },
@@ -290,7 +305,8 @@ describe('ConnectService', () => {
       states: [COMING, COMING, BACK_NEWER],
     });
     const launcher = new Launcher({ build: ok('b2') });
-    expect(await connect(link, launcher).execute()).toStrictEqual(ok(NEWER));
+    const timer = leaving();
+    expect(await connect(link, launcher, timer).execute()).toStrictEqual(ok(NEWER));
     expect(launcher.calls).toStrictEqual(['build']);
     expect(link.calls).toStrictEqual([
       ['connect'],
@@ -300,6 +316,7 @@ describe('ConnectService', () => {
       ['call', 'host:status', {}],
       ['call', 'host:status', {}],
     ]);
+    expect(timer.sleeps).toStrictEqual([LEAVE_CAP]);
   });
 
   test('[CONNEC-BUS-U26] past the cap of waits the arrival is server-offline, without installing anything', async () => {
@@ -313,7 +330,8 @@ describe('ConnectService', () => {
       status: COMING,
     });
     const launcher = new Launcher({ build: ok('b2') });
-    expect(await connect(link, launcher).execute()).toStrictEqual(OFFLINE);
+    const timer = leaving();
+    expect(await connect(link, launcher, timer).execute()).toStrictEqual(OFFLINE);
     expect(launcher.calls).toStrictEqual(['build']);
     expect(link.calls).toStrictEqual([
       ['connect'],
@@ -323,6 +341,7 @@ describe('ConnectService', () => {
       ['call', 'host:status', {}],
       ['call', 'host:status', {}],
     ]);
+    expect(timer.sleeps).toStrictEqual([LEAVE_CAP]);
   });
 
   test('[CONNEC-BUS-U27] the same build back after the drop gets the service installed once, and the next one connects', async () => {
@@ -336,7 +355,7 @@ describe('ConnectService', () => {
       states: [BACK_HERE, COMING, BACK_NEWER],
     });
     const launcher = new Launcher({ build: ok('b2') });
-    const timer = new InstantMock();
+    const timer = leaving();
     expect(await connect(link, launcher, timer).execute()).toStrictEqual(ok(NEWER));
     expect(launcher.calls).toStrictEqual(['build', 'install']);
     expect(link.calls).toStrictEqual([
