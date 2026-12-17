@@ -801,6 +801,26 @@
       "spec": "src/main/modules/remotes/services/align.service.business.unit.spec.ts",
       "assertions": 3
     },
+    "ALIG0-BUS-U17": {
+      "spec": "src/main/modules/remotes/services/align.service.business.unit.spec.ts",
+      "assertions": 4
+    },
+    "ALIG0-BUS-U18": {
+      "spec": "src/main/modules/remotes/services/align.service.business.unit.spec.ts",
+      "assertions": 2
+    },
+    "ALIG0-BUS-U19": {
+      "spec": "src/main/modules/remotes/services/align.service.business.unit.spec.ts",
+      "assertions": 2
+    },
+    "ALIG0-BUS-U20": {
+      "spec": "src/main/modules/remotes/services/align.service.business.unit.spec.ts",
+      "assertions": 3
+    },
+    "ALIG0-BUS-U21": {
+      "spec": "src/main/modules/remotes/services/align.service.business.unit.spec.ts",
+      "assertions": 3
+    },
     "ALIGN-BUS-U01": {
       "spec": "src/main/modules/remotes/handlers/align.handler.business.unit.spec.ts",
       "assertions": 2
