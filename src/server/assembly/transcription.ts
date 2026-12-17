@@ -3,6 +3,7 @@ import { availableParallelism } from 'node:os';
 import { ok } from '../../shared/kernel/result';
 import { AppendHandler } from '../modules/transcription/handlers/append.handler';
 import { AudioHandler } from '../modules/transcription/handlers/audio.handler';
+import { CancelHandler } from '../modules/transcription/handlers/cancel.handler';
 import { DownloadHandler } from '../modules/transcription/handlers/download.handler';
 import { ListHandler } from '../modules/transcription/handlers/list.handler';
 import { ModelHandler } from '../modules/transcription/handlers/model.handler';
@@ -14,6 +15,7 @@ import { ModelRepository } from '../modules/transcription/repositories/model.rep
 import { RecordingsRepository } from '../modules/transcription/repositories/recordings.repository';
 import { AppendService } from '../modules/transcription/services/append.service';
 import { AudioService } from '../modules/transcription/services/audio.service';
+import { CancelService } from '../modules/transcription/services/cancel.service';
 import { DownloadService } from '../modules/transcription/services/download.service';
 import { InterruptService } from '../modules/transcription/services/interrupt.service';
 import { ListService } from '../modules/transcription/services/list.service';
@@ -50,7 +52,7 @@ export function transcription(base: Base): Assembled<null> {
   const model = new ModelRepository(base.documents, base.transport);
   const interrupt = new InterruptService(recordings);
   const speech = new SherpaOnnxAdapter(speechThreads(), sherpa);
-  const heard = new HeardRepository();
+  const heard = new HeardRepository(base.transport);
   const listen = new ListenService(recordings, model, heard, speech);
   return {
     handlers: [
@@ -69,6 +71,7 @@ export function transcription(base: Base): Assembled<null> {
       new ListHandler(new ListService(recordings)),
       new AudioHandler(new AudioService(recordings)),
       new RemoveHandler(new RemoveService(recordings, heard)),
+      new CancelHandler(new CancelService(recordings, heard)),
     ],
     jobs: [
       {

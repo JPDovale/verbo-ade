@@ -13,6 +13,7 @@ const LOCAL = [
   'transcription:list',
   'transcription:audio',
   'transcription:remove',
+  'transcription:cancel',
   'settings:appearance',
   'settings:theme',
   'settings:font',
