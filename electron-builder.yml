@@ -13,6 +13,8 @@ files:
   # O modo web e a medição de desempenho (só desenvolvimento): o build da página com o instrumento
   # (out/web, que o producao.sh deixa em out), a config dele e os scripts e resultados da medição.
   - '!{out/web/**,web.vite.config.mts,.verbo/desempenho/**}'
+  # A página de apresentação do projeto (site/index.html): é do repositório, não do app.
+  - '!site/**'
 asarUnpack:
   # O ícone e os launchers dos sandboxes (resources/bin): o `docker` que vai à frente no PATH deles
   # tem de rodar de fora do asar.
