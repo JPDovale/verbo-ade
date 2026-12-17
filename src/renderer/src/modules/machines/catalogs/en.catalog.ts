@@ -91,6 +91,30 @@ export interface Wording {
   readonly openMachines: string;
   /** O nome do botão de copiar um comando. */
   readonly copyCommand: string;
+  /**
+   * Como o servidor de uma remota está com a versão deste app (`version`), numa frase: em dia,
+   * instalando, baixando (com quanto já veio, quando se sabe), esperando os turnos de lá para
+   * reiniciar, ou a falha (com o motivo embaixo).
+   */
+  readonly sync: {
+    readonly current: string;
+    readonly syncing: (version: string) => string;
+    readonly downloading: (version: string, done: string | null) => string;
+    readonly waiting: (version: string) => string;
+    readonly failed: (version: string) => string;
+  };
+  /**
+   * Por que a sincronização falhou (o código do erro), ou por que ela não acontece (`development`,
+   * `app`); um motivo sem texto aqui é `syncOther`.
+   */
+  readonly syncReasons: Readonly<Partial<Record<string, string>>>;
+  readonly syncOther: string;
+  /** Outra interface trocou a versão de lá depois da sincronização desta sessão. */
+  readonly contested: (there: string) => string;
+  /** Pede de novo a sincronização de uma remota. */
+  readonly retry: string;
+  /** A máquina em foco bloqueada pela sincronização, no lugar das janelas: o título. */
+  readonly syncTitle: (name: string) => string;
 }
 
 export const enCatalog: Wording = {
@@ -207,4 +231,30 @@ export const enCatalog: Wording = {
   backHome: 'Back to this machine',
   openMachines: 'Open Settings → Machines',
   copyCommand: 'Copy the command',
+  sync: {
+    current: 'Up to date with this app',
+    syncing: (version) => `Installing version ${version}…`,
+    downloading: (version, done) =>
+      done === null ? `Downloading version ${version}…` : `Downloading version ${version}: ${done}`,
+    waiting: (version) =>
+      `Version ${version} is installed: the server there restarts once its turns are over.`,
+    failed: (version) => `The server there did not move to version ${version}.`,
+  },
+  syncReasons: {
+    'not-found': 'The release of this version has no server package.',
+    'download-failed': 'The download of the package failed.',
+    'checksum-mismatch':
+      'The downloaded package does not match the SHA-256 of the release: nothing was installed.',
+    'install-failed':
+      'The installation did not finish: the server there is still on its own version.',
+    'upgrade-busy': 'The server there is already moving to another version, asked by another app.',
+    development:
+      'This is a development app: it does not change the version of the server of another machine.',
+    app: 'The server there is the one of a Verbo app: it follows its own app.',
+  },
+  syncOther: 'The server there did not answer the request.',
+  contested: (there) =>
+    `Another app moved the server there to version ${there} after this app had brought it to its own.`,
+  retry: 'Try again',
+  syncTitle: (name) => `${name} is not on the version of this app`,
 };
