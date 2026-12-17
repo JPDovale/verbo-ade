@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { hostname } from 'node:os';
+import { dirname, join } from 'node:path';
 import { appImageArgs } from '../../../../../shared/kernel/appimage';
 import type { AppError } from '../../../../../shared/kernel/error';
 import { buildPrint } from '../../../../../shared/kernel/fingerprint';
@@ -19,6 +20,14 @@ const RESTART_DELAY_MS = 300;
  */
 const HEADLESS_MARK = '-headless';
 
+/** De onde baixar as versões, no `package.json` do pacote sem interface; `null` quando ele não diz. */
+function releasesOf(manifest: unknown): string | null {
+  if (typeof manifest !== 'object' || manifest === null || !('releases' in manifest)) return null;
+  return typeof manifest.releases === 'string' && manifest.releases !== ''
+    ? manifest.releases
+    : null;
+}
+
 /** Onde e como o servidor está rodando (a montagem tira isso do processo e do ambiente). */
 export interface Runtime {
   /** O executável: o Node, ou o binário do Electron em modo Node. */
@@ -36,6 +45,12 @@ export interface Runtime {
    * a impressão do código dele não é a do servidor do app.
    */
   readonly headless?: boolean;
+  /**
+   * A pasta `current` do pacote sem interface instalado (`VERBO_SERVER_HOME`), quando ele roda de
+   * lá: o serviço do sistema o sobe por ela, e não pela pasta da versão, para uma versão nova entrar
+   * só trocando o `current`.
+   */
+  readonly home?: string | undefined;
   /** O ambiente que o serviço do sistema precisa repassar (a pasta privada, por exemplo). */
   readonly env: Readonly<Record<string, string>>;
 }
@@ -62,7 +77,14 @@ export class NodeProcessAdapter extends LifecycleProvider {
           : '0.0.0';
       const print = buildPrint(version, readFileSync(this.runtime.script, 'utf8'));
       const build = this.runtime.headless ? `${print}${HEADLESS_MARK}` : print;
-      this.known = { version, build, hostname: hostname() };
+      const home = this.home();
+      this.known = {
+        version,
+        build,
+        hostname: hostname(),
+        releases: releasesOf(manifest),
+        root: home === undefined ? null : dirname(home),
+      };
       return ok(this.known);
     } catch (error) {
       return fail({ code: 'identity-failed', message: String(error) });
@@ -75,7 +97,19 @@ export class NodeProcessAdapter extends LifecycleProvider {
     const env = { ...this.runtime.env, ...electron, ...headless };
     if (this.runtime.appImage)
       return ok({ exec: this.runtime.appImage, args: appImageArgs('serve'), env });
+    const home = this.home();
+    if (home !== undefined)
+      return ok({
+        exec: join(home, 'bin', 'node'),
+        args: [join(home, 'out', 'main', 'server.js'), 'serve'],
+        env: { ...env, VERBO_SERVER_HOME: home },
+      });
     return ok({ exec: this.runtime.execPath, args: [this.runtime.script, 'serve'], env });
+  }
+
+  /** A pasta `current` do pacote sem interface, só no servidor sem interface que roda dela. */
+  private home(): string | undefined {
+    return this.runtime.headless ? this.runtime.home : undefined;
   }
 
   override restart(): Result<boolean, AppError> {
