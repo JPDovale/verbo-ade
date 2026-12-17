@@ -62,7 +62,8 @@ describe('AgentWindowComponent', () => {
     document.documentElement.lang = 'en';
     const { view, saved } = opened();
     expect(await view.findByText('Opus 5.5')).toBeInstanceOf(HTMLSpanElement);
-    const box = view.getByRole('textbox', { name: 'What this agent does' }).parentElement;
+    const box = view.getByRole('textbox', { name: 'What this agent does' }).parentElement
+      ?.parentElement;
     expect(box?.contains(view.getByRole('button', { name: 'Effort' }))).toBe(true);
     expect(view.queryByLabelText('Name')).toBeNull();
     expect(view.queryByText('MCP servers')).toBeNull();

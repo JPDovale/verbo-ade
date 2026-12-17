@@ -1,4 +1,4 @@
-import type { ReactElement } from 'react';
+import { useRef, type ReactElement } from 'react';
 
 const VARIANTS = {
   /** Um campo com borda própria (o prompt de um agente). */
@@ -18,11 +18,39 @@ const VARIANTS = {
   bare: 'field-sizing-content max-h-composer min-h-12 resize-none bg-transparent px-1 py-1',
 } as const;
 
-/** O tom do texto: o de sempre, ou o apagado do texto provisório (o mesmo `muted` do `Text`). */
+/**
+ * O que envolve o campo em cada variante: o lugar que ele ocupa (o `sheet` ocupa a altura que sobra)
+ * e a referência da camada do texto ouvido. Existe sempre, para o campo nunca ser recriado.
+ */
+const FRAMES = {
+  boxed: 'relative flex w-full min-w-0 flex-col',
+  code: 'relative flex w-full min-w-0 flex-col',
+  sheet: 'relative flex w-full min-w-0 flex-1 flex-col',
+  bare: 'relative flex w-full min-w-0 flex-col',
+} as const;
+
+/** A camada do texto ouvido em cada variante: a mesma borda, o mesmo padding e a mesma fonte do campo. */
+const LAYERS = {
+  boxed: 'border border-transparent px-2.5 py-2',
+  code: 'border border-transparent px-2.5 py-2 font-mono text-xs',
+  sheet: 'px-2 py-1.5 font-mono leading-relaxed',
+  bare: 'px-1 py-1',
+} as const;
+
+/**
+ * O tom do texto do campo: o de sempre, ou transparente com o texto ouvido (a camada pinta o texto,
+ * e o campo só mostra o cursor).
+ */
 const TONES = {
   final: 'text-text',
-  provisional: 'text-muted',
+  provisional: 'text-transparent caret-text',
 } as const;
+
+/** Onde o texto ouvido está no valor (`start` incluído, `end` não). */
+interface Heard {
+  readonly start: number;
+  readonly end: number;
+}
 
 export interface TextAreaProps {
   /** O que o campo pede, para quem não o vê. */
@@ -41,8 +69,11 @@ export interface TextAreaProps {
    * `disabled`, o campo continua focável e o texto legível.
    */
   readonly readOnly?: boolean | undefined;
-  /** O texto ainda não é o definitivo (um ditado em curso): ele aparece apagado. */
-  readonly provisional?: boolean | undefined;
+  /**
+   * Onde está o texto que ainda não é o definitivo (o ouvido num ditado em curso): só ele aparece
+   * apagado, numa camada sobre o campo, sem eventos de ponteiro; o resto mantém a cor de sempre.
+   */
+  readonly provisional?: Heard | undefined;
   /** A posição do cursor (o fim da seleção), a cada mudança da seleção ou do texto. */
   readonly onCaret?: ((position: number) => void) | undefined;
 }
@@ -57,42 +88,67 @@ export function TextArea({
   variant = 'boxed',
   disabled = false,
   readOnly = false,
-  provisional = false,
+  provisional,
   onCaret,
 }: TextAreaProps): ReactElement {
+  const box = useRef<HTMLTextAreaElement>(null);
+  const layer = useRef<HTMLDivElement | null>(null);
   return (
-    <textarea
-      aria-label={label}
-      aria-readonly={readOnly || undefined}
-      className={`w-full min-w-0 text-sm ${TONES[provisional ? 'provisional' : 'final']} outline-none placeholder:text-faint disabled:cursor-default disabled:placeholder:text-muted ${VARIANTS[variant]}`}
-      disabled={disabled}
-      onChange={(event) => {
-        if (readOnly) return;
-        onChange(event.target.value);
-        onCaret?.(event.target.selectionEnd);
-      }}
-      onDrop={(event) => {
-        if (readOnly) event.preventDefault();
-      }}
-      onKeyDown={(event) => {
-        if (readOnly || !onSubmit || event.key !== 'Enter' || event.nativeEvent.isComposing) return;
-        if (event.shiftKey) return;
-        event.preventDefault();
-        if (!(event.ctrlKey || event.metaKey)) return onSubmit();
-        const field = event.currentTarget;
-        const start = field.selectionStart;
-        onChange(`${value.slice(0, start)}\n${value.slice(field.selectionEnd)}`);
-        requestAnimationFrame(() => field.setSelectionRange(start + 1, start + 1));
-      }}
-      onPaste={(event) => {
-        if (readOnly) event.preventDefault();
-      }}
-      onSelect={(event) => onCaret?.(event.currentTarget.selectionEnd)}
-      placeholder={placeholder}
-      readOnly={readOnly}
-      rows={variant === 'bare' ? 2 : 5}
-      spellCheck={false}
-      value={value}
-    />
+    <div className={FRAMES[variant]}>
+      <textarea
+        aria-label={label}
+        aria-readonly={readOnly || undefined}
+        className={`w-full min-w-0 text-sm ${TONES[provisional === undefined ? 'final' : 'provisional']} outline-none placeholder:text-faint disabled:cursor-default disabled:placeholder:text-muted ${VARIANTS[variant]}`}
+        disabled={disabled}
+        onChange={(event) => {
+          if (readOnly) return;
+          onChange(event.target.value);
+          onCaret?.(event.target.selectionEnd);
+        }}
+        onDrop={(event) => {
+          if (readOnly) event.preventDefault();
+        }}
+        onKeyDown={(event) => {
+          if (readOnly || !onSubmit || event.key !== 'Enter' || event.nativeEvent.isComposing)
+            return;
+          if (event.shiftKey) return;
+          event.preventDefault();
+          if (!(event.ctrlKey || event.metaKey)) return onSubmit();
+          const field = event.currentTarget;
+          const start = field.selectionStart;
+          onChange(`${value.slice(0, start)}\n${value.slice(field.selectionEnd)}`);
+          requestAnimationFrame(() => field.setSelectionRange(start + 1, start + 1));
+        }}
+        onPaste={(event) => {
+          if (readOnly) event.preventDefault();
+        }}
+        onScroll={(event) => {
+          if (layer.current) layer.current.scrollTop = event.currentTarget.scrollTop;
+        }}
+        onSelect={(event) => onCaret?.(event.currentTarget.selectionEnd)}
+        placeholder={placeholder}
+        readOnly={readOnly}
+        ref={box}
+        rows={variant === 'bare' ? 2 : 5}
+        spellCheck={false}
+        value={value}
+      />
+      {provisional && (
+        <div
+          aria-hidden
+          className={`pointer-events-none absolute inset-0 overflow-y-auto text-sm break-words whitespace-pre-wrap text-text ${LAYERS[variant]}`}
+          ref={(mirror) => {
+            layer.current = mirror;
+            if (mirror && box.current) mirror.scrollTop = box.current.scrollTop;
+          }}
+        >
+          {value.slice(0, provisional.start)}
+          <span className="text-muted">{value.slice(provisional.start, provisional.end)}</span>
+          {value.slice(provisional.end)}
+          {/* Uma quebra de linha no fim do campo abre mais uma linha nele; na camada, só com algo depois. */}
+          {'\u200b'}
+        </div>
+      )}
+    </div>
   );
 }

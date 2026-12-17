@@ -24,6 +24,21 @@ function receiver(error?: AppError): {
   };
 }
 
+/** Quem recebe as mensagens e só responde quando a spec recusa: o envio fica no meio até lá. */
+function pending(): {
+  onSend: (message: Message) => Promise<AppError | undefined>;
+  refuse: (error: AppError) => void;
+} {
+  const answers: ((error: AppError) => void)[] = [];
+  return {
+    onSend: () =>
+      new Promise((resolve) => {
+        answers.push(resolve);
+      }),
+    refuse: (error) => answers.forEach((answer) => answer(error)),
+  };
+}
+
 /** O servidor só com o modelo de fala, ainda por baixar (o microfone da caixa pergunta por ele). */
 beforeEach(() => {
   window.verbo = bridgeOf(verboContracts, () =>
@@ -308,7 +323,7 @@ describe('ComposerComponent', () => {
     expect(view.getByDisplayValue('Use o banco de testes')).toBe(field);
   });
 
-  test('[CHCMPC-BUS-U08] while dictating, the box is read only and sends nothing; the text heard shows at the caret; the final text takes its place and the box unlocks', async () => {
+  test('[CHCMPC-BUS-U08] while dictating, the box is read only and sends nothing; only the text heard shows muted at the caret, the rest keeps its color; the final text takes its place and the box unlocks', async () => {
     document.documentElement.lang = 'en';
     dictation({
       'transcription:transcribe': ok({ ...RECORDING, status: 'transcribed', text: 'olá mundo' }),
@@ -331,22 +346,41 @@ describe('ComposerComponent', () => {
     heard('olá');
     fireEvent.change(field, { target: { value: 'Outra coisa' } });
     fireEvent.keyDown(field, { key: 'Enter' });
+    const layer = field.nextElementSibling;
     const during = [
       field.value,
       field.hasAttribute('readonly'),
-      field.className.startsWith('w-full min-w-0 text-sm text-muted '),
+      field.className.startsWith('w-full min-w-0 text-sm text-transparent caret-text '),
+      layer?.className.endsWith(' text-text px-1 py-1'),
+      Array.from(layer?.childNodes ?? [], (node) => [node.textContent, node.nodeName]),
+      layer?.querySelector('span')?.className,
       view.getByRole('button', { name: 'Send' }).hasAttribute('disabled'),
       sent,
     ];
     await press(container, 'Stop and transcribe');
     await waitFor(() => expect(field.value).toBe('Bom olá mundo dia'));
-    expect(during).toStrictEqual(['Bom olá dia', true, true, true, []]);
+    expect(during).toStrictEqual([
+      'Bom olá dia',
+      true,
+      true,
+      true,
+      [
+        ['Bom ', '#text'],
+        ['olá', 'SPAN'],
+        [' dia', '#text'],
+        ['\u200b', '#text'],
+      ],
+      'text-muted',
+      true,
+      [],
+    ]);
     expect([
       field.value,
       field.hasAttribute('readonly'),
       field.className.startsWith('w-full min-w-0 text-sm text-text '),
+      field.nextElementSibling,
       view.getByRole('button', { name: 'Send' }).hasAttribute('disabled'),
-    ]).toStrictEqual(['Bom olá mundo dia', false, true, false]);
+    ]).toStrictEqual(['Bom olá mundo dia', false, true, null, false]);
   });
 
   test('[CHCMPC-BUS-U09] cancelling the dictation takes the text heard out and unlocks the box, with the text before and after intact', async () => {
@@ -485,6 +519,99 @@ describe('ComposerComponent', () => {
       'Bom dia',
       false,
       'text-xs text-danger',
+    ]);
+  });
+
+  test('[CHCMPC-BUS-U13] a send that fails with a dictation started during it puts the failed text in front of the text heard, and it stays after stopping and after cancelling', async () => {
+    document.documentElement.lang = 'en';
+    dictation({
+      'transcription:transcribe': ok({ ...RECORDING, status: 'transcribed', text: 'olá mundo' }),
+    });
+    const stopped = pending();
+    const cancelled = pending();
+    const first = render(
+      <ComposerComponent
+        chat="chat-1"
+        disabled={false}
+        onSend={stopped.onSend}
+        onStop={() => {}}
+        running={false}
+      />,
+    );
+    const second = render(
+      <ComposerComponent
+        chat="chat-2"
+        disabled={false}
+        onSend={cancelled.onSend}
+        onStop={() => {}}
+        running={false}
+      />,
+    );
+    const stopping = within(first.container).getByLabelText<HTMLTextAreaElement>('Message');
+    const cancelling = within(second.container).getByLabelText<HTMLTextAreaElement>('Message');
+    fireEvent.change(stopping, { target: { value: 'Bom dia' } });
+    fireEvent.keyDown(stopping, { key: 'Enter' });
+    fireEvent.change(cancelling, { target: { value: 'Boa noite' } });
+    fireEvent.keyDown(cancelling, { key: 'Enter' });
+    await act(() => Promise.resolve());
+    await record(first.container);
+    heard('olá');
+    await act(async () => {
+      stopped.refuse({ code: 'busy', message: 'Já há um turno rodando.' });
+      await Promise.resolve();
+    });
+    const during = [
+      stopping.value,
+      stopping.nextElementSibling?.querySelector('span')?.textContent,
+    ];
+    await press(first.container, 'Stop and transcribe');
+    await waitFor(() => expect(stopping.value).toBe('Bom dia\nolá mundo'));
+    await record(second.container);
+    heard('olá');
+    await act(async () => {
+      cancelled.refuse({ code: 'busy', message: 'Já há um turno rodando.' });
+      await Promise.resolve();
+    });
+    const restored = cancelling.value;
+    await press(
+      second.container,
+      'Cancel dictation (the recording stays in Settings → Transcription)',
+    );
+    expect([during, restored, cancelling.value, cancelling.hasAttribute('readonly')]).toStrictEqual(
+      [['Bom dia\nolá', 'olá'], 'Boa noite\nolá', 'Boa noite', false],
+    );
+  });
+
+  test('[CHCMPC-BUS-U14] a dictation that ends before the send fails keeps the failed text in front of the final text', async () => {
+    document.documentElement.lang = 'en';
+    dictation({
+      'transcription:transcribe': ok({ ...RECORDING, status: 'transcribed', text: 'olá mundo' }),
+    });
+    const sending = pending();
+    const { container } = render(
+      <ComposerComponent
+        chat="chat-1"
+        disabled={false}
+        onSend={sending.onSend}
+        onStop={() => {}}
+        running={false}
+      />,
+    );
+    const field = within(container).getByLabelText<HTMLTextAreaElement>('Message');
+    fireEvent.change(field, { target: { value: 'Bom dia' } });
+    fireEvent.keyDown(field, { key: 'Enter' });
+    await act(() => Promise.resolve());
+    await record(container);
+    heard('olá');
+    await press(container, 'Stop and transcribe');
+    await waitFor(() => expect(field.value).toBe('olá mundo'));
+    await act(async () => {
+      sending.refuse({ code: 'busy', message: 'Já há um turno rodando.' });
+      await Promise.resolve();
+    });
+    expect([field.value, field.hasAttribute('readonly')]).toStrictEqual([
+      'Bom dia\nolá mundo',
+      false,
     ]);
   });
 });
