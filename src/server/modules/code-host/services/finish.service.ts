@@ -1,13 +1,15 @@
+import { codeHostEvents } from '../../../../shared/contracts/code-host.contract';
 import type { AppError } from '../../../../shared/kernel/error';
 import { fail, ok, type Result } from '../../../../shared/kernel/result';
 import type { CodeHostStatus } from '../../../../shared/schemas/code-host.schema';
 import type { CodeHostProvider } from '../../../shared/providers/code-host/code-host.provider';
+import type { TransportProvider } from '../../../shared/providers/transport/transport.provider';
 import type { AccountsRepository } from '../repositories/accounts.repository';
 import type { FlowsRepository } from '../repositories/flows.repository';
 
 /**
  * Espera o login da conta terminar e pergunta à hospedagem quem entrou: a conta fica registrada com
- * o login de lá. Um login que não termina bem (ou que não diz quem entrou) não deixa nada de uma
+ * o login de lá, e os clientes são avisados (`code-host:changed`). Um login que não termina bem (ou que não diz quem entrou) não deixa nada de uma
  * conta nova; uma que já existia continua como estava.
  */
 export class FinishService {
@@ -15,6 +17,7 @@ export class FinishService {
     private readonly flows: FlowsRepository,
     private readonly host: CodeHostProvider,
     private readonly accounts: AccountsRepository,
+    private readonly transport: TransportProvider,
   ) {}
 
   async execute(id: string): Promise<Result<CodeHostStatus, AppError>> {
@@ -42,6 +45,7 @@ export class FinishService {
     }
     const saved = this.accounts.put({ id, login: login.value });
     if (!saved.ok) return saved;
+    this.transport.publish(codeHostEvents.changed, {});
     return ok({ id, signedIn: true, login: login.value, detail: `Conectado como ${login.value}.` });
   }
 

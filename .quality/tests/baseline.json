@@ -4377,6 +4377,10 @@
       "spec": "src/server/modules/connections/services/finish.service.business.unit.spec.ts",
       "assertions": 2
     },
+    "CNFINS-BUS-U04": {
+      "spec": "src/server/modules/connections/services/finish.service.business.unit.spec.ts",
+      "assertions": 1
+    },
     "CNHRNH-BUS-U01": {
       "spec": "src/server/modules/connections/handlers/harnesses.handler.business.unit.spec.ts",
       "assertions": 1
@@ -6897,6 +6901,10 @@
       "spec": "src/server/modules/code-host/services/cancel.service.business.unit.spec.ts",
       "assertions": 1
     },
+    "GHCANC-BUS-U03": {
+      "spec": "src/server/modules/code-host/services/cancel.service.business.unit.spec.ts",
+      "assertions": 1
+    },
     "GHCANH-BUS-U01": {
       "spec": "src/server/modules/code-host/handlers/cancel.handler.business.unit.spec.ts",
       "assertions": 2
@@ -7089,6 +7097,10 @@
       "spec": "src/server/modules/code-host/services/finish.service.business.unit.spec.ts",
       "assertions": 3
     },
+    "GHFINI-BUS-U05": {
+      "spec": "src/server/modules/code-host/services/finish.service.business.unit.spec.ts",
+      "assertions": 2
+    },
     "GHFLOW-BUS-U01": {
       "spec": "src/server/modules/code-host/repositories/flows.repository.business.unit.spec.ts",
       "assertions": 5
@@ -7220,6 +7232,10 @@
     "GHREMO-BUS-U01": {
       "spec": "src/server/modules/code-host/services/remove.service.business.unit.spec.ts",
       "assertions": 4
+    },
+    "GHREMO-BUS-U02": {
+      "spec": "src/server/modules/code-host/services/remove.service.business.unit.spec.ts",
+      "assertions": 1
     },
     "GHSTEP-BUS-U01": {
       "spec": "src/renderer/src/modules/settings/components/code-host-step.component.business.unit.spec.tsx",
@@ -8197,6 +8213,14 @@
       "spec": "src/renderer/src/design-system/primitives/item-card.primitive.business.unit.spec.tsx",
       "assertions": 1
     },
+    "JOIN-BUS-U01": {
+      "spec": "src/server/modules/connections/services/join.service.business.unit.spec.ts",
+      "assertions": 2
+    },
+    "JOIN-BUS-U02": {
+      "spec": "src/server/modules/connections/services/join.service.business.unit.spec.ts",
+      "assertions": 2
+    },
     "JSONRP-BUS-U01": {
       "spec": "src/shared/kernel/json-rpc.business.unit.spec.ts",
       "assertions": 4
@@ -8388,6 +8412,14 @@
     "LEASE-BUS-U10": {
       "spec": "src/server/modules/sandboxes/services/lease.service.business.unit.spec.ts",
       "assertions": 1
+    },
+    "LEAVE-BUS-U01": {
+      "spec": "src/server/modules/connections/services/leave.service.business.unit.spec.ts",
+      "assertions": 2
+    },
+    "LEAVE-BUS-U02": {
+      "spec": "src/server/modules/connections/services/leave.service.business.unit.spec.ts",
+      "assertions": 2
     },
     "LEVELP-BUS-U01": {
       "spec": "src/renderer/src/design-system/primitives/levels.primitive.business.unit.spec.tsx",

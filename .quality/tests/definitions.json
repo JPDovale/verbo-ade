@@ -5320,6 +5320,24 @@
       },
       "level": "unit"
     },
+    "src/server/modules/connections/services/join.service.ts": {
+      "code": "JOIN",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/server/modules/connections/services/leave.service.ts": {
+      "code": "LEAVE",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
     "src/server/modules/connections/services/list.service.ts": {
       "code": "CNLISS",
       "categories": {

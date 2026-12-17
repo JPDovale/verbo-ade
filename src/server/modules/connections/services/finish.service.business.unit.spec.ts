@@ -15,6 +15,7 @@ import { FinishService } from './finish.service';
 import { RuntimeService } from './runtime.service';
 import { StatusService } from './status.service';
 import { McpsRepository } from '../repositories/mcps.repository';
+import { RecordedMock as TransportMock } from '../../../shared/providers/transport/mocks/recorded.mock';
 
 /** Os nomes das contas, para quando o provedor diz o e-mail (os roteiros aqui não dizem). */
 const NAMES = new RegistryRepository(new FsAdapter(tmpdir()));
@@ -74,6 +75,7 @@ describe('FinishService', () => {
         new RuntimeService(claude, new HarnessMock({ harness: 'codex' })),
         NAMES,
       ),
+      new TransportMock(),
     );
     expect(await service.execute('claude-code-pessoal')).toStrictEqual({
       ok: true,
@@ -103,6 +105,7 @@ describe('FinishService', () => {
         new RuntimeService(claude, new HarnessMock({ harness: 'codex' })),
         NAMES,
       ),
+      new TransportMock(),
     );
     expect(await service.execute('claude-code-pessoal')).toStrictEqual({
       ok: false,
@@ -121,11 +124,35 @@ describe('FinishService', () => {
         new RuntimeService(claude, new HarnessMock({ harness: 'codex' })),
         NAMES,
       ),
+      new TransportMock(),
     );
     expect(await service.execute('claude-code-pessoal')).toStrictEqual({
       ok: false,
       error: { code: 'no-login', message: 'Nenhum login em andamento nesta conta.' },
     });
     expect(claude.calls).toStrictEqual([]);
+  });
+
+  test('[CNFINS-BUS-U04] a login that finishes tells the clients once; one that did not, or none, tells nothing', async () => {
+    const transport = new TransportMock();
+    const logins = new LoginsRepository();
+    const service = new FinishService(
+      logins,
+      new StatusService(
+        accounts().service,
+        new RuntimeService(
+          new HarnessMock({ status: ok({ signedIn: true, detail: 'Conectada.' }) }),
+          new HarnessMock({ harness: 'codex' }),
+        ),
+        NAMES,
+      ),
+      transport,
+    );
+    logins.save('claude-code-pessoal', flow(fail({ code: 'login-failed', message: 'não' })));
+    await service.execute('claude-code-pessoal');
+    await service.execute('claude-code-pessoal');
+    logins.save('claude-code-pessoal', flow({ ok: true, value: undefined }));
+    await service.execute('claude-code-pessoal');
+    expect(transport.published).toStrictEqual([{ name: 'connections:changed', data: {} }]);
   });
 });

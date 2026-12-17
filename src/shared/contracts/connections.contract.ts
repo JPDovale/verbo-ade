@@ -4,6 +4,7 @@ import { accountUsageSchema, connectionSchema, providerSchema } from '../schemas
 import { harnessDescriptorSchema } from '../schemas/harness.schema';
 import { mcpInventorySchema, mcpServersSchema } from '../schemas/mcp.schema';
 import { defineContract } from '../kernel/contract';
+import { defineEvents } from '../kernel/events';
 
 const byId = z.strictObject({ id: slugSchema });
 const serversOf = z.strictObject({ id: slugSchema, servers: mcpServersSchema });
@@ -77,3 +78,6 @@ export const connectionsContract = defineContract('connections', {
     output: z.strictObject({ agent: slugSchema, connection: slugSchema.nullable() }),
   },
 });
+
+/** O que o servidor avisa das contas: `changed`, uma conta entrou, saiu ou terminou o login. */
+export const connectionsEvents = defineEvents('connections', { changed: z.strictObject({}) });

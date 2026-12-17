@@ -9,6 +9,8 @@ import { AddService } from '../services/add.service';
 import { AddHandler } from './add.handler';
 import { ScriptedMock } from '../../../shared/providers/harness/mocks/scripted.mock';
 import { RuntimeService } from '../services/runtime.service';
+import { JoinService } from '../services/join.service';
+import { RecordedMock as TransportMock } from '../../../shared/providers/transport/mocks/recorded.mock';
 
 const dirs: string[] = [];
 
@@ -27,11 +29,14 @@ describe('AddHandler', () => {
     const dir = tempDir();
     const secrets = new MemoryMock();
     const handler = new AddHandler(
-      new AddService(
-        new RegistryRepository(new FsAdapter(dir)),
-        secrets,
-        new FsAdapter(dir),
-        new RuntimeService(new ScriptedMock(), new ScriptedMock({ harness: 'codex' })),
+      new JoinService(
+        new AddService(
+          new RegistryRepository(new FsAdapter(dir)),
+          secrets,
+          new FsAdapter(dir),
+          new RuntimeService(new ScriptedMock(), new ScriptedMock({ harness: 'codex' })),
+        ),
+        new TransportMock(),
       ),
     );
     expect(
@@ -51,11 +56,14 @@ describe('AddHandler', () => {
   test('[CNADDH-BUS-U02] a failure of the service is the answer', async () => {
     const dir = tempDir();
     const handler = new AddHandler(
-      new AddService(
-        new RegistryRepository(new FsAdapter(dir)),
-        new MemoryMock(),
-        new FsAdapter(dir),
-        new RuntimeService(new ScriptedMock(), new ScriptedMock({ harness: 'codex' })),
+      new JoinService(
+        new AddService(
+          new RegistryRepository(new FsAdapter(dir)),
+          new MemoryMock(),
+          new FsAdapter(dir),
+          new RuntimeService(new ScriptedMock(), new ScriptedMock({ harness: 'codex' })),
+        ),
+        new TransportMock(),
       ),
     );
     expect(

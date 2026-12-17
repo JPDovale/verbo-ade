@@ -18,6 +18,8 @@ import { McpsRepository } from '../modules/connections/repositories/mcps.reposit
 import { RegistryRepository } from '../modules/connections/repositories/registry.repository';
 import { AccountService } from '../modules/connections/services/account.service';
 import { AddService } from '../modules/connections/services/add.service';
+import { JoinService } from '../modules/connections/services/join.service';
+import { LeaveService } from '../modules/connections/services/leave.service';
 import { AnswerService } from '../modules/connections/services/answer.service';
 import { CancelService } from '../modules/connections/services/cancel.service';
 import { ConfigureService } from '../modules/connections/services/configure.service';
@@ -61,11 +63,15 @@ export function connections(base: Base): Assembled<Connections> {
     handlers: [
       new ListHandler(new ListService(registry)),
       new HarnessesHandler(new HarnessesService(runtimes)),
-      new AddHandler(new AddService(registry, secrets, documents, runtimes)),
-      new RemoveHandler(new RemoveService(registry, secrets, documents, bindings)),
+      new AddHandler(
+        new JoinService(new AddService(registry, secrets, documents, runtimes), base.transport),
+      ),
+      new RemoveHandler(
+        new LeaveService(new RemoveService(registry, secrets, documents, bindings), base.transport),
+      ),
       new LoginHandler(new LoginService(accounts, runtimes, logins)),
       new AnswerHandler(new AnswerService(logins)),
-      new FinishHandler(new FinishService(logins, status)),
+      new FinishHandler(new FinishService(logins, status, base.transport)),
       new CancelHandler(new CancelService(logins)),
       new StatusHandler(status),
       new TestHandler(new TestService(accounts, runtimes)),
