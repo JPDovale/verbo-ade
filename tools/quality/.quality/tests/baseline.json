@@ -577,6 +577,14 @@
       "spec": "src/tests/definitions.business.unit.spec.ts",
       "assertions": 1
     },
+    "DEFINI-BUS-U14": {
+      "spec": "src/tests/definitions.business.unit.spec.ts",
+      "assertions": 2
+    },
+    "DEFINI-BUS-U15": {
+      "spec": "src/tests/definitions.business.unit.spec.ts",
+      "assertions": 1
+    },
     "DESIGN-BUS-U01": {
       "spec": "src/structure/design.business.unit.spec.ts",
       "assertions": 1
@@ -1713,6 +1721,10 @@
       "spec": "src/diff/policy.business.unit.spec.ts",
       "assertions": 1
     },
+    "POLICY-BUS-U30": {
+      "spec": "src/diff/policy.business.unit.spec.ts",
+      "assertions": 1
+    },
     "PROBLE-BUS-U01": {
       "spec": "src/shared/problem.business.unit.spec.ts",
       "assertions": 1
@@ -2468,6 +2480,18 @@
     "SPECS-BUS-U23": {
       "spec": "src/tests/specs.business.unit.spec.ts",
       "assertions": 3
+    },
+    "SPECS-BUS-U24": {
+      "spec": "src/tests/specs.business.unit.spec.ts",
+      "assertions": 2
+    },
+    "SPECS-BUS-U25": {
+      "spec": "src/tests/specs.business.unit.spec.ts",
+      "assertions": 2
+    },
+    "SPECS-BUS-U26": {
+      "spec": "src/tests/specs.business.unit.spec.ts",
+      "assertions": 1
     },
     "STATE-BUS-U01": {
       "spec": "src/structure/state.business.unit.spec.ts",
