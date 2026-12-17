@@ -19,6 +19,12 @@ const schema = z.object({
   ELECTRON_RUN_AS_NODE: z.string().optional(),
   /** `1`: o servidor roda sem interface nesta máquina (o pacote só do servidor, numa máquina remota). */
   VERBO_HEADLESS: z.string().optional(),
+  /**
+   * A pasta `current` do pacote sem interface instalado (`~/.local/share/verbo-ade-server/current`),
+   * posta pelo comando do pacote quando ele roda de lá: o serviço do sistema sobe o servidor por ela,
+   * e a versão nova entra trocando para onde ela aponta.
+   */
+  VERBO_SERVER_HOME: z.string().min(1).optional(),
   /** Quanto um comando local do git pode levar (ms) antes de ser parado. */
   VERBO_GIT_TIMEOUT_MS: z.coerce.number().int().positive().optional(),
   /** O prazo máximo de um turno de agente (ms): passou dele, o turno é interrompido. */

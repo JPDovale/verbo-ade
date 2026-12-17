@@ -1,4 +1,5 @@
 import { useState, type ReactElement } from 'react';
+import type { SyncState } from '../../../../../shared/schemas/remote.schema';
 import { Button } from '../../../design-system/primitives/button.primitive';
 import { Dot } from '../../../design-system/primitives/dot.primitive';
 import { IconButton } from '../../../design-system/primitives/icon-button.primitive';
@@ -11,6 +12,7 @@ import type { Remotes } from '../hooks/use-remotes.hook';
 import { useSignal } from '../hooks/use-signal.hook';
 import { useWording } from '../hooks/use-wording.hook';
 import { CommandComponent } from './command.component';
+import { SyncComponent } from './sync.component';
 
 export interface RemoteProps {
   readonly machine: Machine;
@@ -21,10 +23,19 @@ export interface RemoteProps {
   readonly onCheck?: ((machine: Machine) => void) | undefined;
 }
 
+/** Os estados da sincronização em que a versão de lá só muda à mão: vale o aviso de versão. */
+const BY_HAND: ReadonlySet<SyncState> = new Set(['manual', 'unavailable']);
+
+/** A versão de lá só muda à mão: sem a sincronização, ou num estado dela que não a muda. */
+function byHand(machine: Machine): boolean {
+  return machine.sync === undefined || BY_HAND.has(machine.sync.state);
+}
+
 /**
- * O aviso de uma remota conectada cujo servidor é de outra versão que o desta máquina: as duas
- * versões e como atualizar o de lá (os mesmos comandos da instalação). O app se atualiza sozinho; o
- * servidor de uma máquina remota, não.
+ * O aviso de uma remota conectada cujo servidor é de outra versão que a deste app (a de quem
+ * sincroniza; sem a sincronização, a do servidor desta máquina): as duas versões e como atualizar o
+ * de lá (os mesmos comandos da instalação). Só quando a versão de lá não muda pela interface (um
+ * servidor sem a sincronização, o de um app, ou uma interface de desenvolvimento).
  */
 function Outdated({
   machine,
@@ -32,17 +43,44 @@ function Outdated({
 }: Pick<RemoteProps, 'machine' | 'version'>): ReactElement | null {
   const wording = useWording();
   const there = machine.server?.version;
+  const here = machine.sync?.version ?? version;
   const behind =
-    !machine.local && machine.state === 'connected' && there !== undefined && version !== undefined;
-  if (!behind || there === version) return null;
+    !machine.local && machine.state === 'connected' && there !== undefined && here !== undefined;
+  if (!behind || !byHand(machine) || there === here) return null;
   return (
     <Row>
       <Stack align="stretch" fill gap="tiny">
         <Text size="small" tone="muted">
-          {wording.outdated(there, version)}
+          {wording.outdated(there, here)}
         </Text>
         <CommandComponent text={wording.install} />
       </Stack>
+    </Row>
+  );
+}
+
+/**
+ * Como o servidor de uma remota conectada está com a versão deste app, numa linha embaixo: em dia,
+ * mudando de versão, ou a falha, com o botão de pedir de novo; ou o motivo de não sincronizar.
+ */
+function Sync({ machine, remotes }: Pick<RemoteProps, 'machine' | 'remotes'>): ReactElement | null {
+  const wording = useWording();
+  const sync = machine.sync;
+  if (machine.local || machine.state !== 'connected' || sync === undefined) return null;
+  if (sync.state === 'manual') return null;
+  const busy = remotes.busy === machine.id;
+  return (
+    <Row>
+      <SyncComponent machine={machine} />
+      {sync.state === 'failed' && (
+        <Button
+          disabled={busy}
+          icon={busy ? 'loading' : 'reload'}
+          onPress={() => remotes.align(machine.id)}
+        >
+          {wording.retry}
+        </Button>
+      )}
     </Row>
   );
 }
@@ -149,6 +187,7 @@ export function RemoteComponent({ machine, remotes, version, onCheck }: RemotePr
       </Row>
       <Advice machine={machine} />
       <Outdated machine={machine} version={version} />
+      <Sync machine={machine} remotes={remotes} />
       {asking && (
         <Row>
           <Text size="small" tone="muted">

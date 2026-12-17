@@ -46,11 +46,13 @@ O mesmo servidor roda numa máquina sem o app (um servidor Linux, uma VM): sem j
 ```
 verbo-ade-server/
   bin/node               o Node que gerou o pacote (o do .node-version): nada precisa estar instalado na máquina
-  bin/verbo-ade-server   o comando: acerta o ambiente (VERBO_HEADLESS=1) e roda o server.js com esse Node
+  bin/verbo-ade-server   o comando: acerta o ambiente (VERBO_HEADLESS=1 e, rodando da versão do current,
+                         VERBO_SERVER_HOME) e roda o server.js com esse Node
   out/main/server.js     o servidor e os chunks dele (a janela, o preload e o renderer não vão)
   resources/bin/posix/   o launcher `docker` dos sandboxes
   node_modules/          só o que o servidor importa em runtime, no desenho do pnpm
-  package.json           o nome e a versão (é dele que o servidor lê a versão)
+  package.json           o nome, a versão (é dele que o servidor lê a versão) e `releases`, de onde ele
+                         baixa as versões novas
   install.sh             instala para o usuário que o roda
 ```
 
@@ -60,6 +62,7 @@ verbo-ade-server/
 - **O Node** que vai dentro é o que roda o script, e o script só aceita o do `.node-version` (o mesmo do CI): com outro, ele para e diz qual falta.
 - **Tamanho:** perto de 410 MB comprimido (390 MiB) e 1 GB extraído. Quase tudo são binários: o do Claude Code (384 MiB), os do Codex (306 MiB, mais 66 MiB e 39 MiB de dois auxiliares dele) e o Node (116 MiB).
 - **Conferência:** ao lado do pacote sai `verbo-ade-server-<versão>-linux-x64.tar.gz.sha256`, no formato do `sha256sum`.
+- **De onde vêm as versões novas:** o `package.json` do pacote leva `releases`, a URL base das releases do repositório que publica o app, tirada do `publish` do `electron-builder.yml` (`https://github.com/<dono>/<repo>/releases/download`). É dela que o servidor instalado baixa a versão que a interface pede ([A versão do servidor de lá](#a-versão-do-servidor-de-lá)). `VERBO_RELEASES_URL` troca a URL no empacotamento, só para reproduzir com um servidor HTTP local ([atualizacao.md](atualizacao.md#o-servidor-sem-interface-acompanha-a-interface)).
 - **glibc:** o pacote da release sai do Ubuntu 22.04, como o AppImage: o `node-pty` compilado lá pede a glibc dele (2.35) ou mais nova.
 
 ### Instalar
@@ -78,15 +81,18 @@ O `install.sh`:
 
 1. copia o pacote para `~/.local/share/verbo-ade-server/<versão>`: primeiro ao lado, depois no lugar, por rename (uma versão já instalada, e talvez rodando, sai de lado do mesmo jeito e só é apagada no fim);
 2. aponta `~/.local/share/verbo-ade-server/current` para ela, de uma vez (um atalho novo, renomeado por cima do antigo);
-3. roda `current/bin/verbo-ade-server install`, que grava a unidade `~/.config/systemd/user/verbo-ade.service`, tenta ligar o linger e sobe o servidor;
-4. diz se o servidor sobe com a máquina e como ligá-la na interface (Configurações → Máquinas).
+3. apaga as versões antigas: ficam esta e a de antes (a que o `current` apontava). Com o `current` ausente, quebrado (o alvo não existe), apontando para uma pasta que não é uma versão inteira (sem o Node ou o `server.js`) ou para esta mesma versão, nenhuma sai: a versão em uso nunca some;
+4. roda `current/bin/verbo-ade-server install`, que grava a unidade `~/.config/systemd/user/verbo-ade.service`, tenta ligar o linger e sobe o servidor;
+5. diz se o servidor sobe com a máquina e como ligá-la na interface (Configurações → Máquinas).
 
-A unidade sobe o servidor de novo do mesmo jeito: o `ExecStart` é o Node e o `server.js` da versão instalada, e o ambiente leva `VERBO_HEADLESS=1` e as duas pastas. O caminho `~/.local/share/verbo-ade-server/current/bin/verbo-ade-server` é fixo: é o que a interface chama pelo `ssh`.
+A unidade sobe o servidor pelo `current`: o `ExecStart` é `~/.local/share/verbo-ade-server/current/bin/node …/current/out/main/server.js serve`, e o ambiente leva `VERBO_HEADLESS=1`, `VERBO_SERVER_HOME` (o `current`) e as duas pastas. Trocar o `current` e reiniciar basta para subir outra versão, sem regravar a unidade. Quem diz ao servidor onde ele está é o comando do pacote: rodando da versão para onde o `current` aponta, ele põe `VERBO_SERVER_HOME`; um pacote rodado de outra pasta, não, e a unidade dele aponta para a pasta dele. Uma unidade de antes, que apontava para a pasta de uma versão, é regravada pelo `install.sh` novo (o passo 4). O caminho `~/.local/share/verbo-ade-server/current/bin/verbo-ade-server` é fixo: é o que a interface chama pelo `ssh`.
 
-Ele não muda nada e sai com erro: rodado como root (o servidor e os agentes rodariam como root), numa máquina que não é Linux x86_64, sem `systemctl`, com um `package.json` cuja versão não é uma versão (ela vira o nome de uma pasta que o script troca e apaga), ou quando `current` existe e não é um atalho.
+`install.sh --stage` faz só os passos 1, 2 e 3: o serviço fica como está e nada é reiniciado. É o que o servidor roda para pôr no lugar a versão que a interface pediu ([A versão do servidor de lá](#a-versão-do-servidor-de-lá)); rodar de novo com a mesma versão não falha. O servidor o roda só com `VERBO_SERVER_HOME` no ambiente: a pasta das versões é a de cima dele.
+
+Ele não muda nada e sai com erro: rodado como root (o servidor e os agentes rodariam como root), numa máquina que não é Linux x86_64, sem `systemctl` (fora do `--stage`), com um `package.json` cuja versão não é uma versão (ela vira o nome de uma pasta que o script troca e apaga), quando `current` existe e não é um atalho, ou, com `--stage`, numa máquina com o serviço do app ([Numa máquina que já tem o app](#numa-máquina-que-já-tem-o-app)).
 
 - **O linger.** O serviço é do usuário (`systemd --user`). Sem o linger, o gerente de serviços do usuário só roda enquanto há uma sessão dele na máquina: o servidor sobe no login e para quando a última sessão sai. O `install` tenta ligá-lo (`loginctl enable-linger`); quando o sistema não deixa, o instalador diz no fim que o servidor só sobe no login e mostra o comando que liga (`sudo loginctl enable-linger <usuário>`).
-- **Atualizar:** o servidor sem interface não se atualiza sozinho (o app, sim). Extraia o pacote novo e rode o `install.sh` dele: ele troca o `current`, regrava a unidade e reinicia o serviço; as versões antigas ficam na pasta até alguém apagá-las. A interface avisa, na lista de máquinas, quando a versão do servidor de lá não é a dela.
+- **Atualizar:** o servidor sem interface fica na versão da interface que se conecta a ele: é ela que pede a versão dela, e ele nunca se atualiza sozinho ([A versão do servidor de lá](#a-versão-do-servidor-de-lá)). À mão, extraia o pacote novo e rode o `install.sh` dele: ele troca o `current`, apaga as versões antigas (fica a de antes), regrava a unidade e reinicia o serviço. O primeiro salto a partir de um servidor 0.0.7 é à mão: ele não tem a operação que a interface pede, e a unidade dele aponta para a pasta da versão.
 - **Tirar:** `~/.local/share/verbo-ade-server/current/bin/verbo-ade-server uninstall` e depois `rm -rf ~/.local/share/verbo-ade-server`. Os dados ficam.
 - **As pastas** são as mesmas do app: a privada em `~/.config/Verbo ADE/private` (ou em `XDG_CONFIG_HOME`) e a de configuração em `~/.verbo-ade`. Quando não existem, o servidor as cria só para o dono (0700), com as de cima que faltarem; uma pasta que já existe fica com as permissões que tem.
 
@@ -131,20 +137,45 @@ Uma máquina remota é outro computador com o servidor do Verbo rodando, usado p
 - **O transporte é o `ssh`.** O servidor remoto continua atendendo só no socket local dele. O processo principal roda o `ssh` do sistema até a máquina, com um comando fixo (o `pipe` acima), e fala o mesmo protocolo (`hello`, `welcome`, `call`, `reply`, `event`) pelo stdio dele.
 - **A lista mora no servidor local:** o `remotes.yaml` da pasta privada, com o id, o nome que a pessoa deu, a máquina, o usuário e a porta de cada uma (`src/shared/schemas/remote.schema.ts`). `remotes:add` tira o id do nome (kebab-case, sem acento), nunca `local` nem o de outra máquina (`-2`, `-3`…), e recusa com `already-linked` um endereço (máquina, usuário e porta) que já está na lista; `remotes:remove` de um id que não está nela é `not-found`. Cada mudança avisa os clientes (`remotes:changed`), e o processo principal relê a lista e abre ou fecha as conexões.
 - **Uma máquina em foco.** A interface conversa com uma máquina por vez, a do contexto escolhido (`remotes:focus`): as chamadas dos contratos vão para ela. São sempre do servidor local: `transcription:*`; a aparência e o que é da interface (`appearance`, `theme`, `font`, `language`, `glass`, `backdrop`, `wallpaper`, `pickWallpaper`, `composer` e `remember`, de `settings`); e `remotes:list`, `remotes:add` e `remotes:remove`. Só os eventos da máquina em foco chegam às janelas, mais os de transcrição e de máquinas do servidor local. O interruptor de cada gatilho nas Automações é o da máquina em foco: ligar ou desligar ali mexe no estado dela ([automacoes.md](automacoes.md#ligado-por-pessoa-e-por-máquina)).
-- **Quem atende o quê.** No servidor: `remotes:list`, `remotes:add`, `remotes:remove` e `projects:browse`. No processo principal: `remotes:overview`, `remotes:probe`, `remotes:trust`, `remotes:focus`, `remotes:reconnect` e `remotes:projects`.
+- **Quem atende o quê.** No servidor: `remotes:list`, `remotes:add`, `remotes:remove`, `projects:browse` e, no sem interface, `host:upgrade`. No processo principal: `remotes:overview`, `remotes:probe`, `remotes:trust`, `remotes:focus`, `remotes:reconnect`, `remotes:align` e `remotes:projects`.
 - **Escolher a pasta de um projeto.** O diálogo de pasta do sistema não enxerga outra máquina: `projects:browse` devolve as pastas de dentro de uma pasta da máquina do servidor (sem caminho, a pasta pessoal do usuário de lá): o caminho normalizado, a pasta de cima (`null` na raiz) e só as pastas, sem as ocultas, em ordem alfabética, cada uma dizendo se tem um `.git`. A leitura é assíncrona e para em 500 pastas: aí vêm as que o disco deu primeiro, e `truncated` diz que a pasta tem mais do que as devolvidas. Um atalho para uma pasta aparece como pasta; o que não se lê é pulado. Uma pasta que não existe é `not-found`, um arquivo é `not-a-folder`, e o que o sistema não deixa ler é `io-failed`.
 - **Como a conexão está** (`remoteStateSchema`): `connected`, `connecting`, `offline` (a máquina não respondeu), `untrusted` (a chave dela não é conhecida, ou mudou), `unauthorized` (o `ssh` não aceitou nenhuma chave da pessoa), `missing` (o comando do servidor não está instalado lá), `stopped` (instalado, mas parado) e `incompatible`, que é só o protocolo: o servidor de lá e a interface não falam nenhuma versão em comum. Qualquer outra recusa aparece como fora do ar, com o motivo.
 - **A máquina em foco fora do ar.** A interface não abre nela sozinha: ela diz que a máquina está fora do ar e oferece reconectar ou voltar para esta máquina.
 - **A barra de status** mostra o uso (CPU e memória) de todas as máquinas. Com mais de três, as que estão fora de foco se juntam num item, que abre a lista com o uso de cada uma.
-- **A versão do servidor de lá** não acompanha a do app sozinha. Enquanto o protocolo é o mesmo a conexão segue, e uma operação que o servidor de lá ainda não tem falha só naquela máquina: a lista de máquinas avisa quando a versão de lá não é a da interface, e atualiza-se reinstalando o pacote ([Instalar](#instalar)).
+- **A versão do servidor de lá** é a da interface: ela pede a dela ao servidor sem interface de cada remota que se conecta ([abaixo](#a-versão-do-servidor-de-lá)).
+
+### A versão do servidor de lá
+
+O servidor sem interface de uma remota fica na versão da interface que se conecta a ele, mais nova ou mais velha: é ela que dispara (`src/main/modules/remotes/services/align.service.ts`), e ele nunca se atualiza sozinho. Quando uma remota conecta (ou volta, o `host:restored` dela), a interface compara a versão do servidor de lá com a dela:
+
+- **A mesma:** a remota está em dia (`current`), a qualquer momento. Um servidor que caiu depois de instalar a versão nova e antes do reinício volta pelo `current` já nela, e é aceito assim.
+- **Outra:** a interface pede `host:upgrade` com a versão dela. O servidor baixa o pacote dessa versão da release (`<releases>/v<versão>/verbo-ade-server-<versão>-linux-x64.tar.gz`, com a URL base do `package.json` dele, nunca da interface), confere o `.sha256`, extrai numa pasta nova (`<pasta privada>/upgrades/<versão>`, apagada no fim, com sucesso ou falha) e roda o `install.sh --stage` do pacote, que põe a versão ao lado e troca o `current`. Com a versão já inteira na pasta das versões (uma volta à de antes), nada é baixado: roda o `install.sh --stage` dela. O `current` só muda se o `install.sh` terminar bem (`src/server/modules/host/services/stage.service.ts`).
+- **Pronta:** a interface pede `host:restart`, o mesmo reinício da atualização do app ([atualizacao.md](atualizacao.md#o-servidor-depois-da-atualização)): ele só acontece sem turno rodando ou esperando a pessoa, e o pedido se repete a cada minuto até o servidor aceitar. O systemd sobe o servidor de novo pelo `current`, já na versão nova, e ele retoma os turnos e a fila de testes como em qualquer reinício ([Recuperação dos turnos](#recuperação-dos-turnos)). Uma sincronização só, por servidor: um pedido da mesma versão se junta à que anda, e um de outra versão é recusado (`upgrade-busy`).
+
+O andamento chega pelo evento `host:upgrading` (a cada fase, e o download no máximo uma vez por segundo) e aparece na lista de máquinas (`sync` em `remotes:overview`):
+
+| Estado        | O que quer dizer                                                                                                                                                                               |
+| ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `current`     | Na versão da interface.                                                                                                                                                                        |
+| `downloading` | Baixando o pacote, com quanto já veio.                                                                                                                                                         |
+| `syncing`     | Conferindo ou instalando.                                                                                                                                                                      |
+| `waiting`     | Instalado, esperando os turnos de lá acabarem para reiniciar.                                                                                                                                  |
+| `failed`      | Não deu, com o motivo: `not-found`, `download-failed`, `checksum-mismatch`, `install-failed`, `contested` (abaixo); botão "Tentar de novo".                                                    |
+| `manual`      | O servidor de lá não tem a operação (um 0.0.7): segue em uso, com o aviso de versão e os comandos do `install.sh`.                                                                             |
+| `unavailable` | Não se sincroniza: o servidor de lá é o de um app (`app`, ele segue o app dele) ou a interface é a de desenvolvimento (`development`, que não pede nada). Segue em uso, com o aviso de versão. |
+
+- **Uma remota em `syncing`, `downloading`, `waiting` ou `failed` não recebe trabalho:** uma chamada levada a ela falha com `out-of-sync`, e a janela dela dá lugar a um aviso com o estado, "Tentar de novo" e "Voltar para esta máquina". Em `manual`, `unavailable` e `current` ela segue em uso.
+- **Uma sincronização automática por remota a cada sessão do app.** Depois dela, se a versão de lá muda de novo (outra interface, de outra versão, a trocou), a remota fica `failed` com `contested`, e só o botão (`remotes:align`) pede de novo: duas interfaces de versões diferentes não ficam trocando a versão de um servidor uma depois da outra.
+- **Voltar do reinício pedido ainda na versão antiga** é `failed` (`install-failed`).
+- **O protocolo não muda:** `host:upgrade` é um canal a mais. Um servidor anterior a ele responde `unknown-channel` (`manual`); o primeiro salto a partir dele é à mão, pelo `install.sh` do pacote novo ([Instalar](#instalar)).
 
 ### Fora desta entrega
 
 - O navegador embutido e o `localhost` dos sandboxes de uma máquina remota: só a conexão local se oferece como piloto do navegador.
 - Os sinais (aprovação, pergunta, não lido) nas abas dos contextos de uma máquina fora de foco.
-- A atualização automática do servidor sem interface: atualiza-se pelo `install.sh` do pacote novo (a interface avisa quando a versão de lá difere).
 - O servidor sem interface no macOS e no Windows.
 - Instalar o servidor na máquina remota pela interface.
+- Assinar o pacote do servidor: o `.sha256` pega corrupção no caminho, não uma release adulterada.
 
 ## Linha de comando
 
@@ -157,7 +188,7 @@ node out/main/server.js pipe               # liga a entrada e a saída ao socket
 
 No pacote do servidor sem interface, os mesmos comandos pelo `bin/verbo-ade-server` (`verbo-ade-server serve`, `install`, `uninstall`, `pipe`).
 
-Variáveis: `VERBO_PRIVATE_DIR` (a pasta privada), `VERBO_CONFIG_DIR` (no lugar de `~/.verbo-ade`) e `VERBO_HEADLESS` (`1`: sem interface nesta máquina, sem a transcrição; o serviço instalado por um servidor assim sobe do mesmo jeito).
+Variáveis: `VERBO_PRIVATE_DIR` (a pasta privada), `VERBO_CONFIG_DIR` (no lugar de `~/.verbo-ade`), `VERBO_HEADLESS` (`1`: sem interface nesta máquina, sem a transcrição; o serviço instalado por um servidor assim sobe do mesmo jeito) e `VERBO_SERVER_HOME` (o `current` do pacote instalado, posto pelo comando do pacote: o serviço sobe o servidor por ele, e só com ele o servidor aceita `host:upgrade`).
 
 ## Segurança
 
@@ -167,6 +198,7 @@ Variáveis: `VERBO_PRIVATE_DIR` (a pasta privada), `VERBO_CONFIG_DIR` (no lugar 
 - **Sem laço de autenticação:** as falhas que não se resolvem sozinhas (`untrusted`, `unauthorized`, `missing`, `incompatible`) não são tentadas de novo até a pessoa pedir (`remotes:reconnect`); um laço de login que falha é o que um fail2ban bloqueia. `offline` e `stopped` tentam de novo com espera crescente, até 30 s.
 - **Pastas:** a privada e a de configuração que o servidor cria nascem só para o dono (0700).
 - **O pacote do servidor:** o Node que vai dentro é o do `.node-version`, o instalador não roda como root nem mexe fora da pasta do usuário, e a release leva o `.sha256` do pacote ([Instalar](#instalar)).
+- **A versão pedida pela interface:** a URL do download vem do `package.json` do pacote instalado (`releases`), nunca da interface, que só diz a versão; a versão é validada antes de entrar no caminho e na URL (`1.2.3` ou `1.2.3-beta.1`, sem `/` nem `..`, até 40 caracteres), e só `https:` é aceito (`http:` só no `127.0.0.1`, para reproduzir). O `.sha256` pega um download corrompido no caminho, não uma release adulterada: ele vem da mesma release. O `tar` extrai sem os donos do arquivo (`--no-same-owner`), numa pasta nova, e só o `install.sh` do pacote conferido (de onde saiu a versão pedida) roda, como programa e argumentos, com prazo, sempre com o usuário do servidor, nunca como root.
 - **Terminal integrado:** os terminais dos sandboxes são shells de verdade na máquina, abertos pelo socket local.
 - **Cofre:** os segredos ficam selados com AES-256-GCM numa chave do disco (0600), não no chaveiro do sistema: o servidor precisa deles no boot, antes de qualquer login. Quem lê a pasta privada lê os segredos, como acontece com os CLIs que guardam credenciais em arquivo.
 

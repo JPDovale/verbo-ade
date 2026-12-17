@@ -57,6 +57,11 @@ export const remotesContract = defineContract('remotes', {
   focus: { input: byMachine, output: byMachine },
   /** Tenta de novo a conexão com uma máquina remota, agora. */
   reconnect: { input: byMachine, output: byMachine },
+  /**
+   * Pede de novo, agora, que o servidor sem interface de uma remota fique na versão desta interface
+   * (o pedido automático é um por remota a cada sessão do app; este, sempre).
+   */
+  align: { input: byMachine, output: byMachine },
   /** Os projetos abertos numa máquina (os contextos dela na faixa), sem trocar a máquina em foco. */
   projects: {
     input: byMachine,

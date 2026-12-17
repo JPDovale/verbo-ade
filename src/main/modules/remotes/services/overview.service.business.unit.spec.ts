@@ -189,4 +189,30 @@ describe('OverviewService', () => {
     });
     expect(fleet.calls).toStrictEqual([]);
   });
+
+  test('[OVER0-BUS-U09] each machine comes with how its server is with the version of the interface', async () => {
+    const waiting = {
+      state: 'waiting',
+      version: '1.1.0',
+      received: null,
+      total: null,
+      reason: null,
+    } as const;
+    const current = { ...waiting, state: 'current' } as const;
+    const fleet = new Fleet({
+      states: ok([
+        { ...HERE, sync: current },
+        { ...FAR, sync: waiting },
+      ]),
+      replies: { 'local machine:usage': [ok(USAGE)], 'forja machine:usage': [ok(BUSY)] },
+    });
+    expect(await new OverviewService(fleet, new InstantMock()).execute()).toStrictEqual(
+      ok({
+        machines: [
+          { ...HERE, sync: current, usage: USAGE },
+          { ...FAR, sync: waiting, usage: BUSY },
+        ],
+      }),
+    );
+  });
 });

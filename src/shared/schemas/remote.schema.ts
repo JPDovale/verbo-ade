@@ -87,10 +87,53 @@ const remoteStateSchema = z.enum([
 export type RemoteState = z.infer<typeof remoteStateSchema>;
 
 /**
+ * Como o servidor de uma máquina está com a versão da interface (`version`):
+ * - `current`: na mesma versão (a local é sempre `current`);
+ * - `syncing`: conferindo ou instalando a versão da interface;
+ * - `downloading`: baixando o pacote dela (`received` e `total`, em bytes, quando se sabe);
+ * - `waiting`: instalada, esperando os turnos de lá acabarem para reiniciar;
+ * - `failed`: não deu (`reason` diz por quê: o código do erro, ou `contested`, quando outra
+ *   interface trocou a versão de lá depois da sincronização desta sessão);
+ * - `manual`: o servidor de lá não sabe se atualizar (anterior a esta operação): só à mão;
+ * - `unavailable`: não se sincroniza (`reason`: `development`, uma interface de desenvolvimento;
+ *   `app`, o servidor de lá é o de um app, que segue o app dele).
+ */
+const machineSyncSchema = z.strictObject({
+  state: z.enum([
+    'current',
+    'syncing',
+    'downloading',
+    'waiting',
+    'failed',
+    'manual',
+    'unavailable',
+  ]),
+  version: z.string().min(1),
+  received: z.number().int().nonnegative().nullable(),
+  total: z.number().int().nonnegative().nullable(),
+  reason: z.string().nullable(),
+});
+
+export type MachineSync = z.infer<typeof machineSyncSchema>;
+export type SyncState = MachineSync['state'];
+
+/**
+ * Os estados da sincronização em que a remota não recebe trabalho: a versão dela está mudando, ou
+ * não ficou a da interface. Em `manual` e `unavailable` ela segue em uso, só com o aviso.
+ */
+export const SYNC_BLOCKING: ReadonlySet<SyncState> = new Set([
+  'syncing',
+  'downloading',
+  'waiting',
+  'failed',
+]);
+
+/**
  * Uma máquina como a interface a mostra: a local (`local: true`, com o id `local`), primeiro, e as
  * remotas. `address` é o endereço por extenso (`usuario@maquina:porta`; `null` na local), `server`
  * quem respondeu lá, `usage` a CPU e a memória dela agora (`null` sem conexão) e `focused` se é a
- * máquina do contexto escolhido (a que recebe as chamadas da interface).
+ * máquina do contexto escolhido (a que recebe as chamadas da interface). `sync` diz como o servidor
+ * dela está com a versão da interface (sem ele, como `current`).
  */
 export const machineViewSchema = z.strictObject({
   id: z.string().min(1),
@@ -103,6 +146,7 @@ export const machineViewSchema = z.strictObject({
   server: serverInfoSchema.nullable(),
   usage: machineUsageSchema.nullable(),
   focused: z.boolean(),
+  sync: machineSyncSchema.optional(),
 });
 
 export type MachineView = z.infer<typeof machineViewSchema>;

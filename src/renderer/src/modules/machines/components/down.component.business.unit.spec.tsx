@@ -3,6 +3,7 @@ import { describe, expect, test } from 'vitest';
 import { verboContracts } from '../../../../../shared/bridge/verbo.bridge';
 import { bridgeOf } from '../../../../../shared/kernel/bridge';
 import { fail, ok } from '../../../../../shared/kernel/result';
+import type { MachineSync } from '../../../../../shared/schemas/remote.schema';
 import type { Machine } from '../hooks/use-fleet.hook';
 import { DownComponent } from './down.component';
 
@@ -30,6 +31,17 @@ const farm: Machine = {
   error: 'ssh: connect to host fazenda port 22: timed out',
   server: null,
 };
+
+/** A máquina conectada, com a sincronização dada (na versão 0.1.0 do app). */
+function held(state: MachineSync['state'], more: Partial<MachineSync> = {}): Machine {
+  return {
+    ...farm,
+    state: 'connected',
+    error: null,
+    server: { id: 'srv-1', name: 'fazenda', version: '0.0.9', build: 'abc' },
+    sync: { state, version: '0.1.0', received: null, total: null, reason: null, ...more },
+  };
+}
 
 /** O aviso da máquina dada, com cada saída anotada. */
 function shown(machine: Machine) {
@@ -120,5 +132,56 @@ describe('DownComponent', () => {
     mainAnswering({});
     const { container } = shown({ ...farm, state: 'connected', error: null });
     expect(container.innerHTML).toBe('');
+  });
+
+  test('[DOWN-BUS-U05] connected but held by the sync, the window says which machine, how the sync goes, and the two ways out: trying again aligns that machine, going back tells who shows the app', async () => {
+    document.documentElement.lang = 'en';
+    const calls = mainAnswering({ 'remotes:align': ok({ machine: 'fazenda' }) });
+    const { view, done } = shown(held('waiting'));
+    expect(view.getByText('Fazenda is not on the version of this app').tagName).toBe('P');
+    expect(
+      view.getByText(
+        'Version 0.1.0 is installed: the server there restarts once its turns are over.',
+      ).className,
+    ).toBe('text-xs text-muted');
+    expect(view.getAllByRole('button').map((button) => button.textContent)).toStrictEqual([
+      'Try again',
+      'Back to this machine',
+    ]);
+    fireEvent.click(view.getByText('Try again'));
+    expect(view.getByText('Try again').hasAttribute('disabled')).toBe(true);
+    await waitFor(() => expect(done).toStrictEqual(['changed']));
+    fireEvent.click(view.getByText('Back to this machine'));
+    expect(done).toStrictEqual(['changed', 'home']);
+    expect(calls).toStrictEqual([{ channel: 'remotes:align', input: { machine: 'fazenda' } }]);
+  });
+
+  test('[DOWN-BUS-U06] each held state says its own thing, a failure with its reason, in Portuguese too; a refused retry shows why', async () => {
+    document.documentElement.lang = 'pt';
+    mainAnswering({ 'remotes:align': fail({ code: 'not-found', message: 'Essa máquina saiu.' }) });
+    const failed = shown(held('failed', { reason: 'checksum-mismatch' }));
+    expect(failed.view.getByText('Fazenda não está na versão deste app').tagName).toBe('P');
+    expect(failed.view.getByText('O servidor de lá não ficou na versão 0.1.0.').className).toBe(
+      'text-xs text-danger',
+    );
+    expect(
+      failed.view.getByText(
+        'O pacote baixado não confere com o SHA-256 da release: nada foi instalado.',
+      ).className,
+    ).toBe('text-xs text-faint');
+    fireEvent.click(failed.view.getByText('Tentar de novo'));
+    expect((await failed.view.findByText('Essa máquina saiu.')).className).toBe(
+      'text-xs text-danger',
+    );
+    const downloading = shown(held('downloading', { received: 300, total: 1200 }));
+    expect(downloading.view.getByText('Baixando a versão 0.1.0: 25%').tagName).toBe('P');
+    document.documentElement.lang = 'en';
+  });
+
+  test('[DOWN-BUS-U07] connected and only warned (manual, unavailable) or up to date, nothing shows', () => {
+    mainAnswering({});
+    expect(shown(held('manual')).container.innerHTML).toBe('');
+    expect(shown(held('unavailable', { reason: 'app' })).container.innerHTML).toBe('');
+    expect(shown(held('current')).container.innerHTML).toBe('');
   });
 });

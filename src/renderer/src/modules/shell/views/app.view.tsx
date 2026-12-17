@@ -2,7 +2,7 @@ import { useState, type ReactElement, type ReactNode } from 'react';
 import { AsciiArt } from '../../../design-system/primitives/ascii-art.primitive';
 import { Bar } from '../../../design-system/primitives/bar.primitive';
 import { Wallpaper } from '../../../design-system/primitives/wallpaper.primitive';
-import { LOCAL_MACHINE } from '../../../../../shared/schemas/remote.schema';
+import { LOCAL_MACHINE, SYNC_BLOCKING } from '../../../../../shared/schemas/remote.schema';
 import { Layout } from '../../../design-system/primitives/layout.primitive';
 import { Spacer } from '../../../design-system/primitives/spacer.primitive';
 import { PanelComponent as AgentsPanel } from '../../agents/components/panel.component';
@@ -408,9 +408,10 @@ function Bare({
 
 /**
  * O que o app mostra dentro da casca. Enquanto o foco troca, só a moldura com o esboço da seção. Com
- * a máquina em foco sem conexão, a moldura com a faixa (as abas das outras máquinas levam a elas) e,
- * no lugar das janelas, o aviso com as saídas: nada dela é lido, e ninguém fica vendo a árvore
- * carregar e falhar. Senão, o trabalho na máquina em foco, com `key` nela.
+ * a máquina em foco sem conexão (ou bloqueada pela sincronização da versão do servidor de lá), a
+ * moldura com a faixa (as abas das outras máquinas levam a elas) e, no lugar das janelas, o aviso
+ * com as saídas: nada dela é lido, e ninguém fica vendo a árvore carregar e falhar. Senão, o
+ * trabalho na máquina em foco, com `key` nela.
  */
 function Stage({ machines, appearance, collapsed, onToggle }: WorkProps): ReactElement {
   const { focused } = machines;
@@ -422,7 +423,9 @@ function Stage({ machines, appearance, collapsed, onToggle }: WorkProps): ReactE
       </Bare>
     );
   const machine = machines.list.find((one) => one.id === focused);
-  if (machine !== undefined && !machine.local && machine.state !== 'connected')
+  const blocked =
+    machine?.state !== 'connected' || SYNC_BLOCKING.has(machine.sync?.state ?? 'current');
+  if (machine !== undefined && !machine.local && blocked)
     return (
       <Bare machines={machines} strip={<ContextsComponent machines={machines} onManage={manage} />}>
         <DownComponent

@@ -35,7 +35,13 @@ const broken = { code: 'io', message: 'disco cheio' };
 
 describe('IdentityService', () => {
   test('[IDEN0-BUS-U01] answers the id and the name of server.json with what is running', () => {
-    const lifecycle = new FixedMock({ version: '2.0.0', build: 'abc', hostname: 'outra' });
+    const lifecycle = new FixedMock({
+      version: '2.0.0',
+      build: 'abc',
+      hostname: 'outra',
+      releases: null,
+      root: null,
+    });
     expect(new IdentityService(identityOf(), lifecycle).execute()).toStrictEqual({
       ok: true,
       value: { id: 's1', name: 'maquina', version: '2.0.0', build: 'abc' },

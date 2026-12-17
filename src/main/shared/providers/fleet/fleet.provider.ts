@@ -1,9 +1,18 @@
 import type { AppError } from '../../../../shared/kernel/error';
 import type { Result } from '../../../../shared/kernel/result';
-import type { MachineView, Remote } from '../../../../shared/schemas/remote.schema';
+import type { MachineSync, MachineView, Remote } from '../../../../shared/schemas/remote.schema';
 
 /** Uma máquina como a frota a conhece: a da interface, sem o uso (que se pergunta a ela). */
 export type MachineState = Omit<MachineView, 'usage'>;
+
+/**
+ * A interface dona da frota: a versão dela (a que os servidores sem interface das remotas seguem) e
+ * se ela é a de desenvolvimento (que não pede sincronização a ninguém).
+ */
+export interface Release {
+  readonly version: string;
+  readonly development: boolean;
+}
 
 /** O que uma reconciliação fez: as máquinas que passaram a ter conexão e as que deixaram de ter. */
 export interface FleetSync {
@@ -37,8 +46,19 @@ export abstract class FleetProvider {
   abstract focus(machine: string): Result<string, AppError>;
   /** A máquina em foco. */
   abstract focused(): Result<string, AppError>;
-  /** As máquinas, a local primeiro, com a conexão de cada uma agora. */
+  /**
+   * As máquinas, a local primeiro, com a conexão de cada uma agora e como o servidor dela está com a
+   * versão da interface (`sync`: a local, sempre `current`; uma remota, o último marcado, ou
+   * `current` antes de algum).
+   */
   abstract states(): Result<readonly MachineState[], AppError>;
+  /** A interface dona da frota: a versão dela e se é a de desenvolvimento. */
+  abstract release(): Result<Release, AppError>;
+  /**
+   * Marca como o servidor de uma máquina remota está com a versão da interface, e avisa
+   * (`watch('state')`); `not-found` quando ela não está na frota.
+   */
+  abstract mark(machine: string, sync: MachineSync): Result<MachineSync, AppError>;
   /**
    * Tenta de novo, agora, a conexão com uma máquina remota: o que se sabia da tentativa de antes é
    * esquecido, e ela aparece chegando.

@@ -1,7 +1,8 @@
 // Empacota só o servidor do Verbo ADE (sem interface) para Linux x64, depois do `pnpm build`:
 // dist/verbo-ade-server-<versão>-linux-x64.tar.gz, com o Node que roda este script, o server.js com
 // os chunks dele, os launchers, só os pacotes que o servidor importa em runtime e o install.sh.
-// Ao lado vai o `.sha256` dele (formato do sha256sum), para quem baixa conferir.
+// Ao lado vai o `.sha256` dele (formato do sha256sum), para quem baixa conferir. O package.json do
+// pacote diz de onde o servidor instalado baixa as versões novas (`releases`, ver releases()).
 // A árvore e o que cada parte faz estão em docs/servidor.md (o servidor sem interface).
 //
 // Uso: pnpm package:server   (ou: pnpm build && node build/server/pack.mjs)
@@ -63,6 +64,25 @@ function fail(message) {
 
 function readJson(file) {
   return JSON.parse(readFileSync(file, 'utf8'));
+}
+
+/**
+ * De onde o servidor instalado baixa as versões novas: a URL base das releases do repositório que
+ * publica o app (o `publish` do electron-builder.yml), `https://github.com/<dono>/<repo>/releases/download`.
+ * O servidor monta nela `v<versão>/verbo-ade-server-<versão>-linux-x64.tar.gz` (e o `.sha256`): a
+ * interface só diz a versão. `VERBO_RELEASES_URL` troca a URL, só para reproduzir com um servidor HTTP
+ * local (`http://127.0.0.1:<porta>`).
+ */
+function releases() {
+  const given = process.env.VERBO_RELEASES_URL;
+  if (given) return given.replace(/\/+$/, '');
+  const text = readFileSync(join(ROOT, 'electron-builder.yml'), 'utf8');
+  const publish = text.slice(text.search(/^publish:/m));
+  const owner = /^\s+owner:\s*(\S+)\s*$/m.exec(publish)?.[1];
+  const repo = /^\s+repo:\s*(\S+)\s*$/m.exec(publish)?.[1];
+  if (!/^\s+provider:\s*github\s*$/m.test(publish) || !owner || !repo)
+    fail('O publish do electron-builder.yml não diz o repositório do GitHub (owner e repo).');
+  return `https://github.com/${owner}/${repo}/releases/download`;
 }
 
 /** Só no sistema do pacote: o Node copiado e os binários nativos não servem a outro. */
@@ -261,7 +281,14 @@ function stageTree(stage, manifest) {
   copyExecutable(join(HERE, 'verbo-ade-server.sh'), join(stage, 'bin', NAME));
   copyExecutable(join(HERE, 'install.sh'), join(stage, 'install.sh'));
   const description = 'Verbo ADE: o servidor sem interface (headless)';
-  const own = { name: NAME, version: manifest.version, description, private: true, type: 'module' };
+  const own = {
+    name: NAME,
+    version: manifest.version,
+    description,
+    private: true,
+    type: 'module',
+    releases: releases(),
+  };
   writeFileSync(join(stage, 'package.json'), `${JSON.stringify(own, null, 2)}\n`);
   return { files: files.length, packages, modules: copyModules(stage, packages) };
 }

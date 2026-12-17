@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import { fail, ok } from '../../../../shared/kernel/result';
+import type { MachineState } from '../../../shared/providers/fleet/fleet.provider';
 import { ScriptedMock as Fleet } from '../../../shared/providers/fleet/mocks/scripted.mock';
 import { RouteService } from './route.service';
 
@@ -42,6 +43,26 @@ const FOCUSED = [
   'terminals:open',
 ];
 
+const HERE: MachineState = {
+  id: 'local',
+  name: 'aqui',
+  local: true,
+  address: null,
+  state: 'connected',
+  error: null,
+  server: null,
+  focused: false,
+};
+
+const FORJA: MachineState = { ...HERE, id: 'forja', name: 'Forja', local: false, focused: true };
+
+/** A sincronização da remota no estado dado. */
+function syncOf(
+  state: 'current' | 'syncing' | 'downloading' | 'waiting' | 'failed' | 'manual' | 'unavailable',
+) {
+  return { state, version: '1.0.0', received: null, total: null, reason: null };
+}
+
 describe('RouteService', () => {
   test('[ROUTE-BUS-U01] transcription, appearance and the list of machines always go to this machine', async () => {
     const fleet = new Fleet();
@@ -69,5 +90,51 @@ describe('RouteService', () => {
       ok: false,
       error: { code: 'server-offline', message: 'caiu' },
     });
+  });
+
+  test('[ROUTE-BUS-U04] a remote in focus whose version is changing, or did not become the one of the interface, gets no work: out-of-sync', async () => {
+    const fleet = new Fleet({ states: ok([HERE, FORJA]), focused: ok('forja') });
+    const route = new RouteService(fleet);
+    const refused = fail({
+      code: 'out-of-sync',
+      message: 'O servidor da máquina Forja não está na versão desta interface.',
+    });
+    fleet.mark('forja', syncOf('syncing'));
+    expect(await route.execute('chats:list', {})).toStrictEqual(refused);
+    fleet.mark('forja', syncOf('downloading'));
+    expect(await route.execute('chats:list', {})).toStrictEqual(refused);
+    fleet.mark('forja', syncOf('waiting'));
+    expect(await route.execute('chats:list', {})).toStrictEqual(refused);
+    fleet.mark('forja', syncOf('failed'));
+    expect(await route.execute('chats:list', {})).toStrictEqual(refused);
+    expect(fleet.calls).toStrictEqual([]);
+  });
+
+  test('[ROUTE-BUS-U05] a remote that only warns (manual, unavailable) or is up to date gets the work', async () => {
+    const fleet = new Fleet({
+      states: ok([HERE, FORJA]),
+      replies: { 'forja chats:list': [ok(1), ok(2), ok(3)] },
+    });
+    fleet.focus('forja');
+    const route = new RouteService(fleet);
+    fleet.mark('forja', syncOf('manual'));
+    expect(await route.execute('chats:list', {})).toStrictEqual(ok(1));
+    fleet.mark('forja', syncOf('unavailable'));
+    expect(await route.execute('chats:list', {})).toStrictEqual(ok(2));
+    fleet.mark('forja', syncOf('current'));
+    expect(await route.execute('chats:list', {})).toStrictEqual(ok(3));
+  });
+
+  test('[ROUTE-BUS-U06] what always goes to this machine still does, with a remote in focus held by its sync', async () => {
+    const fleet = new Fleet({
+      states: ok([HERE, FORJA]),
+      focused: ok('forja'),
+      replies: { 'local remotes:list': [ok({ remotes: [] })] },
+    });
+    fleet.mark('forja', syncOf('failed'));
+    expect(await new RouteService(fleet).execute('remotes:list', {})).toStrictEqual(
+      ok({ remotes: [] }),
+    );
+    expect(fleet.calls).toStrictEqual([['call', 'local', 'remotes:list', {}]]);
   });
 });

@@ -22,12 +22,14 @@ import { OpenService } from './modules/browser/services/open.service';
 import { PlaceService } from './modules/browser/services/place.service';
 import { SelectService as SelectTabService } from './modules/browser/services/select.service';
 import { StateService as BrowserStateService } from './modules/browser/services/state.service';
+import { AlignHandler } from './modules/remotes/handlers/align.handler';
 import { FocusHandler } from './modules/remotes/handlers/focus.handler';
 import { OverviewHandler } from './modules/remotes/handlers/overview.handler';
 import { ProbeHandler } from './modules/remotes/handlers/probe.handler';
 import { ProjectsHandler } from './modules/remotes/handlers/projects.handler';
 import { ReconnectHandler } from './modules/remotes/handlers/reconnect.handler';
 import { TrustHandler } from './modules/remotes/handlers/trust.handler';
+import { AlignService } from './modules/remotes/services/align.service';
 import { AnnounceService } from './modules/remotes/services/announce.service';
 import { FocusService } from './modules/remotes/services/focus.service';
 import { OverviewService } from './modules/remotes/services/overview.service';
@@ -135,8 +137,12 @@ function localHandlers(project: string): Handler[] {
  * em foco) e o túnel não existe, então testar um endereço, confiar numa chave e reconectar são
  * recusados; a lista de máquinas mostra só esta. As páginas são avisadas quando a conexão muda.
  */
-function machineHandlers(link: WebsocketAdapter, pages: WsAdapter): Handler[] {
-  const fleet = new LinksAdapter({ local: link, name: hostname() });
+function machineHandlers(link: WebsocketAdapter, pages: WsAdapter, project: string): Handler[] {
+  const fleet = new LinksAdapter({
+    local: link,
+    name: hostname(),
+    release: { version: codeVersion(project), development: true },
+  });
   const tunnel = new AbsentTunnelAdapter();
   const announce = new AnnounceService(pages);
   fleet.watch((change) => {
@@ -148,6 +154,7 @@ function machineHandlers(link: WebsocketAdapter, pages: WsAdapter): Handler[] {
     new TrustHandler(new TrustService(tunnel)),
     new FocusHandler(new FocusService(fleet)),
     new ReconnectHandler(new ReconnectService(fleet)),
+    new AlignHandler(new AlignService(fleet, new TimeoutAdapter())),
     new ProjectsHandler(new ProjectsService(fleet)),
   ];
 }
@@ -219,7 +226,7 @@ function serve(server: Host, env: WebEnv, project: string, token: string): void 
     }
     void pages.forward(channel, data);
   });
-  const local = [...localHandlers(project), ...machineHandlers(link, pages)];
+  const local = [...localHandlers(project), ...machineHandlers(link, pages, project)];
   const served = local.map((handler) => handler.contract.channel);
   const operations = Object.values(verboContracts)
     .flatMap((contract) => Object.values(contract))
