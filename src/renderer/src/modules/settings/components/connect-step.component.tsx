@@ -66,6 +66,16 @@ function Step({ state, connect }: { readonly state: Open; readonly connect: Conn
           <Spacer />
           <Link href={state.url}>{text.openAgain}</Link>
         </Stack>
+        {state.userCode !== undefined && (
+          <>
+            <Text size="small" tone="muted">
+              {text.enterCode}
+            </Text>
+            <Text mono size="heading">
+              {state.userCode}
+            </Text>
+          </>
+        )}
         {state.needsCode && (
           <Entry action={text.send} label={text.code} onSubmit={connect.sendCode} />
         )}
@@ -82,7 +92,8 @@ function Step({ state, connect }: { readonly state: Open; readonly connect: Conn
 
 /**
  * A conexão de uma conta, numa janela própria aberta ao lado das conexões: abrindo o login,
- * acompanhando-o no navegador (com o campo do código, se o provedor mostrar um), ou o erro.
+ * acompanhando-o no navegador (com o campo do código, se o provedor mostrar um, ou o código de uso
+ * único para digitar na página, num login por dispositivo), ou o erro.
  */
 export function ConnectStepComponent({
   connect,

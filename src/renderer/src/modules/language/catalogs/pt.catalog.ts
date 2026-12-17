@@ -75,6 +75,7 @@ export const ptCatalog: Texts = {
   openingLogin: 'Abrindo o login…',
   continueInBrowser: 'Continue no navegador',
   openAgain: 'Abrir de novo',
+  enterCode: 'Digite este código na página:',
   code: 'Código',
   send: 'Enviar',
   tryAgain: 'Tentar de novo',

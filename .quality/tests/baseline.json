@@ -15305,6 +15305,10 @@
       "spec": "src/renderer/src/modules/settings/hooks/use-connect.hook.business.unit.spec.ts",
       "assertions": 3
     },
+    "STCNTK-BUS-U17": {
+      "spec": "src/renderer/src/modules/settings/hooks/use-connect.hook.business.unit.spec.ts",
+      "assertions": 4
+    },
     "STCONK-BUS-U01": {
       "spec": "src/renderer/src/modules/settings/hooks/use-connections.hook.business.unit.spec.ts",
       "assertions": 3
@@ -15376,6 +15380,10 @@
     "STDLGC-BUS-U09": {
       "spec": "src/renderer/src/modules/settings/components/connect-step.component.business.unit.spec.tsx",
       "assertions": 1
+    },
+    "STDLGC-BUS-U10": {
+      "spec": "src/renderer/src/modules/settings/components/connect-step.component.business.unit.spec.tsx",
+      "assertions": 2
     },
     "STEE0-BUS-U01": {
       "spec": "src/server/modules/chats/services/steer.service.business.unit.spec.ts",
