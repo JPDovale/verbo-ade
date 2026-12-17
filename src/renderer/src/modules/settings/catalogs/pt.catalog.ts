@@ -71,7 +71,7 @@ export const ptCatalog: Wording = {
     testsHint: 'Quantas rodam juntas; as outras esperam na fila.',
     sandboxesHint: 'Quantos ficam no ar juntos; os outros esperam.',
     commandsHint: 'Os que casam com a fila de cada projeto.',
-    backgroundHint: 'Os que os agentes deixam rodando, somando todos os chats.',
+    backgroundHint: 'Quantos os agentes deixam rodando juntos.',
     none: 'Sem limite',
     loading: 'Carregando…',
   },
