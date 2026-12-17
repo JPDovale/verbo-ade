@@ -26,6 +26,8 @@ A arquitetura e as regras que a sustentam estão em [docs/qualidade.md](qualidad
 
 O Node do projeto é o do `.node-version`: o CI usa exatamente ele, porque algumas specs conferem mensagens de erro do próprio Node. Ao trocar de Node, troque o arquivo junto.
 
+As specs da categoria `browser` rodam num Chromium de verdade (o projeto `browser` do Vitest, pelo Playwright). Instale-o uma vez por máquina, depois do `pnpm install`, para o `pnpm check` e o `pnpm test` rodarem: `pnpm exec playwright install chromium` (num Linux sem as bibliotecas do navegador, com `--with-deps`). Sem ele, o gate `tests` falha com a mensagem do Playwright. O CI (`release.yml`) e a receita do sandbox (`.verbo/sandbox.yaml`) já o instalam.
+
 ```bash
 pnpm install      # instala dependências, compila tools/quality e liga os hooks do git
 pnpm dev          # roda em modo desenvolvimento (HMR)
