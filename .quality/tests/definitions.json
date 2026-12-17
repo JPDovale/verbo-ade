@@ -6967,6 +6967,15 @@
       },
       "level": "unit"
     },
+    "src/server/modules/transcription/repositories/heard.repository.ts": {
+      "code": "HEARD",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
     "src/server/modules/transcription/repositories/model.repository.ts": {
       "code": "MODE1",
       "categories": {
@@ -7030,8 +7039,26 @@
       },
       "level": "unit"
     },
+    "src/server/modules/transcription/services/listen.service.ts": {
+      "code": "LISTEN",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
     "src/server/modules/transcription/services/model.service.ts": {
       "code": "MODE2",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/server/modules/transcription/services/preload.service.ts": {
+      "code": "PRELOA",
       "categories": {
         "business": true,
         "validation": false,

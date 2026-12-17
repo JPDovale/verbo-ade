@@ -6,6 +6,7 @@ import { dispatch } from '../../../../shared/kernel/dispatch';
 import { ok } from '../../../../shared/kernel/result';
 import { FsAdapter } from '../../../shared/providers/documents/adapters/fs.adapter';
 import { ScriptedMock as ScriptedSpeech } from '../../../shared/providers/speech/mocks/scripted.mock';
+import { HeardRepository } from '../repositories/heard.repository';
 import { ModelRepository } from '../repositories/model.repository';
 import { RecordingsRepository } from '../repositories/recordings.repository';
 import { TranscribeService } from '../services/transcribe.service';
@@ -62,7 +63,12 @@ describe('TranscribeHandler (contract)', () => {
     expect(
       await dispatch(
         new TranscribeHandler(
-          new TranscribeService(w.recordings, w.model, new ScriptedSpeech(ok('olá, mundo'))),
+          new TranscribeService(
+            w.recordings,
+            w.model,
+            new ScriptedSpeech(ok('olá, mundo')),
+            new HeardRepository(),
+          ),
         ),
         { id: 'rec-t1' },
       ),

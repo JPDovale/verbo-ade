@@ -5,9 +5,12 @@ import { afterEach, describe, expect, test } from 'vitest';
 import { dispatch } from '../../../../shared/kernel/dispatch';
 import { ok } from '../../../../shared/kernel/result';
 import { FsAdapter } from '../../../shared/providers/documents/adapters/fs.adapter';
+import { ScriptedMock as ScriptedSpeech } from '../../../shared/providers/speech/mocks/scripted.mock';
+import { HeardRepository } from '../repositories/heard.repository';
 import { ModelRepository } from '../repositories/model.repository';
 import { RecordingsRepository } from '../repositories/recordings.repository';
 import { AppendService } from '../services/append.service';
+import { ListenService } from '../services/listen.service';
 import { AppendHandler } from './append.handler';
 
 const roots: string[] = [];
@@ -50,11 +53,19 @@ describe('AppendHandler (contract)', () => {
   test('[APPEND-CTR-U01] the answer is the one the contract says', async () => {
     const w = recorded(world());
     expect(
-      await dispatch(new AppendHandler(new AppendService(w.recordings)), {
-        id: 'rec-t1',
-        sequence: 1,
-        data: SILENCE,
-      }),
+      await dispatch(
+        new AppendHandler(
+          new AppendService(
+            w.recordings,
+            new ListenService(w.recordings, w.model, new HeardRepository(), new ScriptedSpeech()),
+          ),
+        ),
+        {
+          id: 'rec-t1',
+          sequence: 1,
+          data: SILENCE,
+        },
+      ),
     ).toStrictEqual(ok({ ...RECORDING, seconds: 0.000125 }));
   });
 });
