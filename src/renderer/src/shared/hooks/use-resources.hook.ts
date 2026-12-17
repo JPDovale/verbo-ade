@@ -18,7 +18,10 @@ export type Watch = {
 export interface Resource<T> {
   /** Lê o recurso; recebe o valor que já se tem (para ler só o que veio depois, com um cursor). */
   readonly load: (current: T | undefined) => Promise<T>;
-  /** Os eventos que fazem o recurso ser relido (a volta da conexão sempre faz). */
+  /**
+   * Os eventos que fazem o recurso ser relido (a volta da conexão sempre faz, e a desistência dela
+   * também: a leitura sem o servidor passa a falhar com um erro a mostrar).
+   */
   readonly watch: readonly Watch[];
   /** Se dois valores são o mesmo (sem mudança, ninguém redesenha); por padrão, o mesmo JSON. */
   readonly same?: (one: T, other: T) => boolean;
@@ -60,6 +63,19 @@ function sameJson(one: unknown, other: unknown): boolean {
   return one === other || JSON.stringify(one) === JSON.stringify(other);
 }
 
+/**
+ * A leitura do recurso; a que falha (inclusive a que lança antes de devolver a promise) fica com o
+ * valor que já se tinha. Lançar na hora não pode escapar: a leitura acabaria antes de começar, e a
+ * chave ficaria presa a uma leitura que já falhou.
+ */
+function loaded(entry: Entry): Promise<unknown> {
+  try {
+    return entry.resource.load(entry.value).catch(() => entry.value);
+  } catch {
+    return Promise.resolve(entry.value);
+  }
+}
+
 /** Lê o recurso de novo; uma leitura pedida no meio de outra vira mais uma, logo depois dela. */
 function refresh(entry: Entry): Promise<void> {
   if (entry.running) {
@@ -68,19 +84,23 @@ function refresh(entry: Entry): Promise<void> {
   }
   const same = entry.resource.same ?? sameJson;
   const run = async (): Promise<void> => {
-    do {
-      entry.again = false;
-      const next = await entry.resource.load(entry.value).catch(() => entry.value);
-      if (!entry.alive) return;
-      if (entry.value === undefined || next === undefined || !same(entry.value, next)) {
-        entry.value = next;
-        entry.listeners.forEach((listener) => listener());
-      }
-    } while (entry.again && entry.alive);
+    try {
+      do {
+        entry.again = false;
+        const next = await loaded(entry);
+        if (!entry.alive) return;
+        if (entry.value === undefined || next === undefined || !same(entry.value, next)) {
+          entry.value = next;
+          entry.listeners.forEach((listener) => listener());
+        }
+      } while (entry.again && entry.alive);
+    } finally {
+      // Na mesma passada em que o laço acaba: um `.finally` de fora rodaria uma volta depois, e um
+      // `reload` pedido nesse meio só marcaria `again` numa leitura que já acabou (e se perderia).
+      entry.running = undefined;
+    }
   };
-  entry.running = run().finally(() => {
-    entry.running = undefined;
-  });
+  entry.running = run();
   return entry.running;
 }
 
@@ -117,7 +137,11 @@ function attach(
     alive: true,
   };
   store.set(key, entry);
-  const watches: readonly Watch[] = [...resource.watch, { channel: hostEvents.restored.channel }];
+  const watches: readonly Watch[] = [
+    ...resource.watch,
+    { channel: hostEvents.restored.channel },
+    { channel: hostEvents.unreachable.channel },
+  ];
   for (const watch of watches) {
     const when = watch.when as ((data: unknown) => boolean) | undefined;
     entry.off.push(

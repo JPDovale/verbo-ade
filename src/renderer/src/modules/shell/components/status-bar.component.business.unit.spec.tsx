@@ -79,4 +79,48 @@ describe('StatusBarComponent', () => {
     expect(bar?.children[1]?.contains(limits)).toBe(true);
     expect(bar?.children[2]?.contains(machine)).toBe(true);
   });
+
+  test('[SHSTBC-BUS-U04] with remote machines given, the bar shows the usage of each one by name, from the machines themselves, and reads nothing apart', async () => {
+    document.documentElement.lang = 'en';
+    const calls: string[] = [];
+    window.verbo = bridgeOf(verboContracts, (channel) => {
+      calls.push(channel);
+      return Promise.resolve({ 'connections:usage': ok({ accounts: [] }) }[channel]);
+    });
+    const usage = { cpu: 40, cores: 4, memory: { used: 2 * 1024 ** 3, total: 8 * 1024 ** 3 } };
+    const server = { id: 'srv-1', name: 'notebook', version: '0.0.6', build: 'abc' };
+    const local = {
+      id: 'local',
+      name: 'notebook',
+      local: true,
+      address: null,
+      state: 'connected',
+      error: null,
+      server,
+    } as const;
+    const read = new Map([
+      ['local', usage],
+      ['fazenda', usage],
+    ]);
+    const { container } = render(
+      <StatusBarComponent
+        machines={{
+          status: 'ready',
+          list: [local, { ...local, id: 'fazenda', name: 'Fazenda', local: false }],
+          several: true,
+          focused: 'local',
+          gauges: { subscribe: () => () => {}, read: () => read },
+        }}
+      />,
+    );
+    await act(() => Promise.resolve());
+    const view = within(container);
+    expect(view.getByRole('button', { name: 'Usage of notebook' }).textContent).toBe(
+      'notebookCPU100%40%RAM8.0/8.0 GB2.0/8.0 GB',
+    );
+    expect(view.getByRole('button', { name: 'Usage of Fazenda' }).textContent).toBe(
+      'FazendaCPU100%40%RAM8.0/8.0 GB2.0/8.0 GB',
+    );
+    expect(calls.filter((channel) => channel === 'machine:usage')).toStrictEqual([]);
+  });
 });

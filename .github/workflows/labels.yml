@@ -1,0 +1,21 @@
+# Mantém os labels do repositório iguais aos de .github/labels.json. Roda quando o arquivo muda
+# na features ou na main, ou à mão.
+name: labels
+
+on:
+  push:
+    branches: [features, main]
+    paths: [.github/labels.json, .github/scripts/sync-labels.sh]
+  workflow_dispatch:
+
+permissions:
+  issues: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: .github/scripts/sync-labels.sh "$GITHUB_REPOSITORY"
+        env:
+          GH_TOKEN: ${{ github.token }}

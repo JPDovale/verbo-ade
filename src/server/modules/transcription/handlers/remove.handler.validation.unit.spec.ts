@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { afterEach, describe, expect, test } from 'vitest';
 import { dispatch } from '../../../../shared/kernel/dispatch';
 import { FsAdapter } from '../../../shared/providers/documents/adapters/fs.adapter';
+import { HeardRepository } from '../repositories/heard.repository';
 import { ModelRepository } from '../repositories/model.repository';
 import { RecordingsRepository } from '../repositories/recordings.repository';
 import { RemoveService } from '../services/remove.service';
@@ -28,7 +29,10 @@ function world() {
 describe('RemoveHandler (validation)', () => {
   test('[REMOVE-VAL-U01] refuses an input the contract does not take', async () => {
     const w = world();
-    const refused = await dispatch(new RemoveHandler(new RemoveService(w.recordings)), { id: '' });
+    const refused = await dispatch(
+      new RemoveHandler(new RemoveService(w.recordings, new HeardRepository())),
+      { id: '' },
+    );
     expect([refused.ok, !refused.ok && refused.error.code]).toStrictEqual([false, 'invalid-input']);
   });
 });

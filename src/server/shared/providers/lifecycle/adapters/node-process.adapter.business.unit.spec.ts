@@ -153,4 +153,28 @@ describe('NodeProcessAdapter', () => {
       value: { version: '2.0.0', build: '2.0.0-a72bbfd20c815', hostname: hostname() },
     });
   });
+
+  test('[NODEPR-BUS-U10] a headless server comes back headless: the plain Node, the script and the variable in the env', () => {
+    const runtime = { ...app('{}'), execPath: '/opt/verbo-ade-server/bin/node', headless: true };
+    expect(new NodeProcessAdapter(runtime).command()).toStrictEqual({
+      ok: true,
+      value: {
+        exec: '/opt/verbo-ade-server/bin/node',
+        args: [runtime.script, 'serve'],
+        env: { VERBO_SECRET: '/s', VERBO_HEADLESS: '1' },
+      },
+    });
+  });
+
+  test('[NODEPR-BUS-U11] a headless server has another build print than the server of the app, of the same code', () => {
+    const runtime = app('{"version":"1.2.3"}');
+    expect(new NodeProcessAdapter({ ...runtime, headless: true }).identity()).toStrictEqual({
+      ok: true,
+      value: { version: '1.2.3', build: '1.2.3-a72bbfd20c815-headless', hostname: hostname() },
+    });
+    expect(new NodeProcessAdapter({ ...runtime, headless: false }).identity()).toStrictEqual({
+      ok: true,
+      value: { version: '1.2.3', build: '1.2.3-a72bbfd20c815', hostname: hostname() },
+    });
+  });
 });

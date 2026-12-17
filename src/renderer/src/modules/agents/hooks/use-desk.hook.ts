@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useReducer, useRef, useState, type Dispatch } from 'react';
 import type { Chat } from '../../../../../shared/schemas/chat.schema';
 import { deskStored } from '../../../../../shared/schemas/desk.schema';
+import { LOCAL_MACHINE } from '../../../../../shared/schemas/remote.schema';
 import type { Scope } from '../../browser/hooks/use-tabs.hook';
 import type { Contexts } from '../../projects/hooks/use-contexts.hook';
 import { useMoved, type Moved } from '../../projects/hooks/use-moved.hook';
@@ -18,6 +19,14 @@ import { useTiles, type Tiles } from './use-tiles.hook';
 
 /** Onde a disposição das janelas de cada contexto fica guardada neste aparelho. */
 const KEY = 'verbo-ade.desks';
+
+/**
+ * A chave das mesas de uma máquina: cada uma guarda as suas (duas têm a Pessoal, e podem ter a mesma
+ * raiz e os mesmos ids de chat). A local fica na chave de sempre, para ninguém perder as janelas.
+ */
+function keyOf(machine: string): string {
+  return machine === LOCAL_MACHINE ? KEY : `${KEY}:${machine}`;
+}
 
 /** A mesa de um contexto aberta nesta sessão: montada (escondida, fora do atual), guarda o que tem. */
 export interface Parked {
@@ -74,8 +83,8 @@ function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
  * As mesas guardadas neste aparelho, cada uma lida à parte (com a versão do arquivo): uma que não se
  * lê (de uma versão sem migração, estragada) fica de fora, e as outras voltam. JSON quebrado é nada.
  */
-function remembered(): DesksState {
-  const saved = localStorage.getItem(KEY);
+function remembered(machine: string): DesksState {
+  const saved = localStorage.getItem(keyOf(machine));
   if (saved === null) return EMPTY;
   try {
     const raw: unknown = JSON.parse(saved);
@@ -186,10 +195,15 @@ function useVisited(key: string): readonly string[] {
 }
 
 /** Grava a disposição a cada mudança, e confere as mesas quando o que se sabe delas muda. */
-function useKept(state: DesksState, known: Known, dispatch: Dispatch<DesksAction>): void {
+function useKept(
+  state: DesksState,
+  known: Known,
+  dispatch: Dispatch<DesksAction>,
+  machine: string,
+): void {
   useEffect(() => {
-    localStorage.setItem(KEY, JSON.stringify(savedOf(state.desks)));
-  }, [state.desks]);
+    localStorage.setItem(keyOf(machine), JSON.stringify(savedOf(state.desks)));
+  }, [state.desks, machine]);
   const verdict = verdictOf(state, known);
   const settled = useRef<string | undefined>(undefined);
   useEffect(() => {
@@ -204,12 +218,13 @@ function useKept(state: DesksState, known: Known, dispatch: Dispatch<DesksAction
  * aparece, e abrir algo só abre nela o que é dela. Lê a disposição guardada neste aparelho ao nascer
  * e a grava a cada mudança; tira só o que se sabe que não existe mais (uma lista carregando ou que
  * falhou não tira nada); segue o contexto que vai para outro repositório; e, ao trocar de contexto,
- * desfaz as criações de agente e de sala do que sai.
+ * desfaz as criações de agente e de sala do que sai. As mesas são as da máquina dada (a em foco; sem
+ * ela, a local): a árvore de cada máquina monta com as suas.
  */
-export function useDesk(key: string, sources: DeskSources): Desk {
-  const [state, dispatch] = useReducer(desksReducer, undefined, remembered);
+export function useDesk(key: string, sources: DeskSources, machine = LOCAL_MACHINE): Desk {
+  const [state, dispatch] = useReducer(desksReducer, machine, remembered);
   const known = knownOf(sources);
-  useKept(state, known, dispatch);
+  useKept(state, known, dispatch, machine);
   useMoved(useCallback(({ from, to }: Moved) => dispatch({ type: 'move', from, to }), []));
   const previous = useRef(key);
   useEffect(() => {

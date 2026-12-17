@@ -1,11 +1,46 @@
 import { describe, expect, test } from 'vitest';
-import { decodePcm, encodePcm, pcmBytes, pcmSeconds, speechSegments, wavOf } from './pcm';
+import {
+  decodePcm,
+  encodePcm,
+  pcmBytes,
+  pcmSeconds,
+  speechCut,
+  speechSegments,
+  wavOf,
+} from './pcm';
 
 /** 40 s de voz a 16 kHz com um respiro de 0,1 s aos 20 s. */
 function speech(): Int16Array {
   const samples = new Int16Array(40 * 16_000).fill(1000);
   samples.fill(0, 320_000, 321_600);
   return samples;
+}
+
+/**
+ * 70 s de voz a 16 kHz em quatro trechos: um respiro de 0,1 s aos 20 s e outro de 0,2 s aos 40 s
+ * (o terceiro trecho, sem respiro, corta no começo da janela de 15 s a 25 s).
+ */
+function long(): Int16Array {
+  const samples = new Int16Array(70 * 16_000).fill(1000);
+  samples.fill(0, 320_000, 321_600);
+  samples.fill(0, 640_000, 643_200);
+  return samples;
+}
+
+/** O áudio em pedaços de 2 s em base64, como o microfone manda; o sexto leva um byte solto no fim. */
+function inPieces(samples: Int16Array): readonly string[] {
+  const all = Array.from({ length: samples.length / 32_000 }, (_, index) =>
+    encodePcm(samples.subarray(index * 32_000, (index + 1) * 32_000)),
+  );
+  return all.with(5, btoa(`${atob(encodePcm(samples.subarray(160_000, 192_000)))}\u0007`));
+}
+
+/** Os pedaços do áudio longo, como chegam ao servidor. */
+const PIECES = inPieces(long());
+
+/** As amostras que chegaram até o pedaço `count` (exclusive). */
+function heardUntil(count: number): Int16Array {
+  return decodePcm(PIECES.slice(0, count));
 }
 
 describe('pcm', () => {
@@ -41,6 +76,41 @@ describe('pcm', () => {
       'RIFF',
       'WAVEfmt ',
       'data',
+    ]);
+  });
+
+  test('[PCM-BUS-U07] no cut while the segment has up to 25 s, 25 s exactly included', () => {
+    expect([
+      speechCut(new Int16Array(24 * 16_000), 0, 16_000),
+      speechCut(new Int16Array(25 * 16_000), 0, 16_000),
+      speechCut(new Int16Array(35 * 16_000), 10 * 16_000, 16_000),
+    ]).toStrictEqual([undefined, undefined, undefined]);
+  });
+
+  test('[PCM-BUS-U08] one sample past 25 s cuts at the quietest moment between 15 s and 25 s', () => {
+    expect([
+      speechCut(speech().subarray(0, 25 * 16_000 + 1), 0, 16_000),
+      speechCut(speech(), 0, 16_000),
+    ]).toStrictEqual([320_800, 320_800]);
+  });
+
+  test('[PCM-BUS-U09] cutting piece by piece gives the samples and the segments of the whole audio', () => {
+    expect([
+      encodePcm(Int16Array.from(PIECES.flatMap((piece) => Array.from(decodePcm([piece]))))),
+      [
+        speechCut(heardUntil(12), 0, 16_000),
+        speechCut(heardUntil(13), 0, 16_000),
+        speechCut(heardUntil(22), 320_800, 16_000),
+        speechCut(heardUntil(23).subarray(320_800), 0, 16_000),
+        speechCut(heardUntil(32), 641_600, 16_000),
+        speechCut(heardUntil(33), 641_600, 16_000),
+        speechCut(heardUntil(35), 882_400, 16_000),
+      ],
+      speechSegments(decodePcm(PIECES), 16_000).map((part) => part.length),
+    ]).toStrictEqual([
+      encodePcm(long()),
+      [undefined, 320_800, undefined, 320_800, undefined, 882_400, undefined],
+      [320_800, 320_800, 240_800, 237_600],
     ]);
   });
 });

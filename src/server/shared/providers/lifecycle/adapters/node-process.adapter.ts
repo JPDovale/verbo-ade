@@ -12,6 +12,13 @@ const RESTART_CODE = 75;
 /** O tempo para a resposta do `host:restart` sair antes de o processo acabar. */
 const RESTART_DELAY_MS = 300;
 
+/**
+ * O que marca a impressão do código de um servidor sem interface. Ele sai do mesmo `server.js` do
+ * app, mas não é o mesmo servidor (não tem a transcrição): com outra impressão, um app instalado na
+ * mesma máquina vê um build que não é o dele e troca o serviço pelo seu, em vez de adotar este.
+ */
+const HEADLESS_MARK = '-headless';
+
 /** Onde e como o servidor está rodando (a montagem tira isso do processo e do ambiente). */
 export interface Runtime {
   /** O executável: o Node, ou o binário do Electron em modo Node. */
@@ -24,6 +31,11 @@ export interface Runtime {
   readonly electron: boolean;
   /** O AppImage de onde o app roda: o serviço o chama, e não o script, que muda a cada montagem. */
   readonly appImage: string | undefined;
+  /**
+   * Rodando sem interface (`VERBO_HEADLESS`): o serviço do sistema o sobe de novo do mesmo jeito, e
+   * a impressão do código dele não é a do servidor do app.
+   */
+  readonly headless?: boolean;
   /** O ambiente que o serviço do sistema precisa repassar (a pasta privada, por exemplo). */
   readonly env: Readonly<Record<string, string>>;
 }
@@ -48,7 +60,8 @@ export class NodeProcessAdapter extends LifecycleProvider {
         typeof manifest === 'object' && manifest !== null && 'version' in manifest
           ? String(manifest.version)
           : '0.0.0';
-      const build = buildPrint(version, readFileSync(this.runtime.script, 'utf8'));
+      const print = buildPrint(version, readFileSync(this.runtime.script, 'utf8'));
+      const build = this.runtime.headless ? `${print}${HEADLESS_MARK}` : print;
       this.known = { version, build, hostname: hostname() };
       return ok(this.known);
     } catch (error) {
@@ -58,7 +71,8 @@ export class NodeProcessAdapter extends LifecycleProvider {
 
   override command(): Result<Command, AppError> {
     const electron = this.runtime.electron ? { ELECTRON_RUN_AS_NODE: '1' } : {};
-    const env = { ...this.runtime.env, ...electron };
+    const headless = this.runtime.headless ? { VERBO_HEADLESS: '1' } : {};
+    const env = { ...this.runtime.env, ...electron, ...headless };
     if (this.runtime.appImage)
       return ok({ exec: this.runtime.appImage, args: appImageArgs('serve'), env });
     return ok({ exec: this.runtime.execPath, args: [this.runtime.script, 'serve'], env });

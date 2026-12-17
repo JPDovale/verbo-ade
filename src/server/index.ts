@@ -5,8 +5,10 @@ import { thrown } from '../shared/kernel/log';
 import { InstallService } from './modules/host/services/install.service';
 import { RefreshService } from './modules/host/services/refresh.service';
 import { UninstallService } from './modules/host/services/uninstall.service';
-import { readEnv, type Env } from './shared/config/env';
+import { isHeadless, readEnv, type Env } from './shared/config/env';
 import { PidFileAdapter } from './shared/providers/lock/adapters/pid-file.adapter';
+import { NetAdapter } from './shared/providers/relay/adapters/net.adapter';
+import { RelayProvider } from './shared/providers/relay/relay.provider';
 import { ServicesProvider } from './shared/providers/services/services.provider';
 import { agents } from './assembly/agents';
 import { approvals } from './assembly/approvals';
@@ -18,8 +20,9 @@ import { commands } from './assembly/commands';
 import { connections } from './assembly/connections';
 import { host } from './assembly/host';
 import { machine } from './assembly/machine';
-import { adoptLoginShell, folders } from './assembly/places';
+import { adoptLoginShell, folders, prepareFolders } from './assembly/places';
 import { projects } from './assembly/projects';
+import { remotes } from './assembly/remotes';
 import { rooms } from './assembly/rooms';
 import { relayContainers, sandboxes } from './assembly/sandboxes';
 import { settings } from './assembly/settings';
@@ -48,9 +51,10 @@ function holdLock(env: Env, needed: boolean): boolean {
 /**
  * A montagem do servidor: a fábrica de cada módulo, chamada uma vez, na ordem do grafo dos módulos
  * (quem depende vem depois de quem ele usa), recebendo o que os outros expõem. Os módulos voltam na
- * ordem em que os trabalhos deles sobem.
+ * ordem em que os trabalhos deles sobem. Sem interface nesta máquina (`headless`), a transcrição não
+ * é montada: ninguém grava voz nela, e o modelo de fala e o addon nativo dele nunca são carregados.
  */
-function assemble(base: Base) {
+function assemble(base: Base, headless: boolean) {
   const linked = connections(base);
   const known = agents(base, linked.exports);
   const owned = projects(base, known.exports, linked.exports);
@@ -107,19 +111,21 @@ function assemble(base: Base) {
     settings(base, known.exports, linked.exports),
     server,
     computer,
-    transcription(base),
+    remotes(base),
+    ...(headless ? [] : [transcription(base)]),
   ];
   return { modules, sandboxes: boxes.exports, host: server.exports };
 }
 
 /** O servidor: monta os módulos, atende os clientes no socket e sobe os trabalhos de fundo. */
 async function serve(env: Env): Promise<void> {
+  prepareFolders(env);
   holdLock(env, true);
   const base = foundations(env, say);
   survival.survive(process, base.log);
   // A impressão do código fica a de agora: depois de uma atualização, a interface vê a diferença.
   base.lifecycle.identity();
-  const assembled = assemble(base);
+  const assembled = assemble(base, isHeadless(env));
   await survival.reapOrphans(assembled.sandboxes.supervisor, base.log);
   survival.reapMounts(appMounts(env.APPIMAGE), base.log);
   const services = systemService(homedir());
@@ -155,6 +161,7 @@ function fatal(message: string, code = 1): never {
 function manageService(env: Env, command: 'install' | 'uninstall'): void {
   const services = systemService(homedir());
   if (services === null) fatal(`Sem serviço do sistema para ${process.platform}.`);
+  if (command === 'install') prepareFolders(env);
   const result =
     command === 'install'
       ? new InstallService(services, foundations(env, say).lifecycle).execute()
@@ -163,7 +170,26 @@ function manageService(env: Env, command: 'install' | 'uninstall'): void {
   say(`Serviço ${command === 'install' ? 'instalado' : 'removido'}: ${result.value}`);
 }
 
-/** A linha de comando: `serve` (o padrão), `install`, `uninstall` e `containers`. */
+/**
+ * A ponte de uma interface de outra máquina até este servidor (o `ssh` de lá roda este comando
+ * aqui): a entrada e a saída do processo ligadas ao socket local, e mais nada. Não toma o lock, não
+ * monta módulo nem abre o cofre, e no stdout só vão os bytes do servidor (os avisos, no stderr).
+ * Sai com 69 quando ninguém atende no socket e com 77 quando o socket não é deste usuário.
+ */
+async function pipe(env: Env): Promise<void> {
+  // O socket tem de ser de quem roda o `pipe` (no Windows, com pipe nomeado, não há dono a conferir).
+  const owner = process.getuid?.();
+  const relay = new NetAdapter({ input: process.stdin, output: process.stdout, owner });
+  const bridged = await relay.bridge(folders(env).socket);
+  if (bridged.ok) process.exit(0);
+  const untrusted = bridged.error.code === 'untrusted-socket';
+  fatal(
+    bridged.error.message,
+    untrusted ? RelayProvider.UNTRUSTED_EXIT_CODE : RelayProvider.UNAVAILABLE_EXIT_CODE,
+  );
+}
+
+/** A linha de comando: `serve` (o padrão), `install`, `uninstall`, `pipe` e `containers`. */
 function main(): void {
   // O launcher dos sandboxes: os argumentos vão inteiros ao docker (até os que terminam em .js).
   if (process.argv[2] === 'containers')
@@ -174,8 +200,9 @@ function main(): void {
   const [command = 'serve'] = args;
   if (command === 'serve') adoptLoginShell(say);
   if (command === 'serve') return void serve(env).catch(died);
+  if (command === 'pipe') return void pipe(env).catch(died);
   if (command === 'install' || command === 'uninstall') return manageService(env, command);
-  fatal(`Comando desconhecido: ${command}. Use serve, install ou uninstall.`);
+  fatal(`Comando desconhecido: ${command}. Use serve, install, uninstall ou pipe.`);
 }
 
 main();

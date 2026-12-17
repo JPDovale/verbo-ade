@@ -30,6 +30,8 @@ export interface Wording {
   readonly emptyHint: string;
   /** O cartão da hospedagem do código e a janela de conectar uma conta dela, pelo nome dela. */
   readonly hostHint: string;
+  /** Com máquinas remotas ligadas, de qual máquina é a página aberta (as que são da máquina em foco). */
+  readonly onMachine: (name: string) => string;
   readonly connectTo: (host: string) => string;
   readonly typeCode: (host: string) => string;
   readonly openHost: (host: string) => string;
@@ -115,6 +117,7 @@ export const enCatalog: Wording = {
   emptyHint:
     'Pick one from the list below, or add any server by its HTTP address or a local command.',
   hostHint: 'The account the agents use for pull requests, checks and issues.',
+  onMachine: (name) => `on ${name}`,
   connectTo: (host) => `Connect to ${host}`,
   typeCode: (host) => `Type this code on the ${host} page:`,
   openHost: (host) => `Open ${host}`,

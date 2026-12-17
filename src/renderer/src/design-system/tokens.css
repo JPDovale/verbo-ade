@@ -79,10 +79,11 @@
   /*
    * Os olhos dos agentes, em camadas que se cruzam sem se repetir juntas: cada agente tira da semente
    * dele uma variante de cada camada, cada variante com o próprio tempo e atraso, e nenhum par anda em
-   * sincronia. Trabalhando, o olhar fixa pontos, pausa e salta entre eles (eyes-gaze), as pálpebras
-   * apertam de leve quando ele se concentra (eyes-focus) e ele pisca (blink); perguntando, ele se
-   * inclina curioso para a pessoa, balança e dá pulinhos para chamá-la (eyes-curious), e pisca. Os
-   * keyframes só mexem em transform. O rosto em destaque flutua.
+   * sincronia. São os mesmos olhos ovais nos dois estados. Trabalhando, com a pálpebra de cima baixa
+   * (concentrado mesmo parado), o rosto inteiro estuda o trabalho: o olhar lê, para pensando e acha,
+   * a cabeça inclina e chega perto (eyes-study), as pálpebras apertam e soltam (eyes-focus) e ele
+   * pisca (blink); perguntando, ele se inclina curioso para a pessoa, balança e dá pulinhos para
+   * chamá-la (eyes-curious), e pisca. Os keyframes só mexem em transform. O rosto em destaque flutua.
    */
   --animate-float: float 3.2s ease-in-out infinite;
   --animate-blink-a: blink 4.6s ease-in-out -0.4s infinite;
@@ -90,32 +91,32 @@
   --animate-blink-c: blink 3.4s ease-in-out -1.3s infinite;
   --animate-blink-d: blink-twice 7.1s ease-in-out -3.7s infinite;
   /*
-   * O olhar e a curiosidade são o que mais se vê: cada keyframe tem cinco fases, com durações um
+   * O estudo e a curiosidade são o que mais se vê: cada keyframe tem cinco fases, com durações um
    * pouco diferentes (dois agentes no mesmo caminho se afastam com o tempo) e atrasos diferentes.
    */
-  --animate-eyes-gaze-a1: eyes-gaze-a 6s cubic-bezier(0.3, 0, 0.15, 1) -0.8s infinite;
-  --animate-eyes-gaze-a2: eyes-gaze-a 6.3s cubic-bezier(0.3, 0, 0.15, 1) -3.9s infinite;
-  --animate-eyes-gaze-a3: eyes-gaze-a 6.7s cubic-bezier(0.3, 0, 0.15, 1) -2.2s infinite;
-  --animate-eyes-gaze-a4: eyes-gaze-a 7.1s cubic-bezier(0.3, 0, 0.15, 1) -5.6s infinite;
-  --animate-eyes-gaze-a5: eyes-gaze-a 7.5s cubic-bezier(0.3, 0, 0.15, 1) -4.7s infinite;
-  --animate-eyes-gaze-b1: eyes-gaze-b 7.3s cubic-bezier(0.3, 0, 0.15, 1) -1.4s infinite;
-  --animate-eyes-gaze-b2: eyes-gaze-b 7.8s cubic-bezier(0.3, 0, 0.15, 1) -6.3s infinite;
-  --animate-eyes-gaze-b3: eyes-gaze-b 8.1s cubic-bezier(0.3, 0, 0.15, 1) -3.1s infinite;
-  --animate-eyes-gaze-b4: eyes-gaze-b 8.5s cubic-bezier(0.3, 0, 0.15, 1) -7.2s infinite;
-  --animate-eyes-gaze-b5: eyes-gaze-b 8.9s cubic-bezier(0.3, 0, 0.15, 1) -0.5s infinite;
-  --animate-eyes-gaze-c1: eyes-gaze-c 8.3s cubic-bezier(0.3, 0, 0.15, 1) -4.1s infinite;
-  --animate-eyes-gaze-c2: eyes-gaze-c 8.7s cubic-bezier(0.3, 0, 0.15, 1) -7.8s infinite;
-  --animate-eyes-gaze-c3: eyes-gaze-c 9.1s cubic-bezier(0.3, 0, 0.15, 1) -1.9s infinite;
-  --animate-eyes-gaze-c4: eyes-gaze-c 9.5s cubic-bezier(0.3, 0, 0.15, 1) -5.3s infinite;
-  --animate-eyes-gaze-c5: eyes-gaze-c 9.9s cubic-bezier(0.3, 0, 0.15, 1) -8.6s infinite;
-  --animate-eyes-gaze-d1: eyes-gaze-d 9.7s cubic-bezier(0.3, 0, 0.15, 1) -2.8s infinite;
-  --animate-eyes-gaze-d2: eyes-gaze-d 10.1s cubic-bezier(0.3, 0, 0.15, 1) -6.9s infinite;
-  --animate-eyes-gaze-d3: eyes-gaze-d 10.6s cubic-bezier(0.3, 0, 0.15, 1) -0.3s infinite;
-  --animate-eyes-gaze-d4: eyes-gaze-d 11s cubic-bezier(0.3, 0, 0.15, 1) -9.2s infinite;
-  --animate-eyes-gaze-d5: eyes-gaze-d 11.4s cubic-bezier(0.3, 0, 0.15, 1) -4.4s infinite;
-  --animate-eyes-focus-a: eyes-focus-a 4.9s ease-in-out -3.1s infinite;
-  --animate-eyes-focus-b: eyes-focus-b 6.1s ease-in-out -0.7s infinite;
-  --animate-eyes-focus-c: eyes-focus-c 7.3s ease-in-out -5.2s infinite;
+  --animate-eyes-study-a1: eyes-study-a 9.4s cubic-bezier(0.3, 0, 0.15, 1) -2.1s infinite;
+  --animate-eyes-study-a2: eyes-study-a 9.8s cubic-bezier(0.3, 0, 0.15, 1) -6.4s infinite;
+  --animate-eyes-study-a3: eyes-study-a 10.3s cubic-bezier(0.3, 0, 0.15, 1) -0.7s infinite;
+  --animate-eyes-study-a4: eyes-study-a 10.7s cubic-bezier(0.3, 0, 0.15, 1) -8.2s infinite;
+  --animate-eyes-study-a5: eyes-study-a 11.2s cubic-bezier(0.3, 0, 0.15, 1) -4.6s infinite;
+  --animate-eyes-study-b1: eyes-study-b 10.1s cubic-bezier(0.3, 0, 0.15, 1) -5.3s infinite;
+  --animate-eyes-study-b2: eyes-study-b 10.6s cubic-bezier(0.3, 0, 0.15, 1) -1.2s infinite;
+  --animate-eyes-study-b3: eyes-study-b 11s cubic-bezier(0.3, 0, 0.15, 1) -8.8s infinite;
+  --animate-eyes-study-b4: eyes-study-b 11.5s cubic-bezier(0.3, 0, 0.15, 1) -3.4s infinite;
+  --animate-eyes-study-b5: eyes-study-b 11.9s cubic-bezier(0.3, 0, 0.15, 1) -10.1s infinite;
+  --animate-eyes-study-c1: eyes-study-c 10.9s cubic-bezier(0.3, 0, 0.15, 1) -7.6s infinite;
+  --animate-eyes-study-c2: eyes-study-c 11.3s cubic-bezier(0.3, 0, 0.15, 1) -2.9s infinite;
+  --animate-eyes-study-c3: eyes-study-c 11.8s cubic-bezier(0.3, 0, 0.15, 1) -10.4s infinite;
+  --animate-eyes-study-c4: eyes-study-c 12.2s cubic-bezier(0.3, 0, 0.15, 1) -5.7s infinite;
+  --animate-eyes-study-c5: eyes-study-c 12.7s cubic-bezier(0.3, 0, 0.15, 1) -0.4s infinite;
+  --animate-eyes-study-d1: eyes-study-d 11.6s cubic-bezier(0.3, 0, 0.15, 1) -9.3s infinite;
+  --animate-eyes-study-d2: eyes-study-d 12.1s cubic-bezier(0.3, 0, 0.15, 1) -3.8s infinite;
+  --animate-eyes-study-d3: eyes-study-d 12.5s cubic-bezier(0.3, 0, 0.15, 1) -6.6s infinite;
+  --animate-eyes-study-d4: eyes-study-d 13s cubic-bezier(0.3, 0, 0.15, 1) -11.2s infinite;
+  --animate-eyes-study-d5: eyes-study-d 13.4s cubic-bezier(0.3, 0, 0.15, 1) -1.9s infinite;
+  --animate-eyes-focus-a: eyes-focus-a 5.3s ease-in-out -3.1s infinite;
+  --animate-eyes-focus-b: eyes-focus-b 6.7s ease-in-out -0.7s infinite;
+  --animate-eyes-focus-c: eyes-focus-c 8.1s ease-in-out -5.2s infinite;
   --animate-eyes-curious-a1: eyes-curious-a 4.1s ease-in-out -0.6s infinite;
   --animate-eyes-curious-a2: eyes-curious-a 4.3s ease-in-out -2.9s infinite;
   --animate-eyes-curious-a3: eyes-curious-a 4.6s ease-in-out -1.7s infinite;
@@ -133,192 +134,322 @@
   --animate-eyes-curious-c5: eyes-curious-c 7.1s ease-in-out -0.2s infinite;
 
   /*
-   * O olhar: cada bloco é uma fixação (a chegada e a saída, com a pausa entre elas); a curva do bloco
-   * vale para a sacada que sai dele (rápida e assentando, às vezes passando um tico, ou devagar de
-   * volta ao centro). Até 2 para os lados e 1,2 para cima e para baixo, na caixa de 28.
+   * Trabalhando, o rosto inteiro: cada bloco é uma fixação (a chegada e a saída, com a pausa entre
+   * elas), e a curva do bloco vale para o que sai dele (a sacada rápida e assentando, devagar quando
+   * ele vai pensar ou volta ao repouso, passando um tico quando acha). Cada jeito tem uma leitura
+   * (passos curtos para um lado e a volta de uma vez), uma pausa pensativa (o olhar sobe para um lado
+   * e fica, a cabeça de lado) e um "achei" (um pulinho ou o rosto que avança e assente). O olhar vai
+   * até 1,8 para os lados e 1,2 para cima e para baixo, na caixa de 28; a cabeça inclina até 4 graus
+   * e chega até 1,05 mais perto.
    */
-  @keyframes eyes-gaze-a {
+  @keyframes eyes-study-a {
     0%,
-    17%,
-    91.5%,
+    6%,
+    95%,
     100% {
-      transform: translate(0, 0);
+      transform: translate(0, 0) rotate(0deg) scale(1, 1);
     }
-    20%,
-    38% {
-      transform: translate(-1.8px, 0.2px);
-      animation-timing-function: cubic-bezier(0.35, 0, 0.2, 1.1);
+    8%,
+    13% {
+      transform: translate(-1.7px, 0.5px) rotate(-1deg) scale(1, 1);
     }
-    41.5%,
-    56% {
-      transform: translate(1.6px, 0.9px);
+    14%,
+    18% {
+      transform: translate(-0.9px, 0.5px) rotate(-1deg) scale(1, 1);
     }
-    59%,
-    70% {
-      transform: translate(-1.8px, 0.2px);
+    19%,
+    23% {
+      transform: translate(-0.1px, 0.5px) rotate(-1deg) scale(1, 1);
     }
-    73%,
-    88% {
-      transform: translate(0.5px, -1px);
-      animation-timing-function: cubic-bezier(0.45, 0.05, 0.25, 1);
-    }
-  }
-
-  @keyframes eyes-gaze-b {
-    0%,
-    12%,
-    87%,
-    100% {
-      transform: translate(0, 0);
-    }
-    14.5%,
+    24%,
     28% {
-      transform: translate(1.7px, -0.3px);
+      transform: translate(0.7px, 0.5px) rotate(-1deg) scale(1, 1);
     }
-    30.5%,
-    42% {
-      transform: translate(-1.4px, 1px);
-      animation-timing-function: cubic-bezier(0.25, 0, 0.1, 1);
-    }
-    44%,
-    55% {
-      transform: translate(-0.6px, 0.8px);
-    }
-    57.5%,
-    70% {
-      transform: translate(-1.6px, -1px);
-      animation-timing-function: cubic-bezier(0.35, 0, 0.2, 1.1);
-    }
-    72.5%,
-    84% {
-      transform: translate(1.7px, -0.3px);
-      animation-timing-function: cubic-bezier(0.45, 0.05, 0.25, 1);
-    }
-  }
-
-  @keyframes eyes-gaze-c {
-    0%,
-    16%,
-    82.5%,
-    100% {
-      transform: translate(0, 0);
-    }
-    18%,
-    36% {
-      transform: translate(1.4px, -1px);
-    }
-    38.5%,
-    52% {
-      transform: translate(-1.8px, 0.4px);
-      animation-timing-function: cubic-bezier(0.35, 0, 0.2, 1.1);
-    }
-    54%,
-    63% {
-      transform: translate(0.2px, 1px);
-    }
-    65%,
-    80% {
-      transform: translate(-1.8px, 0.4px);
-      animation-timing-function: cubic-bezier(0.45, 0.05, 0.25, 1);
-    }
-  }
-
-  @keyframes eyes-gaze-d {
-    0%,
-    10%,
-    90%,
-    100% {
-      transform: translate(0, 0);
-    }
-    12%,
-    24% {
-      transform: translate(1.6px, 0.7px);
-      animation-timing-function: cubic-bezier(0.25, 0, 0.1, 1);
-    }
-    25.5%,
+    29%,
     33% {
-      transform: translate(1.1px, -0.6px);
+      transform: translate(1.5px, 0.5px) rotate(-1deg) scale(1, 1);
     }
     35%,
+    39% {
+      transform: translate(-1.7px, 1px) rotate(-1deg) scale(1, 1);
+    }
+    40%,
+    44% {
+      transform: translate(-0.8px, 1px) rotate(-1deg) scale(1, 1);
+    }
+    45%,
     49% {
-      transform: translate(-1.8px, -0.2px);
-      animation-timing-function: cubic-bezier(0.35, 0, 0.2, 1.1);
+      transform: translate(0.1px, 1px) rotate(-1deg) scale(1, 1);
     }
-    51%,
-    58% {
-      transform: translate(1.6px, 0.7px);
+    50%,
+    53% {
+      transform: translate(1px, 1px) rotate(-1deg) scale(1, 1);
+      animation-timing-function: ease-in-out;
     }
-    60%,
+    59%,
+    72% {
+      transform: translate(1.4px, -1.1px) rotate(3.5deg) scale(1.02, 1.02);
+      animation-timing-function: cubic-bezier(0.3, 0, 0.2, 1.3);
+    }
+    75% {
+      transform: translate(0.2px, -0.3px) rotate(0deg) scale(1.05, 1.05);
+    }
+    77% {
+      transform: translate(0.2px, -1px) rotate(0deg) scale(0.98, 1.07);
+    }
+    79% {
+      transform: translate(0.2px, -0.2px) rotate(0deg) scale(1.07, 0.99);
+    }
+    81%,
+    88% {
+      transform: translate(0.2px, -0.3px) rotate(0deg) scale(1.05, 1.05);
+      animation-timing-function: ease-in-out;
+    }
+  }
+
+  @keyframes eyes-study-b {
+    0%,
+    4%,
+    96%,
+    100% {
+      transform: translate(0, 0) rotate(0deg) scale(1, 1);
+      animation-timing-function: ease-in-out;
+    }
+    10%,
+    24% {
+      transform: translate(-1.3px, -1.1px) rotate(-3.5deg) scale(1, 1);
+    }
+    26%,
+    33% {
+      transform: translate(0.6px, 0.8px) rotate(-1deg) scale(1.03, 1.03);
+    }
+    35%,
+    41% {
+      transform: translate(1.7px, 0.2px) rotate(-1deg) scale(1.03, 1.03);
+    }
+    43%,
+    46.5% {
+      transform: translate(-1.6px, 0.9px) rotate(0deg) scale(1.03, 1.03);
+    }
+    47.5%,
+    51% {
+      transform: translate(-0.8px, 0.9px) rotate(0deg) scale(1.03, 1.03);
+    }
+    52%,
+    55.5% {
+      transform: translate(0, 0.9px) rotate(0deg) scale(1.03, 1.03);
+    }
+    56.5%,
+    60% {
+      transform: translate(0.8px, 0.9px) rotate(0deg) scale(1.03, 1.03);
+    }
+    61%,
+    64% {
+      transform: translate(1.6px, 0.9px) rotate(0deg) scale(1.03, 1.03);
+      animation-timing-function: cubic-bezier(0.3, 0, 0.2, 1.3);
+    }
+    66.5%,
+    72% {
+      transform: translate(0, -0.3px) rotate(0deg) scale(1.05, 1.05);
+    }
     74% {
-      transform: translate(-0.9px, 1px);
+      transform: translate(0, 0.5px) rotate(0deg) scale(1.05, 1.05);
     }
     76%,
-    88% {
-      transform: translate(0.3px, -1.1px);
-      animation-timing-function: cubic-bezier(0.45, 0.05, 0.25, 1);
+    78% {
+      transform: translate(0, -0.3px) rotate(0deg) scale(1.05, 1.05);
+    }
+    81%,
+    89% {
+      transform: translate(-1.2px, 0.7px) rotate(2deg) scale(1.02, 1.02);
+      animation-timing-function: ease-in-out;
+    }
+  }
+
+  @keyframes eyes-study-c {
+    0%,
+    4%,
+    94%,
+    100% {
+      transform: translate(0, 0) rotate(0deg) scale(1, 1);
+      animation-timing-function: ease-in-out;
+    }
+    7%,
+    11% {
+      transform: translate(-1.6px, 0.4px) rotate(2.5deg) scale(1.02, 1.02);
+    }
+    12%,
+    15.5% {
+      transform: translate(-0.7px, 0.4px) rotate(2.5deg) scale(1.02, 1.02);
+    }
+    16.5%,
+    20% {
+      transform: translate(0.2px, 0.4px) rotate(2.5deg) scale(1.02, 1.02);
+    }
+    21%,
+    24.5% {
+      transform: translate(1.1px, 0.4px) rotate(2.5deg) scale(1.02, 1.02);
+    }
+    26.5%,
+    30% {
+      transform: translate(-1.6px, 1px) rotate(2.5deg) scale(1.02, 1.02);
+    }
+    31%,
+    34.5% {
+      transform: translate(-0.6px, 1px) rotate(2.5deg) scale(1.02, 1.02);
+    }
+    35.5%,
+    39% {
+      transform: translate(0.4px, 1px) rotate(2.5deg) scale(1.02, 1.02);
+    }
+    41%,
+    47% {
+      transform: translate(1.8px, -0.6px) rotate(1deg) scale(1, 1);
+    }
+    49% {
+      transform: translate(0, -0.3px) rotate(0deg) scale(1.04, 1.04);
+    }
+    51% {
+      transform: translate(0, -1.1px) rotate(0deg) scale(0.97, 1.07);
+    }
+    53% {
+      transform: translate(0, -0.2px) rotate(0deg) scale(1.06, 0.98);
+    }
+    55%,
+    60% {
+      transform: translate(0, -0.3px) rotate(0deg) scale(1.04, 1.04);
+      animation-timing-function: ease-in-out;
+    }
+    66%,
+    82% {
+      transform: translate(1.2px, -1.2px) rotate(4deg) scale(1, 1);
+    }
+    84%,
+    90% {
+      transform: translate(-1px, 0.8px) rotate(1deg) scale(1, 1);
+      animation-timing-function: ease-in-out;
+    }
+  }
+
+  @keyframes eyes-study-d {
+    0%,
+    8%,
+    92%,
+    100% {
+      transform: translate(0, 0) rotate(0deg) scale(1, 1);
+    }
+    10%,
+    20% {
+      transform: translate(1.5px, 0.6px) rotate(0deg) scale(1.03, 1.03);
+    }
+    22%,
+    28% {
+      transform: translate(-0.8px, 0.9px) rotate(0deg) scale(1.03, 1.03);
+      animation-timing-function: ease-in-out;
+    }
+    34%,
+    48% {
+      transform: translate(-1.4px, -1.1px) rotate(-3.5deg) scale(1, 1);
+    }
+    50%,
+    53.5% {
+      transform: translate(-1.7px, 0.6px) rotate(-1deg) scale(1.02, 1.02);
+    }
+    54.5%,
+    58% {
+      transform: translate(-0.9px, 0.6px) rotate(-1deg) scale(1.02, 1.02);
+    }
+    59%,
+    62.5% {
+      transform: translate(-0.1px, 0.6px) rotate(-1deg) scale(1.02, 1.02);
+    }
+    63.5%,
+    67% {
+      transform: translate(0.7px, 0.6px) rotate(-1deg) scale(1.02, 1.02);
+    }
+    68%,
+    71% {
+      transform: translate(1.5px, 0.6px) rotate(-1deg) scale(1.02, 1.02);
+      animation-timing-function: cubic-bezier(0.3, 0, 0.2, 1.3);
+    }
+    73.5% {
+      transform: translate(0.3px, -0.3px) rotate(0deg) scale(1.05, 1.05);
+    }
+    75.5% {
+      transform: translate(0.3px, 0.4px) rotate(0deg) scale(1.05, 1.05);
+    }
+    77.5%,
+    86% {
+      transform: translate(0.3px, -0.2px) rotate(0deg) scale(1.05, 1.05);
+      animation-timing-function: ease-in-out;
     }
   }
 
   /*
-   * A concentração: as pálpebras apertam devagar e soltam; em duas variantes, depois, um squash e um
-   * stretch curtos (dentro de 8%), como quem pega o fio de novo.
+   * A concentração: as pálpebras apertam devagar e soltam (até 0,76 de altura, além da pálpebra que
+   * já desce na pose de repouso); em duas variantes, depois, um squash e um stretch curtos (dentro de
+   * 7%), como quem pega o fio de novo, e numa delas a pálpebra treme de leve enquanto aperta.
    */
   @keyframes eyes-focus-a {
     0%,
-    24%,
-    78%,
+    26%,
+    76%,
     100% {
       transform: scale(1, 1);
     }
     40%,
     62% {
-      transform: scale(1.02, 0.82);
+      transform: scale(1.03, 0.8);
     }
   }
 
   @keyframes eyes-focus-b {
     0%,
-    18%,
-    62%,
-    74%,
+    14%,
+    58%,
+    72%,
     86%,
     100% {
       transform: scale(1, 1);
     }
-    30%,
-    52% {
-      transform: scale(1.03, 0.84);
+    26%,
+    48% {
+      transform: scale(1.03, 0.82);
     }
-    77% {
-      transform: scale(1.07, 0.93);
+    76% {
+      transform: scale(1.07, 0.92);
     }
-    81% {
+    80% {
       transform: scale(0.95, 1.06);
     }
   }
 
   @keyframes eyes-focus-c {
     0%,
-    10%,
+    8%,
+    30%,
+    40%,
     74%,
     84%,
-    95%,
+    94%,
     100% {
       transform: scale(1, 1);
     }
-    20%,
-    34% {
+    16%,
+    24% {
       transform: scale(1.02, 0.86);
     }
-    42% {
-      transform: scale(1, 0.94);
+    48%,
+    54%,
+    60%,
+    66% {
+      transform: scale(1.04, 0.76);
     }
-    50%,
-    64% {
-      transform: scale(1.04, 0.8);
+    57% {
+      transform: scale(1.04, 0.82);
     }
     87% {
-      transform: scale(1.06, 0.94);
+      transform: scale(1.06, 0.93);
     }
     91% {
       transform: scale(0.96, 1.05);

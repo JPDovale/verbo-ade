@@ -1,3 +1,4 @@
+import type { RemoteState } from '../../../../../shared/schemas/remote.schema';
 import type { Language } from '../../../../../shared/schemas/settings.schema';
 import type { StarColor } from '../../../../../shared/schemas/star.schema';
 
@@ -37,7 +38,10 @@ export interface Texts {
   readonly transcription: string;
   /** A página das novidades: o que mudou em cada versão do app. */
   readonly changelog: string;
-  /** A página dos servidores (o desta máquina e os remotos) e das máquinas pareadas. */
+  /** A página das máquinas: esta e as remotas, cada uma com o servidor do Verbo rodando nela. */
+  readonly machines: string;
+  /** Como a interface está com uma máquina, numa palavra (o ponto de estado dela na faixa e na barra). */
+  readonly machineStates: Readonly<Record<RemoteState, string>>;
   readonly theme: string;
   readonly themeHint: string;
   readonly font: string;
@@ -181,6 +185,17 @@ export const enCatalog: Texts = {
   appearance: 'Appearance',
   transcription: 'Transcription',
   changelog: "What's new",
+  machines: 'Machines',
+  machineStates: {
+    connected: 'Connected',
+    connecting: 'Connecting',
+    offline: 'No answer',
+    untrusted: 'Key not checked',
+    unauthorized: 'Access denied',
+    missing: 'Server not installed',
+    stopped: 'Server stopped',
+    incompatible: 'Incompatible version',
+  },
   theme: 'Theme',
   themeHint: 'The colours of the whole app.',
   font: 'Font',

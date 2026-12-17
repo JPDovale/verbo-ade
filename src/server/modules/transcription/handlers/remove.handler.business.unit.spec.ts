@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { afterEach, describe, expect, test } from 'vitest';
 import { ok } from '../../../../shared/kernel/result';
 import { FsAdapter } from '../../../shared/providers/documents/adapters/fs.adapter';
+import { HeardRepository } from '../repositories/heard.repository';
 import { ModelRepository } from '../repositories/model.repository';
 import { RecordingsRepository } from '../repositories/recordings.repository';
 import { RemoveService } from '../services/remove.service';
@@ -48,7 +49,7 @@ function recorded<W extends ReturnType<typeof world>>(w: W): W {
 describe('RemoveHandler (business)', () => {
   test('[REMOVE-BUS-U01] deletes the audio and the text', async () => {
     const w = recorded(world());
-    const handler = new RemoveHandler(new RemoveService(w.recordings));
+    const handler = new RemoveHandler(new RemoveService(w.recordings, new HeardRepository()));
     expect([await handler.handle({ id: 'rec-t1' }), w.recordings.list()]).toStrictEqual([
       ok({ id: 'rec-t1' }),
       ok([]),

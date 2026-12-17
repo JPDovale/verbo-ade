@@ -31,6 +31,7 @@ export const ptCatalog: Wording = {
   emptyHint:
     'Escolha um da lista abaixo, ou adicione qualquer servidor pelo endereço HTTP ou por um comando local.',
   hostHint: 'A conta que os agentes usam para pull requests, checks e issues.',
+  onMachine: (name) => `em ${name}`,
   connectTo: (host) => `Conectar ao ${host}`,
   typeCode: (host) => `Digite este código na página do ${host}:`,
   openHost: (host) => `Abrir o ${host}`,

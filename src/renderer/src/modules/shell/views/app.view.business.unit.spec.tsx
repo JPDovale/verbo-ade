@@ -1,7 +1,11 @@
-import { act, fireEvent, render, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, waitFor, within } from '@testing-library/react';
 import { describe, expect, test } from 'vitest';
 import { verboContracts } from '../../../../../shared/bridge/verbo.bridge';
+import { hostEvents } from '../../../../../shared/contracts/host.contract';
+import { projectsContract } from '../../../../../shared/contracts/projects.contract';
+import { remotesContract, remotesEvents } from '../../../../../shared/contracts/remotes.contract';
 import { bridgeOf } from '../../../../../shared/kernel/bridge';
+import { Bus } from '../../../../../shared/kernel/bus';
 import { fail, ok } from '../../../../../shared/kernel/result';
 import { AppView } from './app.view';
 import { ScriptedMock } from '../../../../../server/shared/providers/harness/mocks/scripted.mock';
@@ -125,6 +129,118 @@ function windowsOf(container: HTMLElement): (string | null)[] {
 function statusOf(id: string, status: string) {
   return { id, status, busy: false, blocked: null, lastAt: '2026-11-27T09:00:00.000Z' };
 }
+
+const GB = 1024 ** 3;
+const USAGE = { cpu: 40, cores: 4, memory: { used: 2 * GB, total: 8 * GB } };
+const SERVER = { id: 'srv-1', name: 'notebook', version: '0.0.6', build: 'abc' };
+
+/** Esta máquina e uma remota conectada, como o processo principal as diz. */
+const HERE = {
+  id: 'local',
+  name: 'notebook',
+  local: true,
+  address: null,
+  state: 'connected',
+  error: null,
+  server: SERVER,
+  usage: USAGE,
+  focused: true,
+} as const;
+const FARM = {
+  ...HERE,
+  id: 'fazenda',
+  name: 'Fazenda',
+  local: false,
+  address: 'ana@fazenda',
+  focused: false,
+} as const;
+
+const API = { path: '/srv/api', name: 'API', person: 'ana' };
+
+/** O que cada máquina responde: a local tem a loja e um chat; a fazenda, a API e outro chat. */
+const WORLDS: Record<string, Record<string, unknown>> = {
+  local: {
+    'projects:list': ok({ projects: [{ path: SHOP, name: 'Loja', person: 'ana' }], invalid: [] }),
+    'chats:list': ok({ chats: [chatOf('um', 'Chat daqui')], invalid: [] }),
+    'sandboxes:recipe': ok({ text: 'version: 1\n', suggested: '' }),
+  },
+  fazenda: {
+    'projects:list': ok({ projects: [API], invalid: [] }),
+    'chats:list': ok({ chats: [chatOf('um', 'Chat de lá', '/srv/api')], invalid: [] }),
+    'sandboxes:recipe': ok({ text: 'version: 1\n', suggested: '' }),
+    'projects:add': ok(API),
+  },
+};
+
+/** As pastas da fazenda, pelo caminho pedido (sem ele, a pasta pessoal de lá). */
+const FOLDERS: Record<string, unknown> = {
+  '': ok({
+    path: '/home/ana',
+    parent: '/home',
+    folders: [{ name: 'api', path: '/home/ana/api', repository: true }],
+    truncated: false,
+  }),
+  '/home/ana/api': ok({
+    path: '/home/ana/api',
+    parent: '/home/ana',
+    folders: [],
+    truncated: false,
+  }),
+};
+
+/**
+ * A ponte com várias máquinas: o processo principal diz as máquinas (trocáveis em `world`, cada uma
+ * com o foco que ele guarda), as chamadas dos outros contratos respondem o que é da em foco (e a
+ * troca empurra `host:restored`), e os projetos de cada uma vêm sem trocar o foco. Começa sem nenhum
+ * app na tela: os dos casos de antes dividiriam com este os recursos já lidos, e o que é de uma
+ * máquina não sairia da memória na troca.
+ */
+function fleetOf(machines: readonly Readonly<Record<string, unknown>>[]) {
+  cleanup();
+  localStorage.clear();
+  const calls: Call[] = [];
+  const bus = new Bus();
+  const world = { machines };
+  const main = { focused: 'local' };
+  const own: Record<string, (input: unknown) => unknown> = {
+    'remotes:overview': () =>
+      ok({
+        machines: world.machines.map((machine) => ({
+          ...machine,
+          focused: machine['id'] === main.focused,
+        })),
+      }),
+    'remotes:focus': (input) => {
+      main.focused = remotesContract.focus.input.parse(input).machine;
+      bus.emit(hostEvents.restored.channel, {});
+      return ok({ machine: main.focused });
+    },
+    'remotes:reconnect': (input) => ok(remotesContract.reconnect.input.parse(input)),
+    'remotes:projects': (input) =>
+      WORLDS[remotesContract.projects.input.parse(input).machine]?.['projects:list'],
+    'projects:browse': (input) => FOLDERS[projectsContract.browse.input.parse(input).path ?? ''],
+  };
+  window.verbo = bridgeOf(
+    verboContracts,
+    ScriptedMock.answering((channel, input) => {
+      calls.push({ channel, input });
+      return Promise.resolve(
+        own[channel]?.(input) ??
+          { ...HARNESSES, ...QUIET, ...answers, ...WORLDS[main.focused] }[channel],
+      );
+    }),
+    bus.subscribe,
+  );
+  return { calls, bus, world };
+}
+
+/** A ponte com as máquinas dadas, e só as chamadas anotadas. */
+function fleetAnswering(machines: readonly Readonly<Record<string, unknown>>[]): Call[] {
+  return fleetOf(machines).calls;
+}
+
+/** A fazenda sem responder, como o processo principal a diz. */
+const FARM_DOWN = { ...FARM, state: 'offline', error: 'ssh: timed out', usage: null } as const;
 
 describe('AppView', () => {
   test('[SHAPPV-BUS-U10] with a project chosen next to the brand, the activity bar gives its windows, with no metrics', async () => {
@@ -436,5 +552,201 @@ describe('AppView', () => {
     ).toBe(view.getByTitle('Loja'));
     expect(view.getByTitle('Personal').querySelector('svg[role="img"]')).toBe(null);
     expect(view.queryByRole('img', { name: 'Finished, unread' })).toBe(null);
+  });
+
+  test('[SHAPPV-BUS-U17] pressing a tab of another machine takes the whole work off the screen, tells the main process, and only then mounts it again from that machine, on that context: nothing of one leaks to the other', async () => {
+    const calls = fleetAnswering([HERE, FARM]);
+    const { container } = render(<AppView />);
+    const view = within(container);
+    await view.findByText('Chat daqui');
+    const tab = await view.findByTitle('API');
+    expect(
+      view.getAllByTitle('Personal').map((one) => one.getAttribute('aria-current')),
+    ).toStrictEqual(['page', null]);
+    const before = calls.length;
+    fireEvent.click(tab);
+    expect(view.queryByRole('group', { name: 'Contexts' })).toBe(null);
+    expect(view.queryByText('Chat daqui')).toBe(null);
+    await view.findByText('Chat de lá');
+    await waitFor(() => expect(view.getByTitle('API').getAttribute('aria-current')).toBe('page'));
+    expect(view.queryByText('Chat daqui')).toBe(null);
+    const after = calls.slice(before).map((call) => call.channel);
+    expect(calls.slice(before).find((call) => call.channel === 'remotes:focus')).toStrictEqual({
+      channel: 'remotes:focus',
+      input: { machine: 'fazenda' },
+    });
+    expect(after.indexOf('remotes:focus') < after.indexOf('projects:list')).toBe(true);
+    expect(after.indexOf('remotes:focus') < after.indexOf('chats:list')).toBe(true);
+    expect(localStorage.getItem('verbo-ade.machine')).toBe('fazenda');
+    expect(localStorage.getItem('verbo-ade.place:fazenda')).toBe('/srv/api');
+    expect(localStorage.getItem('verbo-ade.place')).toBe('');
+    expect((await view.findByTitle('Loja')).getAttribute('aria-current')).toBe(null);
+    fireEvent.click(view.getByTitle('Loja'));
+    await waitFor(() => expect(view.getByTitle('Loja').getAttribute('aria-current')).toBe('page'));
+    expect(view.queryByText('Chat de lá')).toBe(null);
+    expect(localStorage.getItem('verbo-ade.machine')).toBe('local');
+    expect(localStorage.getItem('verbo-ade.place')).toBe(SHOP);
+    expect(localStorage.getItem('verbo-ade.place:fazenda')).toBe('/srv/api');
+  });
+
+  test('[SHAPPV-BUS-U18] the + of a remote machine goes to it and asks the folder of the project in the picker of the app, which browses the folders there, never in the system dialog', async () => {
+    const calls = fleetAnswering([HERE, FARM]);
+    const { container } = render(<AppView />);
+    const view = within(container);
+    fireEvent.click(await view.findByRole('button', { name: 'New context on Fazenda' }));
+    fireEvent.click(await view.findByRole('button', { name: 'api' }));
+    await view.findByDisplayValue('/home/ana/api');
+    expect(windowsOf(container).at(-1)).toBe('New context');
+    fireEvent.click(view.getByText('Open this folder'));
+    await waitFor(() => expect(windowsOf(container).includes('New context')).toBe(false));
+    expect(calls.filter((call) => call.channel === 'projects:add')).toStrictEqual([
+      { channel: 'projects:add', input: { path: '/home/ana/api' } },
+    ]);
+    expect(calls.filter((call) => call.channel === 'window:folder')).toStrictEqual([]);
+    expect(
+      calls.filter((call) => call.channel === 'projects:browse').map((call) => call.input),
+    ).toStrictEqual([{ path: null }, { path: '/home/ana/api' }]);
+  });
+
+  test('[SHAPPV-BUS-U19] pressing a tab of a machine with no connection leads to the machines in Settings, where what is missing shows, without changing the focus', async () => {
+    const calls = fleetAnswering([
+      HERE,
+      { ...FARM, state: 'unauthorized', error: 'Permission denied (publickey).', usage: null },
+    ]);
+    const { container } = render(<AppView />);
+    const view = within(container);
+    await view.findByText('Chat daqui');
+    fireEvent.click((await view.findAllByTitle('Personal'))[1] ?? container);
+    await waitFor(() => expect(windowsOf(container)).toStrictEqual(['Machines']));
+    expect(view.getByText('Permission denied (publickey).').tagName).toBe('P');
+    expect(view.getByRole('button', { name: 'Reconnect' }).tagName).toBe('BUTTON');
+    expect(
+      calls.filter((call) => call.channel === 'remotes:focus').map((call) => call.input),
+    ).toStrictEqual([{ machine: 'local' }]);
+    expect(
+      view.getAllByTitle('Personal').map((one) => one.getAttribute('aria-current')),
+    ).toStrictEqual(['page', null]);
+  });
+
+  test('[SHAPPV-BUS-U20] with remote machines the status bar shows the usage of every machine, always, from one reading for all; with only this one, the app is as it has always been', async () => {
+    const calls = fleetAnswering([HERE, FARM]);
+    const fleet = render(<AppView />);
+    expect(
+      (await within(fleet.container).findByRole('button', { name: 'Usage of Fazenda' }))
+        .textContent,
+    ).toBe('FazendaCPU100%40%RAM8.0/8.0 GB2.0/8.0 GB');
+    expect(
+      within(fleet.container).getByRole('button', { name: 'Usage of notebook' }).textContent,
+    ).toBe('notebookCPU100%40%RAM8.0/8.0 GB2.0/8.0 GB');
+    expect(calls.filter((call) => call.channel === 'machine:usage')).toStrictEqual([]);
+    fleet.unmount();
+    fleetAnswering([HERE]);
+    const alone = render(<AppView />);
+    const view = within(alone.container);
+    expect((await view.findByRole('button', { name: 'Machine usage' })).textContent).toBe(
+      'CPU100%40%RAM8.0/8.0 GB2.0/8.0 GB',
+    );
+    await view.findByTitle('Loja');
+    expect(
+      Array.from(view.getByRole('group', { name: 'Contexts' }).children, (part) => part.tagName),
+    ).toStrictEqual(['DIV', 'DIV', 'BUTTON']);
+  });
+
+  test('[SHAPPV-BUS-U21] with the machine in focus out of reach, a notice takes the place of its windows, saying which machine, the state and what ssh said; nothing of it is read meanwhile, reconnecting asks the main process, and when it is back its work mounts again', async () => {
+    const main = fleetOf([HERE, FARM]);
+    const { container } = render(<AppView />);
+    const view = within(container);
+    fireEvent.click(await view.findByTitle('API'));
+    await view.findByText('Chat de lá');
+    const before = main.calls.length;
+    main.world.machines = [HERE, FARM_DOWN];
+    act(() => main.bus.emit(remotesEvents.changed.channel, {}));
+    expect((await view.findByText('No connection to Fazenda')).tagName).toBe('P');
+    expect(view.queryByText('Chat de lá')).toBe(null);
+    expect(windowsOf(container)).toStrictEqual(['Fazenda']);
+    expect(view.getByText('No answer', { selector: 'span' }).tagName).toBe('SPAN');
+    expect(view.getByText('ssh: timed out').className).toBe('text-xs text-faint font-mono');
+    expect(view.getByRole('button', { name: 'Usage of Fazenda' }).textContent).toBe(
+      'No answerFazenda',
+    );
+    fireEvent.click(view.getByText('Reconnect'));
+    await waitFor(() =>
+      expect(main.calls.filter((call) => call.channel === 'remotes:reconnect')).toStrictEqual([
+        { channel: 'remotes:reconnect', input: { machine: 'fazenda' } },
+      ]),
+    );
+    const read = main.calls.slice(before).map((call) => call.channel);
+    expect(read.includes('projects:list')).toBe(false);
+    expect(read.includes('chats:list')).toBe(false);
+    main.world.machines = [HERE, FARM];
+    act(() => main.bus.emit(remotesEvents.changed.channel, {}));
+    await view.findByText('Chat de lá');
+    expect(view.queryByText('No connection to Fazenda')).toBe(null);
+    expect(localStorage.getItem('verbo-ade.machine')).toBe('fazenda');
+  });
+
+  test('[SHAPPV-BUS-U22] from the notice, going back lands on this machine, and the shortcut lands on it with the machines open in Settings, where the one out of reach shows what to do', async () => {
+    const main = fleetOf([HERE, FARM]);
+    const { container } = render(<AppView />);
+    const view = within(container);
+    fireEvent.click(await view.findByTitle('API'));
+    await view.findByText('Chat de lá');
+    main.world.machines = [HERE, FARM_DOWN];
+    act(() => main.bus.emit(remotesEvents.changed.channel, {}));
+    fireEvent.click(await view.findByText('Back to this machine'));
+    await view.findByText('Chat daqui');
+    expect(view.queryByText('No connection to Fazenda')).toBe(null);
+    expect(localStorage.getItem('verbo-ade.machine')).toBe('local');
+    main.world.machines = [HERE, FARM];
+    act(() => main.bus.emit(remotesEvents.changed.channel, {}));
+    fireEvent.click(await view.findByTitle('API'));
+    await view.findByText('Chat de lá');
+    main.world.machines = [HERE, FARM_DOWN];
+    act(() => main.bus.emit(remotesEvents.changed.channel, {}));
+    fireEvent.click(await view.findByText('Open Settings → Machines'));
+    await waitFor(() => expect(windowsOf(container)).toStrictEqual(['Machines']));
+    expect(
+      (
+        await view.findByText(
+          'The machine did not answer. It is tried again on its own; check the network and the address.',
+        )
+      ).tagName,
+    ).toBe('P');
+    expect(view.getByRole('button', { name: 'Settings' }).getAttribute('aria-pressed')).toBe(
+      'true',
+    );
+    expect(localStorage.getItem('verbo-ade.machine')).toBe('local');
+    expect(
+      main.calls.filter((call) => call.channel === 'remotes:focus').map((call) => call.input),
+    ).toStrictEqual([
+      { machine: 'local' },
+      { machine: 'fazenda' },
+      { machine: 'local' },
+      { machine: 'fazenda' },
+      { machine: 'local' },
+    ]);
+  });
+
+  test('[SHAPPV-BUS-U23] opening with the remembered remote out of reach, the app stays on this machine with no notice and does not forget it; once the person chose something here, the remote connecting does not pull them out', async () => {
+    const main = fleetOf([HERE, FARM_DOWN]);
+    localStorage.setItem('verbo-ade.machine', 'fazenda');
+    const { container } = render(<AppView />);
+    const view = within(container);
+    await view.findByText('Chat daqui');
+    expect(view.queryByText('No connection to Fazenda')).toBe(null);
+    expect(localStorage.getItem('verbo-ade.machine')).toBe('fazenda');
+    expect(
+      view.getAllByTitle('Personal').map((tab) => tab.getAttribute('aria-current')),
+    ).toStrictEqual(['page', null]);
+    fireEvent.pointerDown(view.getByText('Chat daqui'));
+    main.world.machines = [HERE, FARM];
+    act(() => main.bus.emit(remotesEvents.changed.channel, {}));
+    await view.findByTitle('API');
+    await act(() => Promise.resolve());
+    expect(view.getByText('Chat daqui').tagName).toBe('SPAN');
+    expect(
+      main.calls.filter((call) => call.channel === 'remotes:focus').map((call) => call.input),
+    ).toStrictEqual([{ machine: 'local' }]);
+    expect(localStorage.getItem('verbo-ade.machine')).toBe('local');
   });
 });

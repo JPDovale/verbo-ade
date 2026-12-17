@@ -106,4 +106,65 @@ describe('MachineComponent', () => {
       '<span class="inline-block shrink-0 text-right whitespace-nowrap text-xs text-muted tabular-nums"><span aria-hidden="true" class="invisible block h-0 overflow-hidden">100%</span>38%</span>',
     );
   });
+
+  test('[SHMCHC-BUS-U08] with a name, the button carries the short name before the meters and says whose usage it is; the one in focus stands out, and the details open with the whole name and the dot of the connection', () => {
+    document.documentElement.lang = 'en';
+    const machine = { name: 'Fazenda de build', state: 'connected', error: null } as const;
+    const { container, rerender } = render(
+      <MachineComponent machine={{ ...machine, focused: true }} usage={calm} />,
+    );
+    const view = within(container);
+    const button = view.getByRole('button', { name: 'Usage of Fazenda de build' });
+    expect(button.textContent).toBe('Fazenda de …CPU100%25%RAM32.0/32.0 GB12.0/32.0 GB');
+    expect(within(button).getByText('Fazenda de …').className).toBe(
+      'min-w-0 truncate text-xs text-text',
+    );
+    fireEvent.click(button);
+    expect(view.getByText('Fazenda de build').getAttribute('title')).toBe('Fazenda de build');
+    expect(view.getByRole('img', { name: 'Connected' }).getAttribute('class')).toBe(
+      'size-2 shrink-0 fill-current text-positive',
+    );
+    expect(view.getByText('8 cores').className).toBe('text-xs text-faint');
+    rerender(<MachineComponent machine={{ ...machine, focused: false }} usage={calm} />);
+    expect(within(button).getByText('Fazenda de …').className).toBe(
+      'min-w-0 truncate text-xs text-faint',
+    );
+  });
+
+  test('[SHMCHC-BUS-U09] a named machine with no connection shows its name with the dot of the state instead of the meters, and the details say the state and what ssh said', () => {
+    document.documentElement.lang = 'pt';
+    const { container } = render(
+      <MachineComponent
+        machine={{
+          name: 'Nuvem',
+          state: 'unauthorized',
+          error: 'Permission denied (publickey).',
+          focused: false,
+        }}
+        usage={null}
+      />,
+    );
+    const view = within(container);
+    const button = view.getByRole('button', { name: 'Uso de Nuvem' });
+    expect(button.textContent).toBe('Acesso negadoNuvem');
+    expect(button.querySelectorAll('rect')).toHaveLength(0);
+    fireEvent.click(button);
+    expect(view.getByText('Acesso negado', { selector: 'p' }).className).toBe('text-xs text-muted');
+    expect(view.getByText('Permission denied (publickey).').className).toBe('text-xs text-faint');
+    document.documentElement.lang = 'en';
+  });
+
+  test('[SHMCHC-BUS-U10] a connected machine whose usage did not read says so; bare, only the details show, with no button', () => {
+    document.documentElement.lang = 'en';
+    const machine = { name: 'Porão', state: 'connected', error: null, focused: false } as const;
+    const unread = render(<MachineComponent bare machine={machine} usage={null} />);
+    expect(within(unread.container).queryByRole('button')).toBe(null);
+    expect(within(unread.container).getByText('No usage reading now.').className).toBe(
+      'text-xs text-muted',
+    );
+    const read = render(<MachineComponent bare machine={machine} usage={loaded} />);
+    expect(within(read.container).queryByRole('button')).toBe(null);
+    expect(within(read.container).getByText('1 core').className).toBe('text-xs text-faint');
+    expect(within(read.container).getByText('Porão').tagName).toBe('SPAN');
+  });
 });

@@ -1,10 +1,13 @@
 import { useState, type ReactElement, type ReactNode } from 'react';
 import { AsciiArt } from '../../../design-system/primitives/ascii-art.primitive';
-import { Layout } from '../../../design-system/primitives/layout.primitive';
+import { Bar } from '../../../design-system/primitives/bar.primitive';
 import { Wallpaper } from '../../../design-system/primitives/wallpaper.primitive';
+import { LOCAL_MACHINE } from '../../../../../shared/schemas/remote.schema';
+import { Layout } from '../../../design-system/primitives/layout.primitive';
+import { Spacer } from '../../../design-system/primitives/spacer.primitive';
 import { PanelComponent as AgentsPanel } from '../../agents/components/panel.component';
 import { RunningComponent } from '../../agents/components/running.component';
-import { usePreferences } from '../../appearance/hooks/use-preferences.hook';
+import { usePreferences, type PreferencesState } from '../../appearance/hooks/use-preferences.hook';
 import type { ChatsSlot } from '../../agents/hooks/use-chat-tiles.hook';
 import { useDesk } from '../../agents/hooks/use-desk.hook';
 import { useTools, type Tool } from '../../agents/hooks/use-tools.hook';
@@ -19,8 +22,13 @@ import { useOpener, type Target } from '../../chats/hooks/use-opener.hook';
 import { useStatus, type Status } from '../../chats/hooks/use-status.hook';
 import { useTask } from '../../chats/hooks/use-task.hook';
 import type { Chat } from '../../../../../shared/schemas/chat.schema';
+import { DownComponent } from '../../machines/components/down.component';
+import { useFleet, type Fleet } from '../../machines/hooks/use-fleet.hook';
 import { ContextsComponent } from '../../projects/components/contexts.component';
+import { PickerComponent } from '../../projects/components/picker.component';
 import { useContexts, type Contexts } from '../../projects/hooks/use-contexts.hook';
+import { usePicker } from '../../projects/hooks/use-picker.hook';
+import { usePicking, type Picking } from '../../projects/hooks/use-picking.hook';
 import { usePlace } from '../../projects/hooks/use-place.hook';
 import { PanelComponent as SettingsPanel } from '../../settings/components/panel.component';
 import {
@@ -29,6 +37,7 @@ import {
   type Section,
 } from '../components/activity-bar.component';
 import { BootComponent } from '../components/boot.component';
+import { MachinesComponent } from '../components/machines.component';
 import { StatusBarComponent } from '../components/status-bar.component';
 import { TitleBarComponent } from '../components/title-bar.component';
 
@@ -152,23 +161,42 @@ function useChatsSlot(desk: ReturnType<typeof useDesk>, connect: () => void): Ch
   };
 }
 
+interface WorkProps {
+  /** As máquinas desta interface; a em foco é a desta árvore. */
+  readonly machines: Fleet;
+  readonly appearance: PreferencesState;
+  /** A barra lateral está recolhida (vale para todas as máquinas: é do aparelho). */
+  readonly collapsed: boolean;
+  readonly onToggle: () => void;
+}
+
 /**
  * O contexto escolhido, as mesas de janelas de cada contexto (a do escolhido aparece) e a faixa de
- * contextos da barra de título, com o sinal de cada um.
+ * contextos da barra de título, com o sinal de cada um e, com máquinas remotas, um grupo por máquina.
  */
-function useWorkplace(): {
+function useWorkplace(
+  machines: Fleet,
+  onManage: () => void,
+): {
   readonly place: ReturnType<typeof usePlace>;
   readonly desk: ReturnType<typeof useDesk>;
   readonly strip: ReactNode;
 } {
-  const place = usePlace();
+  const machine = machines.focused ?? LOCAL_MACHINE;
+  const { entry } = machines;
+  // Chegar pedindo as Configurações não é assunto do lugar: ele começa no contexto guardado.
+  const place = usePlace({ machine, entry: entry?.kind === 'manage' ? undefined : entry });
   const contexts = useContexts(place);
   const library = useChats();
-  const desk = useDesk(place.key, {
-    contexts,
-    chats: library.state.status === 'ready' ? library.state.chats : undefined,
-    sandboxes: place.sandboxes,
-  });
+  const desk = useDesk(
+    place.key,
+    {
+      contexts,
+      chats: library.state.status === 'ready' ? library.state.chats : undefined,
+      sandboxes: place.sandboxes,
+    },
+    machine,
+  );
   const markOf = useMarks(contexts);
   return {
     place,
@@ -177,28 +205,91 @@ function useWorkplace(): {
       <ContextsComponent
         browsing={desk.browsing}
         contexts={contexts}
+        machines={machines}
         markOf={markOf}
+        onManage={onManage}
         place={place}
       />
     ),
   };
 }
 
+/** O pedido de abrir as Configurações na página das máquinas. */
+interface Asked {
+  readonly page: 'machines';
+}
+
 /**
- * O app: a aparência (com o fundo atrás de tudo, que o vidro das janelas deixa ver), a barra de
- * título (com a faixa de contextos ao lado da marca) e a barra de atividades direto no fundo da
- * janela, e a seção escolhida em quadros flutuantes que ocupam o resto (a barra lateral, que pode ser
- * recolhida, e as janelas): a de trabalho (os chats, os agentes e as salas, juntos) ou as
- * Configurações. Cada aba da faixa é um contexto (a pasta pessoal ou um projeto aberto), com a sua
- * mesa de janelas: a barra lateral mostra só os chats dele; a barra de atividades, as janelas dele; e
- * nada de outro contexto abre na mesa dele. Na primeira abertura neste aparelho, até o servidor dizer
- * a aparência, a seção fica no esboço (as outras já começam na aparência guardada).
+ * A seção à mostra e, nas Configurações, a página pedida de fora (a das máquinas). Quem chega pedindo
+ * as máquinas (`managing`: o atalho do aviso de uma máquina sem conexão) já começa nelas.
  */
-export function AppView(): ReactElement {
-  const [section, setSection] = useState<Section>('agents');
-  const [collapsed, setCollapsed] = useState(false);
-  const appearance = usePreferences();
-  const { place, desk, strip } = useWorkplace();
+function useSection(managing: boolean): {
+  readonly section: Section;
+  readonly asked: Asked | undefined;
+  readonly setSection: (section: Section) => void;
+  readonly manage: () => void;
+} {
+  const [section, setSection] = useState<Section>(managing ? 'settings' : 'agents');
+  const [asked, setAsked] = useState<Asked | undefined>(() =>
+    managing ? { page: 'machines' } : undefined,
+  );
+  return {
+    section,
+    asked,
+    setSection,
+    // Um objeto novo a cada pedido: o painel já aberto em outra página vai para a das máquinas.
+    manage: () => {
+      setAsked({ page: 'machines' });
+      setSection('settings');
+    },
+  };
+}
+
+/**
+ * O seletor de pastas do app, enquanto há um pedido de pasta em aberto: numa janela ao lado das do
+ * palco, com largura própria (as outras encolhem para ela caber), dizendo de qual máquina são as
+ * pastas (a em foco).
+ */
+function Picker({
+  picking,
+  machines,
+}: {
+  readonly picking: Picking;
+  readonly machines: Fleet;
+}): ReactElement | null {
+  if (picking.request === undefined) return null;
+  const here = machines.list.find((machine) => machine.id === machines.focused)?.name ?? '';
+  return (
+    <Layout variant="beside">
+      <PickerComponent
+        machine={here}
+        onCancel={picking.cancel}
+        onChoose={picking.choose}
+        title={picking.request.title}
+      />
+    </Layout>
+  );
+}
+
+/**
+ * O trabalho numa máquina: a barra de título (com a faixa de contextos ao lado da marca) e a barra
+ * de atividades direto no fundo da janela, e a seção escolhida em quadros flutuantes que ocupam o
+ * resto (a barra lateral, que pode ser recolhida, e as janelas): a de trabalho (os chats, os agentes
+ * e as salas, juntos) ou as Configurações. Cada aba da faixa é um contexto (a pasta pessoal ou um
+ * projeto aberto), com a sua mesa de janelas: a barra lateral mostra só os chats dele; a barra de
+ * atividades, as janelas dele; e nada de outro contexto abre na mesa dele. Enquanto o servidor não
+ * diz a aparência, a seção fica no esboço. Com um pedido de pasta em aberto (a máquina é remota), o
+ * seletor de pastas do app abre numa janela ao lado.
+ */
+function Frame({
+  machines,
+  appearance,
+  collapsed,
+  onToggle,
+  picking,
+}: WorkProps & { readonly picking: Picking }): ReactElement {
+  const { section, asked, setSection, manage } = useSection(machines.entry?.kind === 'manage');
+  const { place, desk, strip } = useWorkplace(machines, manage);
   // Sair da seção desfaz as criações abertas: o rascunho delas não sobrevive a ela.
   const select = (next: Section): void => {
     if (next !== 'agents')
@@ -217,7 +308,7 @@ export function AppView(): ReactElement {
   const tools = activityOf(useTools(place.group, desk.tiles), desk, section === 'agents', work);
   const chats = useChatsSlot(desk, connect);
   return (
-    <Layout variant="window">
+    <>
       <TitleBarComponent contexts={strip} />
       <Layout variant="workspace">
         <ActivityBarComponent
@@ -227,7 +318,7 @@ export function AppView(): ReactElement {
           onBrowse={() => reveal('browser')}
           collapsed={collapsed}
           onSelect={select}
-          onToggle={() => setCollapsed(!collapsed)}
+          onToggle={onToggle}
           section={section}
           tools={tools}
         />
@@ -243,11 +334,17 @@ export function AppView(): ReactElement {
             />
           )}
           {appearance.settled && section === 'settings' && (
-            <SettingsPanel appearance={appearance} collapsed={collapsed} />
+            <SettingsPanel
+              appearance={appearance}
+              collapsed={collapsed}
+              machines={machines}
+              open={asked}
+            />
           )}
+          <Picker machines={machines} picking={picking} />
         </Layout>
       </Layout>
-      <StatusBarComponent>
+      <StatusBarComponent machines={machines}>
         <RunningComponent
           chats={chats}
           group={place.group}
@@ -257,6 +354,117 @@ export function AppView(): ReactElement {
           }}
         />
       </StatusBarComponent>
+    </>
+  );
+}
+
+/**
+ * A parte de trabalho do app, a de uma máquina só: a casca a monta com `key` na máquina em foco, e
+ * tudo aqui dentro (o contexto escolhido, os chats, as mesas de janelas, os recursos lidos) nasce de
+ * novo quando o foco troca, sem nada da máquina de antes. Com uma máquina remota, a pasta de um
+ * projeto é pedida no seletor do próprio app (o diálogo do sistema só enxerga este aparelho): quem
+ * pede lá embaixo o acha pelo `Provider`, e a janela dele abre ao lado.
+ */
+function Work(props: WorkProps): ReactElement {
+  const picking = usePicking();
+  const { Provider } = usePicker();
+  const remote = (props.machines.focused ?? LOCAL_MACHINE) !== LOCAL_MACHINE;
+  return (
+    <Provider value={remote ? picking.ask : undefined}>
+      <Frame {...props} picking={picking} />
+    </Provider>
+  );
+}
+
+/**
+ * A moldura sem o trabalho de nenhuma máquina: a barra de título (com a faixa dada, se há uma), o
+ * lugar da barra de atividades, o que vai no palco e, na barra de status, só o uso das máquinas (os
+ * limites e as contas são da máquina em foco, que não está sendo lida).
+ */
+function Bare({
+  machines,
+  strip,
+  children,
+}: {
+  readonly machines: Fleet;
+  readonly strip?: ReactNode;
+  readonly children: ReactNode;
+}): ReactElement {
+  return (
+    <>
+      <TitleBarComponent contexts={strip} />
+      <Layout variant="workspace">
+        {/* O lugar da barra de atividades: o que vai no palco fica onde a seção vai estar. */}
+        <Bar orientation="vertical">{null}</Bar>
+        <Layout variant="stage">{children}</Layout>
+      </Layout>
+      <Bar orientation="status">
+        <Spacer />
+        <MachinesComponent machines={machines} />
+      </Bar>
+    </>
+  );
+}
+
+/**
+ * O que o app mostra dentro da casca. Enquanto o foco troca, só a moldura com o esboço da seção. Com
+ * a máquina em foco sem conexão, a moldura com a faixa (as abas das outras máquinas levam a elas) e,
+ * no lugar das janelas, o aviso com as saídas: nada dela é lido, e ninguém fica vendo a árvore
+ * carregar e falhar. Senão, o trabalho na máquina em foco, com `key` nela.
+ */
+function Stage({ machines, appearance, collapsed, onToggle }: WorkProps): ReactElement {
+  const { focused } = machines;
+  const manage = (): void => machines.focus(LOCAL_MACHINE, { kind: 'manage' });
+  if (focused === undefined)
+    return (
+      <Bare machines={machines}>
+        <BootComponent collapsed={collapsed} />
+      </Bare>
+    );
+  const machine = machines.list.find((one) => one.id === focused);
+  if (machine !== undefined && !machine.local && machine.state !== 'connected')
+    return (
+      <Bare machines={machines} strip={<ContextsComponent machines={machines} onManage={manage} />}>
+        <DownComponent
+          machine={machine}
+          onChanged={machines.reload}
+          onHome={() => machines.focus(LOCAL_MACHINE)}
+          onManage={manage}
+        />
+      </Bare>
+    );
+  return (
+    <Work
+      appearance={appearance}
+      collapsed={collapsed}
+      key={focused}
+      machines={machines}
+      onToggle={onToggle}
+    />
+  );
+}
+
+/**
+ * O app: a casca e, dentro dela, o trabalho na máquina em foco. A casca é o que é deste aparelho: a
+ * aparência (com o fundo atrás de tudo, que o vidro das janelas deixa ver), a barra lateral recolhida
+ * ou não, e as máquinas (a local e as remotas) com a em foco. O trabalho (`Work`: a barra de
+ * título com a faixa de contextos, a barra de atividades, a seção escolhida e a barra de status) é de
+ * uma máquina só, e monta com `key` nela: ao trocar de máquina, tudo desmonta e nasce de novo, para o
+ * que é de uma nunca aparecer na outra. Entre uma e outra (o processo principal ainda trocando o
+ * foco), e enquanto a máquina em foco está sem conexão, fica só a moldura (`Stage`).
+ */
+export function AppView(): ReactElement {
+  const [collapsed, setCollapsed] = useState(false);
+  const appearance = usePreferences();
+  const machines = useFleet();
+  return (
+    <Layout variant="window">
+      <Stage
+        appearance={appearance}
+        collapsed={collapsed}
+        machines={machines}
+        onToggle={() => setCollapsed(!collapsed)}
+      />
       {appearance.backdrop === 'ascii' && <AsciiArt />}
       {appearance.wallpaper !== undefined && <Wallpaper source={appearance.wallpaper} />}
     </Layout>

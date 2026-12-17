@@ -61,4 +61,22 @@ describe('useMachine', () => {
     document.dispatchEvent(new Event('visibilitychange'));
     expect(calls).toStrictEqual(['machine:usage']);
   });
+
+  test('[SHMCHH-BUS-U04] turned off, it reads nothing: the usage comes with the other machines, in one request', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+    const calls = answering([ok(calm)]);
+    const { result, rerender, unmount } = renderHook(
+      ({ enabled }: { readonly enabled: boolean }) => useMachine(2000, enabled),
+      { initialProps: { enabled: false } },
+    );
+    await act(() => Promise.resolve());
+    act(() => vi.advanceTimersByTime(6000));
+    expect(result.current).toBe(null);
+    expect(calls).toStrictEqual([]);
+    rerender({ enabled: true });
+    await act(() => Promise.resolve());
+    expect(result.current).toStrictEqual(calm);
+    expect(calls).toStrictEqual(['machine:usage']);
+    unmount();
+  });
 });
