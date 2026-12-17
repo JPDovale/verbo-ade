@@ -39,16 +39,19 @@ export interface Library {
 /** A chave do recurso no store. */
 const KEY = 'chats/list';
 
-/** A lista dos chats, relida a cada `chats:changed` (um título, uma branch, um arquivamento). */
+const LOADING: ChatsState = { status: 'loading' };
+
+/**
+ * A lista dos chats, relida a cada `chats:changed` (um título, uma branch, um arquivamento). Sem o
+ * servidor, fica o que já se tinha, ou o esboço: relida quando a conexão volta.
+ */
 const RESOURCE: Resource<ChatsState> = {
-  load: () =>
-    window.verbo.chats
-      .list({})
-      .then((listed) =>
-        listed.ok
-          ? { status: 'ready', chats: listed.value.chats }
-          : { status: 'failed', error: listed.error },
-      ),
+  load: async (current) => {
+    const listed = await window.verbo.chats.list({});
+    if (listed.ok) return { status: 'ready', chats: listed.value.chats };
+    if (listed.error.code === 'server-offline') return current ?? LOADING;
+    return { status: 'failed', error: listed.error };
+  },
   watch: [{ channel: chatsEvents.changed.channel }],
 };
 
@@ -60,7 +63,7 @@ const RESOURCE: Resource<ChatsState> = {
  */
 export function useLibrary(): Library {
   const { values, reload: again } = useResources([KEY], () => RESOURCE);
-  const state = values.get(KEY) ?? { status: 'loading' };
+  const state = values.get(KEY) ?? LOADING;
   const reload = useCallback(() => again(KEY), [again]);
   return {
     state,
