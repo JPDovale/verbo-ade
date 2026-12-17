@@ -73,4 +73,38 @@ describe('LimitComponent', () => {
     expect(view.queryByText('0 na fila')).toBe(null);
     document.documentElement.lang = 'en';
   });
+
+  test('[LIMI0-BUS-U05] in the bar, a limit not read shows a dash in place of the maximum, in the ok tone, with or without a count', () => {
+    document.documentElement.lang = 'en';
+    const counted = render(
+      <LimitComponent kind="tests" limit={{ occupancy: { running: 5, queued: 0 } }} />,
+    ).container;
+    const unread = render(
+      <LimitComponent kind="sandboxes" limit={{ occupancy: null }} />,
+    ).container;
+    expect([counted, unread].map((root) => iconsOf(root)[0])).toStrictEqual([
+      ['lab', 'text-positive'],
+      ['sandbox', 'text-positive'],
+    ]);
+    expect(counted.textContent).toBe('99/–5/–');
+    expect(unread.textContent).toBe('99/––/–');
+  });
+
+  test('[LIMI0-BUS-U06] in the details, a limit not read is unknown, with the in use when there is a count, and no bar', () => {
+    document.documentElement.lang = 'pt';
+    const counted = render(
+      <LimitComponent
+        kind="tests"
+        limit={{ occupancy: { running: 1, queued: 0 } }}
+        place="details"
+      />,
+    ).container;
+    const unread = render(
+      <LimitComponent kind="sandboxes" limit={{ occupancy: null }} place="details" />,
+    ).container;
+    expect(within(counted).getByText('1 em uso · Limite desconhecido').tagName).toBe('SPAN');
+    expect(within(unread).getByText('Limite desconhecido').tagName).toBe('SPAN');
+    expect([metersOf(counted), metersOf(unread)]).toStrictEqual([[], []]);
+    document.documentElement.lang = 'en';
+  });
 });

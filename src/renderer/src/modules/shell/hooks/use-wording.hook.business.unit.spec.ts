@@ -53,4 +53,30 @@ describe('useWording (shell)', () => {
     ).toStrictEqual(['2 de 4 em uso', '3 em uso · Sem limite', 'Limite de 4', 'Sem limite']);
     document.documentElement.lang = 'en';
   });
+
+  test('[SHWRDH-BUS-U05] says that a limit not read is unknown, with the in use when there is a count, apart from no limit, in each language', () => {
+    document.documentElement.lang = 'en';
+    const { result, rerender } = renderHook(() => useWording());
+    const limits = [
+      { limit: null, occupancy: { running: 1, queued: 0 } },
+      { occupancy: { running: 1, queued: 0 } },
+      { limit: null, occupancy: null },
+      { occupancy: null },
+    ];
+    expect(limits.map((limit) => result.current.limitUsage(limit))).toStrictEqual([
+      '1 in use · No limit',
+      '1 in use · Limit unknown',
+      'No limit',
+      'Limit unknown',
+    ]);
+    document.documentElement.lang = 'pt';
+    rerender();
+    expect(limits.map((limit) => result.current.limitUsage(limit))).toStrictEqual([
+      '1 em uso · Sem limite',
+      '1 em uso · Limite desconhecido',
+      'Sem limite',
+      'Limite desconhecido',
+    ]);
+    document.documentElement.lang = 'en';
+  });
 });

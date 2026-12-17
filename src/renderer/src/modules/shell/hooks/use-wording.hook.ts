@@ -11,12 +11,17 @@ export interface Wording extends Omit<Catalog, 'resets' | 'gigabytes'> {
   readonly resets: (at: string) => string;
   /** A memória usada e a total (em bytes), em GB com uma casa. */
   readonly gigabytes: (used: number, total: number) => string;
-  /** O uso de um limite por extenso: quantos em uso, de quantos; sem contagem, só o limite. */
+  /**
+   * O uso de um limite por extenso: quantos em uso, de quantos; sem contagem, só o limite; sem o
+   * limite lido, que ele é desconhecido.
+   */
   readonly limitUsage: (limit: Limit) => string;
 }
 
 /** O uso de um limite por extenso, com os textos do catálogo. */
 function usageOf(catalog: Catalog, { limit, occupancy }: Limit): string {
+  if (limit === undefined)
+    return occupancy === null ? catalog.limitUnknown : catalog.inUseLimitUnknown(occupancy.running);
   if (occupancy === null) return limit === null ? catalog.unlimited : catalog.limitOnly(limit);
   if (limit === null) return catalog.inUseUnlimited(occupancy.running);
   return catalog.inUseOf(occupancy.running, limit);

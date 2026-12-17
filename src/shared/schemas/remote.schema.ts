@@ -87,9 +87,13 @@ const remoteStateSchema = z.enum([
 
 export type RemoteState = z.infer<typeof remoteStateSchema>;
 
-/** Um limite da máquina: o número (`null`, sem limite) e a ocupação dele (`null`, sem leitura). */
+/**
+ * Um limite da máquina: o número (`null`, sem limite; sem o campo, não lido: a leitura falhou, ainda
+ * não chegou ou o servidor de lá, mais velho, não tem `machine:limits`) e a ocupação dele (`null`,
+ * sem leitura).
+ */
 const machineJobSchema = z.strictObject({
-  limit: z.number().int().positive().nullable(),
+  limit: z.number().int().positive().nullable().optional(),
   occupancy: machineOccupancySchema.nullable(),
 });
 
