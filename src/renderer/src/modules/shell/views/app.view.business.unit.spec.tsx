@@ -125,9 +125,9 @@ function windowsOf(container: HTMLElement): (string | null)[] {
     .map((header) => header.textContent);
 }
 
-/** O estado de um chat, como o servidor o apura. */
-function statusOf(id: string, status: string) {
-  return { id, status, busy: false, blocked: null, lastAt: '2026-11-27T09:00:00.000Z' };
+/** As marcas de uma máquina com um contexto marcado, como o processo principal as diz. */
+function marked(machine: string, key: string, status: string) {
+  return { machine, status, contexts: [{ key, status }] };
 }
 
 const GB = 1024 ** 3;
@@ -190,13 +190,13 @@ const FOLDERS: Record<string, unknown> = {
 
 /**
  * A ponte com várias máquinas: o processo principal diz as máquinas (trocáveis em `world`, cada uma
- * com o foco que ele guarda), as chamadas dos outros contratos respondem o que é da em foco (e a
+ * com o foco que ele guarda) e as marcas delas (as de `marks`, mudáveis), as chamadas dos outros contratos respondem o que é da em foco (e a
  * troca empurra `host:restored`), e os projetos de cada uma vêm sem trocar o foco. A latência é a de
  * `held` (sem espera, até um caso trocá-la): `remotes:focus` espera `held.focus`, e as respostas da em
  * foco, `held.world`. Começa sem nenhum app na tela: os dos casos de antes dividiriam com este os
  * recursos já lidos, e o que é de uma máquina não sairia da memória na troca.
  */
-function fleetOf(machines: readonly Readonly<Record<string, unknown>>[]) {
+function fleetOf(machines: readonly Readonly<Record<string, unknown>>[], marks: unknown[] = []) {
   cleanup();
   localStorage.clear();
   const calls: Call[] = [];
@@ -219,6 +219,7 @@ function fleetOf(machines: readonly Readonly<Record<string, unknown>>[]) {
         return ok({ machine: main.focused });
       }),
     'remotes:reconnect': (input) => ok(remotesContract.reconnect.input.parse(input)),
+    'remotes:marks': () => ok({ machines: [...marks] }),
     'remotes:projects': (input) =>
       WORLDS[remotesContract.projects.input.parse(input).machine]?.['projects:list'],
     'projects:browse': (input) => FOLDERS[projectsContract.browse.input.parse(input).path ?? ''],
@@ -232,7 +233,7 @@ function fleetOf(machines: readonly Readonly<Record<string, unknown>>[]) {
     }),
     bus.subscribe,
   );
-  return { calls, bus, world, held };
+  return { calls, bus, world, held, marks };
 }
 
 /** A ponte com as máquinas dadas, e só as chamadas anotadas. */
@@ -564,17 +565,8 @@ describe('AppView', () => {
     expect(windowsOf(again.container)).toStrictEqual(['Agents and rooms']);
   });
 
-  test('[SHAPPV-BUS-U16] each other context shows the most urgent state of its chats on its tab: an approval, then a question, then unread; working marks nothing', async () => {
-    withShop([chatOf('a', 'A', SHOP), chatOf('b', 'B', SHOP), chatOf('c', 'C'), chatOf('d', 'D')], {
-      'chats:statuses': ok({
-        chats: [
-          statusOf('a', 'unread'),
-          statusOf('b', 'approval'),
-          statusOf('c', 'working'),
-          statusOf('d', 'read'),
-        ],
-      }),
-    });
+  test('[SHAPPV-BUS-U16] each other context shows the most urgent state of its chats on its tab, as the main process says (an approval, then a question, then unread; working marks nothing), and the sign goes as soon as the chat is seen, with nothing stale', async () => {
+    const main = fleetOf([HERE], [marked('local', SHOP, 'approval')]);
     const { container } = render(<AppView />);
     const view = within(container);
     expect(
@@ -582,14 +574,18 @@ describe('AppView', () => {
     ).toBe(view.getByTitle('Loja'));
     expect(view.getByTitle('Personal').querySelector('svg[role="img"]')).toBe(null);
     expect(view.queryByRole('img', { name: 'Finished, unread' })).toBe(null);
+    main.marks.splice(0);
+    act(() => main.bus.emit(remotesEvents.marked.channel, {}));
+    await waitFor(() => expect(view.getByTitle('Loja').textContent).toBe('Loja'));
   });
 
   test('[SHAPPV-BUS-U17] pressing a tab of another machine keeps the strip, with the same parts in the same order, takes the work off the screen, tells the main process, and only then mounts it again from that machine, on that context: nothing of one leaks to the other', async () => {
-    const calls = fleetAnswering([HERE, FARM]);
+    const { calls, marks } = fleetOf([HERE, FARM], [marked('fazenda', '/srv/api', 'approval')]);
     const { container } = render(<AppView />);
     const view = within(container);
     await view.findByText('Chat daqui');
     const tab = await view.findByTitle('API');
+    await waitFor(() => expect(tab.textContent).toBe('APIWaiting for your approval'));
     expect(
       view.getAllByTitle('Personal').map((one) => one.getAttribute('aria-current')),
     ).toStrictEqual(['page', null]);
@@ -612,8 +608,10 @@ describe('AppView', () => {
     expect(localStorage.getItem('verbo-ade.place:fazenda')).toBe('/srv/api');
     expect(localStorage.getItem('verbo-ade.place')).toBe('');
     expect((await view.findByTitle('Loja')).getAttribute('aria-current')).toBe(null);
+    marks.splice(0);
     fireEvent.click(view.getByTitle('Loja'));
     await waitFor(() => expect(view.getByTitle('Loja').getAttribute('aria-current')).toBe('page'));
+    await waitFor(() => expect(view.getByTitle('API').textContent).toBe('API'));
     expect(view.queryByText('Chat de lá')).toBe(null);
     expect(localStorage.getItem('verbo-ade.machine')).toBe('local');
     expect(localStorage.getItem('verbo-ade.place')).toBe(SHOP);
@@ -811,5 +809,16 @@ describe('AppView', () => {
     await view.findByText('Chat de lá');
     expect(shapeOf(container)).toStrictEqual(shape);
     expect(view.getByTitle('API').getAttribute('aria-current')).toBe('page');
+  });
+
+  test('[SHAPPV-BUS-U25] the sign of a context of a machine out of focus reaches its tab, and the most urgent of the machine the name of its group, with the sign of the chats, as for the machine in focus', async () => {
+    fleetOf([HERE, FARM], [marked('fazenda', '/srv/api', 'approval')]);
+    const view = within(render(<AppView />).container);
+    await waitFor(() =>
+      expect(view.getByTitle('API').textContent).toBe('APIWaiting for your approval'),
+    );
+    expect(view.getByTitle('Fazenda').textContent).toBe(
+      'ConnectedWaiting for your approvalFazenda',
+    );
   });
 });

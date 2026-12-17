@@ -25,6 +25,7 @@ import { PlaceService } from './modules/browser/services/place.service';
 import { SelectService as SelectTabService } from './modules/browser/services/select.service';
 import { StateService as BrowserStateService } from './modules/browser/services/state.service';
 import { FocusHandler } from './modules/remotes/handlers/focus.handler';
+import { MarksHandler } from './modules/remotes/handlers/marks.handler';
 import { OverviewHandler } from './modules/remotes/handlers/overview.handler';
 import { ProbeHandler } from './modules/remotes/handlers/probe.handler';
 import { ProjectsHandler } from './modules/remotes/handlers/projects.handler';
@@ -32,6 +33,7 @@ import { ReconnectHandler } from './modules/remotes/handlers/reconnect.handler';
 import { TrustHandler } from './modules/remotes/handlers/trust.handler';
 import { AnnounceService } from './modules/remotes/services/announce.service';
 import { FocusService } from './modules/remotes/services/focus.service';
+import { MarksService } from './modules/remotes/services/marks.service';
 import { OverviewService } from './modules/remotes/services/overview.service';
 import { ProbeService } from './modules/remotes/services/probe.service';
 import { ProjectsService } from './modules/remotes/services/projects.service';
@@ -273,7 +275,8 @@ interface Machines {
  * As máquinas: a frota (a conexão local e uma por máquina remota, cada uma por um túnel de `ssh`), o
  * foco e os eventos. As janelas recebem os eventos da máquina em foco (e os de transcrição e da lista
  * de máquinas, que são sempre da local), e são avisadas quando o foco ou alguma conexão muda. A lista
- * das remotas é lida no servidor local quando a conexão com ele entra e quando ela muda.
+ * das remotas é lida no servidor local quando a conexão com ele entra e quando ela muda. As marcas das
+ * abas de cada máquina conectada (em foco ou não) são relidas nos eventos dela, que chegam todos aqui.
  */
 function machineHandlers(link: WebsocketAdapter, ipc: ElectronAdapter, secret: string): Machines {
   const known = join(secret, 'known_hosts');
@@ -288,9 +291,14 @@ function machineHandlers(link: WebsocketAdapter, ipc: ElectronAdapter, secret: s
   });
   const relay = new RelayService(fleet, ipc, new SyncService(fleet));
   const announce = new AnnounceService(ipc);
-  fleet.listen((machine, channel, data) => void relay.execute(machine, channel, data));
+  const marks = new MarksService(fleet, ipc, new TimeoutAdapter());
+  fleet.listen((machine, channel, data) => {
+    void relay.execute(machine, channel, data);
+    marks.execute({ kind: 'event', machine, channel });
+  });
   fleet.watch((change) => {
     announce.execute(change);
+    marks.execute({ kind: 'fleet' });
   });
   return {
     handlers: [
@@ -300,6 +308,7 @@ function machineHandlers(link: WebsocketAdapter, ipc: ElectronAdapter, secret: s
       new FocusHandler(new FocusService(fleet)),
       new ReconnectHandler(new ReconnectService(fleet)),
       new ProjectsHandler(new ProjectsService(fleet)),
+      new MarksHandler(marks),
     ],
     route: new RouteService(fleet),
     // As conexões primeiro (nenhuma tenta de novo), depois os processos: nenhum `ssh` sobra.

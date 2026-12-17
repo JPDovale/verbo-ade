@@ -23,6 +23,7 @@ import { PlaceService } from './modules/browser/services/place.service';
 import { SelectService as SelectTabService } from './modules/browser/services/select.service';
 import { StateService as BrowserStateService } from './modules/browser/services/state.service';
 import { FocusHandler } from './modules/remotes/handlers/focus.handler';
+import { MarksHandler } from './modules/remotes/handlers/marks.handler';
 import { OverviewHandler } from './modules/remotes/handlers/overview.handler';
 import { ProbeHandler } from './modules/remotes/handlers/probe.handler';
 import { ProjectsHandler } from './modules/remotes/handlers/projects.handler';
@@ -30,6 +31,7 @@ import { ReconnectHandler } from './modules/remotes/handlers/reconnect.handler';
 import { TrustHandler } from './modules/remotes/handlers/trust.handler';
 import { AnnounceService } from './modules/remotes/services/announce.service';
 import { FocusService } from './modules/remotes/services/focus.service';
+import { MarksService } from './modules/remotes/services/marks.service';
 import { OverviewService } from './modules/remotes/services/overview.service';
 import { ProbeService } from './modules/remotes/services/probe.service';
 import { ProjectsService } from './modules/remotes/services/projects.service';
@@ -133,14 +135,20 @@ function localHandlers(project: string): Handler[] {
 /**
  * As máquinas no modo web, que não tem `ssh`: a frota é só a conexão local (a única máquina, sempre
  * em foco) e o túnel não existe, então testar um endereço, confiar numa chave e reconectar são
- * recusados; a lista de máquinas mostra só esta. As páginas são avisadas quando a conexão muda.
+ * recusados; a lista de máquinas mostra só esta. As páginas são avisadas quando a conexão muda, e
+ * quando mudam as marcas das abas, relidas nos eventos da máquina.
  */
 function machineHandlers(link: WebsocketAdapter, pages: WsAdapter): Handler[] {
   const fleet = new LinksAdapter({ local: link, name: hostname() });
   const tunnel = new AbsentTunnelAdapter();
   const announce = new AnnounceService(pages);
+  const marks = new MarksService(fleet, pages, new TimeoutAdapter());
+  fleet.listen((machine, channel) => {
+    marks.execute({ kind: 'event', machine, channel });
+  });
   fleet.watch((change) => {
     announce.execute(change);
+    marks.execute({ kind: 'fleet' });
   });
   return [
     new OverviewHandler(new OverviewService(fleet, new TimeoutAdapter())),
@@ -149,6 +157,7 @@ function machineHandlers(link: WebsocketAdapter, pages: WsAdapter): Handler[] {
     new FocusHandler(new FocusService(fleet)),
     new ReconnectHandler(new ReconnectService(fleet)),
     new ProjectsHandler(new ProjectsService(fleet)),
+    new MarksHandler(marks),
   ];
 }
 

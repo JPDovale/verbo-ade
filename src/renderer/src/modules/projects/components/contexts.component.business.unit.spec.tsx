@@ -8,7 +8,7 @@ import { Dot } from '../../../design-system/primitives/dot.primitive';
 import type { Fleet, Machine } from '../../machines/hooks/use-fleet.hook';
 import { useContexts } from '../hooks/use-contexts.hook';
 import { usePlace } from '../hooks/use-place.hook';
-import { ContextsComponent } from './contexts.component';
+import { ContextsComponent, type ContextsProps } from './contexts.component';
 
 const shop: Project = { path: '/home/ana/loja', name: 'Loja', person: 'ana' };
 const blog: Project = { path: '/home/ana/blog', name: 'Blog', person: null };
@@ -35,6 +35,48 @@ const MARKS: Readonly<Record<string, string>> = { [shop.path]: 'Waiting for your
 /** O sinal de um contexto, se ele tem um. */
 function markOf(key: string) {
   return MARKS[key] && <Dot label={MARKS[key]} tone="amber" />;
+}
+
+/**
+ * O sinal de cada contexto das máquinas fora de foco, pela máquina e pela chave: a loja da fazenda
+ * pede aprovação, a Pessoal dela uma resposta; o blog daqui tem um chat terminado; e a Pessoal da nuvem
+ * (sem conexão) pede aprovação.
+ */
+const FAR_MARKS: Readonly<Record<string, string>> = {
+  [`fazenda ${shop.path}`]: 'Waiting for your approval',
+  'fazenda ': 'Waiting for your answer',
+  [`local ${blog.path}`]: 'Finished, unread',
+  [`fazenda ${blog.path}`]: 'Waiting for your approval',
+  'nuvem ': 'Waiting for your approval',
+};
+
+/** O sinal de um contexto de uma máquina, se ele tem um. */
+function markOn(machine: string, key: string) {
+  const at = `${machine} ${key}`;
+  return FAR_MARKS[at] && <Dot label={FAR_MARKS[at]} tone="amber" />;
+}
+
+/** O sinal mais urgente de cada máquina: todas têm um, para se ver quais o mostram. */
+const MACHINE_MARKS: Readonly<Record<string, string>> = {
+  local: 'Finished, unread',
+  fazenda: 'Waiting for your answer',
+  nuvem: 'Waiting for your approval',
+};
+
+/** O sinal de uma máquina, se ela tem um. */
+function machineMarkOf(machine: string) {
+  return MACHINE_MARKS[machine] && <Dot label={MACHINE_MARKS[machine]} tone="violet" />;
+}
+
+/** O que cada rótulo de grupo da faixa mostra: os nomes dos sinais dele, na ordem. */
+function labelsOf(view: ReturnType<typeof within>): (string | null)[][] {
+  return Array.from(
+    view.getByRole('group', { name: 'Contexts' }).querySelectorAll(':scope > span'),
+    (label: Element) =>
+      Array.from(label.querySelectorAll('svg[role="img"]'), (sign: Element) =>
+        sign.getAttribute('aria-label'),
+      ),
+  );
 }
 
 /** A faixa com o lugar e os contextos de verdade, e embaixo o que a barra mostraria. */
@@ -80,13 +122,19 @@ const asked: string[] = [];
  * A faixa com as máquinas dadas (a local em foco), o lugar e os contextos de verdade, e embaixo se o
  * lugar ainda carrega.
  */
-function Fleeted({ list }: { readonly list: readonly Machine[] }) {
+function Fleeted({
+  list,
+  markOn: far,
+  machineMarkOf: machineMark,
+}: { readonly list: readonly Machine[] } & Pick<ContextsProps, 'markOn' | 'machineMarkOf'>) {
   const place = usePlace();
   const contexts = useContexts(place);
   return (
     <>
       <ContextsComponent
         contexts={contexts}
+        machineMarkOf={machineMark}
+        markOn={far}
         machines={{
           list,
           several: list.some((machine) => !machine.local),
@@ -105,9 +153,15 @@ function Fleeted({ list }: { readonly list: readonly Machine[] }) {
 }
 
 /** A faixa sem lugar enquanto o foco vai da local para a fazenda, com o pedido dado. */
-function Arriving({ entry }: { readonly entry: Fleet['entry'] }) {
+function Arriving({
+  entry,
+  markOn: far,
+  machineMarkOf: machineMark,
+}: { readonly entry: Fleet['entry'] } & Pick<ContextsProps, 'markOn' | 'machineMarkOf'>) {
   return (
     <ContextsComponent
+      machineMarkOf={machineMark}
+      markOn={far}
       machines={{
         list: [here, farm],
         several: true,
@@ -437,7 +491,7 @@ describe('ContextsComponent', () => {
       'projects:list': ok({ projects: [shop], invalid: [] }),
       'remotes:projects': ok({ projects: [shop], invalid: [] }),
     });
-    const { container } = render(<Fleeted list={[here, farm]} />);
+    const { container, rerender } = render(<Fleeted list={[here, farm]} />);
     const view = within(container);
     await view.findByText('Waiting for your approval');
     const tabs = view.getAllByTitle('Loja');
@@ -454,6 +508,17 @@ describe('ContextsComponent', () => {
     expect(mine?.slice(1)).toStrictEqual([
       'truncate',
       'flex size-5 shrink-0 items-center justify-center gap-0.5',
+    ]);
+    rerender(<Fleeted list={[here, farm]} markOn={markOn} />);
+    const signed = view.getAllByTitle('Loja');
+    expect(signed.map((one) => one.textContent)).toStrictEqual([
+      'LojaWaiting for your approval',
+      'LojaWaiting for your approval',
+    ]);
+    expect(signed.map((one) => one.parentElement?.className)).toStrictEqual([tab, tab]);
+    expect(signed.map((one) => Array.from(one.children, (part) => part.className))).toStrictEqual([
+      mine,
+      mine,
     ]);
   });
 
@@ -508,5 +573,80 @@ describe('ContextsComponent', () => {
     expect(
       plain.getAllByRole('button').map((button) => button.getAttribute('aria-current')),
     ).toStrictEqual([null, null, null, null, null, null]);
+  });
+
+  test('[CONT1-BUS-U17] a tab of a machine out of focus shows the sign of its chats, and the name of that machine the most urgent sign of the machine next to the dot of the connection; the machine in focus keeps its name with the dot only', async () => {
+    mainAnswering({
+      'projects:list': ok({ projects: [shop], invalid: [] }),
+      'remotes:projects': ok({ projects: [shop, blog], invalid: [] }),
+    });
+    const { container } = render(
+      <Fleeted list={[here, farm]} machineMarkOf={machineMarkOf} markOn={markOn} />,
+    );
+    const view = within(container);
+    await view.findByTitle('Blog');
+    expect(tabsOf(view)).toStrictEqual([
+      'Personal:0:page',
+      'LojaWaiting for your approval:1:null',
+      ':0:null',
+      'PersonalWaiting for your answer:1:null',
+      'LojaWaiting for your approval:1:null',
+      'BlogWaiting for your approval:1:null',
+      ':0:null',
+    ]);
+    expect(labelsOf(view)).toStrictEqual([['Connected'], ['Connected', 'Waiting for your answer']]);
+    expect(partsOf(container)).toStrictEqual([
+      'SPAN:notebook',
+      'DIV:Personal',
+      'DIV:LojaWaiting for your approval',
+      'BUTTON:New context',
+      'SPAN:Fazenda',
+      'DIV:PersonalWaiting for your answer',
+      'DIV:LojaWaiting for your approval',
+      'DIV:BlogWaiting for your approval',
+      'BUTTON:New context on Fazenda',
+    ]);
+  });
+
+  test('[CONT1-BUS-U18] while the focus goes to another machine, the tab highlighted has no sign and the others have theirs; the name of the machine it goes to has none, the one of the other has its own', async () => {
+    mainAnswering({ 'remotes:projects': ok({ projects: [blog], invalid: [] }) });
+    const { container } = render(
+      <Arriving
+        entry={{ kind: 'context', key: blog.path }}
+        machineMarkOf={machineMarkOf}
+        markOn={markOn}
+      />,
+    );
+    const view = within(container);
+    await waitFor(() => expect(view.getAllByTitle('Blog')).toHaveLength(2));
+    expect(tabsOf(view)).toStrictEqual([
+      'Personal:0:null',
+      'BlogFinished, unread:1:null',
+      ':0:null',
+      'PersonalWaiting for your answer:1:null',
+      'Blog:0:page',
+      ':0:null',
+    ]);
+    expect(labelsOf(view)).toStrictEqual([['Connected', 'Finished, unread'], ['Connected']]);
+  });
+
+  test('[CONT1-BUS-U19] a machine with no connection shows no sign, neither on its tabs nor next to its name', async () => {
+    mainAnswering({
+      'projects:list': ok({ projects: [], invalid: [] }),
+      'remotes:projects': ok({ projects: [], invalid: [] }),
+    });
+    const { container } = render(
+      <Fleeted list={[here, cloud]} machineMarkOf={machineMarkOf} markOn={markOn} />,
+    );
+    const view = within(container);
+    await view.findByRole('button', { name: 'New context on Nuvem' });
+    await waitFor(() => expect(view.getAllByTitle('Personal')).toHaveLength(2));
+    expect(tabsOf(view)).toStrictEqual([
+      'Personal:0:page',
+      ':0:null',
+      'Personal:0:null',
+      ':0:null',
+    ]);
+    expect(labelsOf(view)).toStrictEqual([['Connected'], ['No answer']]);
   });
 });

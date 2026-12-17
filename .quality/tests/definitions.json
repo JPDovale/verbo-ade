@@ -127,6 +127,15 @@
       },
       "level": "unit"
     },
+    "src/main/modules/remotes/handlers/marks.handler.ts": {
+      "code": "MARKS",
+      "categories": {
+        "business": true,
+        "validation": true,
+        "contract": true
+      },
+      "level": "unit"
+    },
     "src/main/modules/remotes/handlers/overview.handler.ts": {
       "code": "OVERVI",
       "categories": {
@@ -183,6 +192,15 @@
     },
     "src/main/modules/remotes/services/focus.service.ts": {
       "code": "FOCU0",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/main/modules/remotes/services/marks.service.ts": {
+      "code": "MARK1",
       "categories": {
         "business": true,
         "validation": false,
@@ -2730,6 +2748,15 @@
     },
     "src/renderer/src/modules/machines/hooks/use-link.hook.ts": {
       "code": "USEL1",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/renderer/src/modules/machines/hooks/use-marks.hook.ts": {
+      "code": "USEMAR",
       "categories": {
         "business": true,
         "validation": false,
