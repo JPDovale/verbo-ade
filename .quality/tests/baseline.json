@@ -6933,6 +6933,18 @@
       "spec": "src/renderer/src/modules/shell/reducers/fit.reducer.business.unit.spec.ts",
       "assertions": 2
     },
+    "FIT0-BUS-U07": {
+      "spec": "src/renderer/src/modules/shell/reducers/fit.reducer.business.unit.spec.ts",
+      "assertions": 3
+    },
+    "FIT0-BUS-U08": {
+      "spec": "src/renderer/src/modules/shell/reducers/fit.reducer.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "FIT0-BUS-U09": {
+      "spec": "src/renderer/src/modules/shell/reducers/fit.reducer.business.unit.spec.ts",
+      "assertions": 3
+    },
     "FOCU0-BUS-U01": {
       "spec": "src/main/modules/remotes/services/focus.service.business.unit.spec.ts",
       "assertions": 3
@@ -19462,6 +19474,10 @@
       "assertions": 1
     },
     "USEFIT-BUS-U02": {
+      "spec": "src/renderer/src/modules/shell/hooks/use-fit.hook.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "USEFIT-BUS-U03": {
       "spec": "src/renderer/src/modules/shell/hooks/use-fit.hook.business.unit.spec.ts",
       "assertions": 1
     },
