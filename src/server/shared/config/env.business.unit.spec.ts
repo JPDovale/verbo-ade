@@ -45,6 +45,21 @@ describe('server env', () => {
     });
   });
 
+  test('[ENV0-BUS-U11] the executable and the mount are compared as paths, not as text: the way each is written does not count', () => {
+    const own = { APPIMAGE: '/app.AppImage', APPDIR: '/tmp/.mount_app/' };
+    expect(readEnv(own, '/tmp/.mount_app/verbo-ade')).toStrictEqual(own);
+    expect(
+      readEnv({ ...own, APPDIR: '/tmp//.mount_app' }, '/tmp/.mount_app/./verbo-ade'),
+    ).toStrictEqual({ APPIMAGE: '/app.AppImage', APPDIR: '/tmp//.mount_app' });
+    expect(readEnv(own, '/tmp/.mount_app/usr/../verbo-ade')).toStrictEqual(own);
+    expect(readEnv(own, '/tmp/.mount_app/../copia/electron')).toStrictEqual({
+      APPDIR: '/tmp/.mount_app/',
+    });
+    expect(
+      readEnv({ ...own, APPDIR: 'tmp/.mount_app' }, '/tmp/.mount_app/verbo-ade'),
+    ).toStrictEqual({ APPDIR: 'tmp/.mount_app' });
+  });
+
   test('[ENV0-BUS-U02] leaves out the variables it does not know, and the ones not set', () => {
     expect(readEnv({ HOME: '/home/a', PATH: '/bin' })).toStrictEqual({});
   });

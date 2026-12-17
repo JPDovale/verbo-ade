@@ -45,9 +45,24 @@ export function readEnv(
   return own;
 }
 
-/** Se o executável está dentro da pasta (a montagem do AppImage). */
+/**
+ * O caminho absoluto sem `.`, `..`, barras repetidas nem a do fim, como o `path.resolve` do POSIX
+ * deixaria, sem ler o disco: a config não importa módulos do Node (VERBO-S005), e por isso os links
+ * simbólicos não são seguidos (o `realpath`). O AppImage põe no `APPDIR` a montagem que ele mesmo
+ * criou, e o Node dá o `execPath` já resolvido: o que pode variar entre os dois é a escrita.
+ */
+function lexical(path: string): string {
+  const parts = path.split('/').reduce<readonly string[]>((kept, part) => {
+    if (part === '..') return kept.slice(0, -1);
+    return part === '' || part === '.' ? kept : [...kept, part];
+  }, []);
+  return `/${parts.join('/')}`;
+}
+
+/** Se o executável está dentro da pasta (a montagem do AppImage), os dois caminhos absolutos. */
 function inside(execPath: string, folder: string | undefined): boolean {
-  return folder !== undefined && execPath.startsWith(`${folder}/`);
+  if (folder === undefined || !folder.startsWith('/') || !execPath.startsWith('/')) return false;
+  return lexical(execPath).startsWith(`${lexical(folder)}/`);
 }
 
 /** O ambiente do servidor, para os processos filhos (os adapters tiram dele o que não pode vazar). */
