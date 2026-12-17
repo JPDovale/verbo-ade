@@ -13,6 +13,9 @@ const PROJECTS = 'projects';
 /** Onde ficam as rotas do sandbox: os composes dele, as cópias e os serviços desligados. */
 const ROUTES = 'routes.json';
 
+/** Quanto o `docker info` tem para dizer a raiz dos dados: um daemon travado não segura a leitura. */
+const ROOT_MS = 10_000;
+
 /** Onde o arquivo é gravado: o caminho (relativo à pasta deles) e o texto, trocado inteiro de uma vez. */
 interface TextFiles {
   writeText(path: string, text: string): Result<string, AppError>;
@@ -566,6 +569,35 @@ export class DockerCliAdapter extends ContainersProvider {
     const failed = done.find((result) => !result.ok);
     if (failed && !failed.ok) return failed;
     return ok([...new Set(wanted.map(({ service }) => service))].toSorted());
+  }
+
+  override root(): Promise<Result<string | null, AppError>> {
+    return new Promise((done) => {
+      execFile(
+        'docker',
+        ['info', '--format', '{{.DockerRootDir}}'],
+        { cwd: homedir(), timeout: ROOT_MS },
+        (error, stdout, stderr) => {
+          if (error !== null && 'code' in error && error.code === 'ENOENT') return done(ok(null));
+          const root = stdout.trim();
+          if (error !== null)
+            return done(
+              fail({
+                code: 'docker-failed',
+                message: `docker info: ${stderr.trim() || error.message}`,
+              }),
+            );
+          if (!isAbsolute(root) || root.includes('\n'))
+            return done(
+              fail({
+                code: 'docker-failed',
+                message: `docker info: raiz inválida (${root || 'vazia'})`,
+              }),
+            );
+          done(ok(root));
+        },
+      );
+    });
   }
 
   /** Os containers no ar dos projetos dados: o id, o projeto do compose e o serviço. */

@@ -18,10 +18,11 @@ const CATEGORY_CODES: Readonly<Record<Category, string>> = {
   business: 'BUS',
   validation: 'VAL',
   contract: 'CTR',
+  browser: 'BRW',
 };
 const LEVEL_CODES = { unit: 'U', e2e: 'E' } as const;
 
-const SPEC = /^(.+)\.(business|validation|contract)\.(unit|e2e)\.spec\.tsx?$/;
+const SPEC = /^(.+)\.(business|validation|contract|browser)\.(unit|e2e)\.spec\.tsx?$/;
 
 /** A spec de uma categoria de um alvo, sem a extensão (`.ts` ou `.tsx`). */
 function specBase(target: string, category: Category, level: Definition['level']): string {
@@ -88,7 +89,7 @@ export function nameSpec(
       'VERBO-T003',
       `${prefix}${file}`,
       'A spec não é de nenhum alvo de teste.',
-      'Specs se chamam <alvo>.<business|validation|contract>.<unit|e2e>.spec.ts, ao lado do alvo.',
+      'Specs se chamam <alvo>.<business|validation|contract|browser>.<unit|e2e>.spec.ts, ao lado do alvo.',
     );
   if (!definition.categories[found.category] || found.level !== definition.level)
     return problem(

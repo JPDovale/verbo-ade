@@ -186,6 +186,7 @@ describe('layoutProblems', () => {
       [`${SERVICES}/versions.service.business.unit.spec.tsx`]: '',
       [`${SERVICES}/versions.service.validation.unit.spec.ts`]: '',
       [`${SERVICES}/versions.service.contract.e2e.spec.ts`]: '',
+      [`${SERVICES}/versions.service.browser.unit.spec.tsx`]: '',
       [`${SERVICES}/versions.service.business.unit.spec.ts.old.spec.ts`]: '',
     });
     const spec = (name: string) => ({

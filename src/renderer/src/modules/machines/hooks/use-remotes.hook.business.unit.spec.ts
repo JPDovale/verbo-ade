@@ -62,4 +62,16 @@ describe('useRemotes', () => {
       { channel: 'remotes:remove', input: { id: 'fazenda' } },
     ]);
   });
+
+  test('[USEREM-BUS-U03] trying the sync again asks the main process to align that machine, marks it busy meanwhile and reads the machines at the end', async () => {
+    const main = mainAnswering({ 'remotes:align': ok({ machine: 'fazenda' }) });
+    const changed: string[] = [];
+    const { result } = renderHook(() => useRemotes(() => changed.push('changed')));
+    act(() => result.current.align('fazenda'));
+    expect(result.current.busy).toBe('fazenda');
+    act(() => main.release());
+    await waitFor(() => expect(result.current.busy).toBe(undefined));
+    expect([result.current.error, changed]).toStrictEqual([undefined, ['changed']]);
+    expect(main.calls).toStrictEqual([{ channel: 'remotes:align', input: { machine: 'fazenda' } }]);
+  });
 });

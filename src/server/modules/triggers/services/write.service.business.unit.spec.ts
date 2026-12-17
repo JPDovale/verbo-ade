@@ -104,7 +104,7 @@ describe('WriteService', () => {
     expect(w.files.read(w.repo, 'revisao-diaria')).toStrictEqual({ ok: true, value: edited });
     expect(w.state.read(w.repo, 'revisao-diaria')).toStrictEqual({
       ok: true,
-      value: { handled: NOW, runs: [] },
+      value: { armed: false, handled: NOW, runs: [] },
     });
   });
 
@@ -125,5 +125,16 @@ describe('WriteService', () => {
       value: 'quebrado',
     });
     expect(w.files.read(w.repo, 'quebrado')).toStrictEqual({ ok: true, value: DAILY });
+  });
+
+  test('[TGWRTS-BUS-U06] editing keeps the flag of this machine and restarts only the count', () => {
+    const w = world();
+    w.write.execute({ project: w.repo, ...DAILY });
+    w.state.arm(w.repo, 'revisao-diaria', true, '2026-11-20T09:00:00.000Z');
+    w.write.execute({ project: w.repo, slug: 'revisao-diaria', ...DAILY, cron: '0 15 * * *' });
+    expect(w.state.read(w.repo, 'revisao-diaria')).toStrictEqual({
+      ok: true,
+      value: { armed: true, handled: NOW, runs: [] },
+    });
   });
 });

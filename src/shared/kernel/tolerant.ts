@@ -1,4 +1,7 @@
 import type { z } from 'zod';
+import type { Operation } from './contract';
+import type { AppError } from './error';
+import { fail, ok, type Result } from './result';
 
 type Key = string | number | symbol;
 
@@ -41,4 +44,18 @@ export function tolerate<S extends z.ZodType>(
     value,
   );
   return schema.safeParse(stripped, reading);
+}
+
+/**
+ * A resposta de uma operação (`answered`, como veio de outra máquina) lida pelo contrato dela,
+ * tolerando campos novos: um erro passa adiante, e uma resposta que não se lê é `invalid-output`.
+ */
+export function answerOf<T>(
+  operation: Operation<z.ZodType, z.ZodType<T>>,
+  answered: Result<unknown, AppError>,
+): Result<T, AppError> {
+  if (!answered.ok) return answered;
+  const read = tolerate(operation.output, answered.value);
+  if (read.success) return ok(read.data);
+  return fail({ code: 'invalid-output', message: `${operation.channel}: a resposta não se lê.` });
 }

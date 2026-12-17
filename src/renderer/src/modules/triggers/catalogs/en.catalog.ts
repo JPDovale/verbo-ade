@@ -10,9 +10,13 @@ export interface Wording {
   readonly editTrigger: (name: string) => string;
   readonly removeTrigger: (name: string) => string;
   readonly fireNow: (name: string) => string;
-  /** O liga/desliga: o gatilho dispara nesta máquina. */
+  /** O liga/desliga desta máquina (a em foco): o gatilho dispara nela. */
   readonly armed: string;
   readonly disarmed: string;
+  /** Ligado para a pessoa, mas desligado nesta máquina (dispara nas outras em que está ligado). */
+  readonly elsewhere: string;
+  /** Desliga para a pessoa: para em todas as máquinas (os flags de cada uma ficam). */
+  readonly disarmPerson: string;
   readonly next: (when: string) => string;
   readonly noNext: string;
   readonly last: (when: string) => string;
@@ -61,8 +65,10 @@ export const enCatalog: Wording = {
   editTrigger: (name) => `Edit ${name}`,
   removeTrigger: (name) => `Remove ${name}`,
   fireNow: (name) => `Run ${name} now`,
-  armed: 'On for you, on this machine',
+  armed: 'On on this machine',
   disarmed: 'Off for you',
+  elsewhere: 'On for you; off on this machine',
+  disarmPerson: 'Turn off for you on all machines',
   next: (when) => `Next: ${when}`,
   noNext: 'No next time',
   last: (when) => `Last: ${when}`,

@@ -81,6 +81,7 @@ export interface Texts {
   readonly openingLogin: string;
   readonly continueInBrowser: string;
   readonly openAgain: string;
+  readonly enterCode: string;
   readonly code: string;
   readonly send: string;
   readonly tryAgain: string;
@@ -234,6 +235,7 @@ export const enCatalog: Texts = {
   openingLogin: 'Opening the sign-in…',
   continueInBrowser: 'Continue in the browser',
   openAgain: 'Open again',
+  enterCode: 'Enter this code on the page:',
   code: 'Code',
   send: 'Send',
   tryAgain: 'Try again',

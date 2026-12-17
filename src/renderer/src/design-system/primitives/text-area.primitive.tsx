@@ -18,6 +18,12 @@ const VARIANTS = {
   bare: 'field-sizing-content max-h-composer min-h-12 resize-none bg-transparent px-1 py-1',
 } as const;
 
+/** O tom do texto: o de sempre, ou o apagado do texto provisório (o mesmo `muted` do `Text`). */
+const TONES = {
+  final: 'text-text',
+  provisional: 'text-muted',
+} as const;
+
 export interface TextAreaProps {
   /** O que o campo pede, para quem não o vê. */
   readonly label: string;
@@ -30,6 +36,15 @@ export interface TextAreaProps {
   readonly variant?: keyof typeof VARIANTS;
   /** Desligado, o campo não recebe foco nem texto; o convite continua legível (ele diz o porquê). */
   readonly disabled?: boolean | undefined;
+  /**
+   * Só leitura: digitar, colar e soltar não mudam o texto, e Enter não entrega nada; ao contrário de
+   * `disabled`, o campo continua focável e o texto legível.
+   */
+  readonly readOnly?: boolean | undefined;
+  /** O texto ainda não é o definitivo (um ditado em curso): ele aparece apagado. */
+  readonly provisional?: boolean | undefined;
+  /** A posição do cursor (o fim da seleção), a cada mudança da seleção ou do texto. */
+  readonly onCaret?: ((position: number) => void) | undefined;
 }
 
 /** Um campo de texto de várias linhas (o prompt de um agente, a mensagem de um chat), que cresce para baixo se arrastado. */
@@ -41,15 +56,26 @@ export function TextArea({
   onSubmit,
   variant = 'boxed',
   disabled = false,
+  readOnly = false,
+  provisional = false,
+  onCaret,
 }: TextAreaProps): ReactElement {
   return (
     <textarea
       aria-label={label}
-      className={`w-full min-w-0 text-sm text-text outline-none placeholder:text-faint disabled:cursor-default disabled:placeholder:text-muted ${VARIANTS[variant]}`}
+      aria-readonly={readOnly || undefined}
+      className={`w-full min-w-0 text-sm ${TONES[provisional ? 'provisional' : 'final']} outline-none placeholder:text-faint disabled:cursor-default disabled:placeholder:text-muted ${VARIANTS[variant]}`}
       disabled={disabled}
-      onChange={(event) => onChange(event.target.value)}
+      onChange={(event) => {
+        if (readOnly) return;
+        onChange(event.target.value);
+        onCaret?.(event.target.selectionEnd);
+      }}
+      onDrop={(event) => {
+        if (readOnly) event.preventDefault();
+      }}
       onKeyDown={(event) => {
-        if (!onSubmit || event.key !== 'Enter' || event.nativeEvent.isComposing) return;
+        if (readOnly || !onSubmit || event.key !== 'Enter' || event.nativeEvent.isComposing) return;
         if (event.shiftKey) return;
         event.preventDefault();
         if (!(event.ctrlKey || event.metaKey)) return onSubmit();
@@ -58,7 +84,12 @@ export function TextArea({
         onChange(`${value.slice(0, start)}\n${value.slice(field.selectionEnd)}`);
         requestAnimationFrame(() => field.setSelectionRange(start + 1, start + 1));
       }}
+      onPaste={(event) => {
+        if (readOnly) event.preventDefault();
+      }}
+      onSelect={(event) => onCaret?.(event.currentTarget.selectionEnd)}
       placeholder={placeholder}
+      readOnly={readOnly}
       rows={variant === 'bare' ? 2 : 5}
       spellCheck={false}
       value={value}

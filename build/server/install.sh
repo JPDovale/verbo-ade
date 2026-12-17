@@ -3,24 +3,51 @@
 #
 #   1. copia este pacote para ~/.local/share/verbo-ade-server/<versão>;
 #   2. aponta ~/.local/share/verbo-ade-server/current para ela;
-#   3. instala o serviço do systemd do usuário (verbo-ade.service, com linger) e sobe o servidor.
+#   3. instala o serviço do systemd do usuário (verbo-ade.service, com linger), que sobe o servidor
+#      pelo `current` (e não pela pasta da versão), e sobe o servidor.
+#
+# Depois do passo 2, as versões antigas saem: ficam esta e a de antes (a que o `current` apontava).
+# Sem saber qual é a de antes (o `current` não existe, aponta para uma pasta que sumiu, que não é
+# uma versão inteira, ou para esta mesma), nenhuma é apagada: a versão em uso nunca some.
+#
+#   install.sh --stage   só os passos 1 e 2 e a limpeza: o serviço fica como está e nada é
+#                        reiniciado. É o que o servidor roda para pôr no lugar a versão que a
+#                        interface pediu (o reinício vem depois, pela interface, quando não houver
+#                        turno rodando). Rodar de novo com a mesma versão não falha.
 #
 # Numa máquina que já tem o app do Verbo ADE (com o servidor dele como serviço), só os passos 1 e 2
 # acontecem: fica instalado o comando que a interface de outro computador chama pelo ssh, e o
-# servidor em uso continua o do app.
+# servidor em uso continua o do app. Com --stage, numa máquina assim, nada muda (e sai com erro).
 #
 # Não roda como root nem mexe fora da pasta do usuário. Rodar de novo (a mesma versão ou uma nova)
 # troca a versão e reinicia o serviço; os dados (~/.config/Verbo ADE/private e ~/.verbo-ade) ficam.
 set -eu
 
-here=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd -P)
-root=$HOME/.local/share/verbo-ade-server
-unit=$HOME/.config/systemd/user/verbo-ade.service
-
 fail() {
   printf '%s\n' "$*" >&2
   exit 1
 }
+
+mode=install
+case ${1:-} in
+  '') ;;
+  --stage) mode=stage ;;
+  *) fail "Uso: install.sh [--stage]. Nada foi mudado." ;;
+esac
+
+# O servidor roda este script só com VERBO_SERVER_HOME (o `current` dele) no ambiente: a pasta das
+# versões é a de cima dele, e a pasta do usuário, a de cima dela.
+: "${PATH:=/usr/local/bin:/usr/bin:/bin}"
+export PATH
+if [ -n "${VERBO_SERVER_HOME:-}" ]; then
+  root=$(dirname -- "$VERBO_SERVER_HOME")
+  : "${HOME:=${root%/.local/share/verbo-ade-server}}"
+else
+  root=$HOME/.local/share/verbo-ade-server
+fi
+
+here=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd -P)
+unit=$HOME/.config/systemd/user/verbo-ade.service
 
 [ "$(id -u)" -ne 0 ] ||
   fail "Não rode este instalador como root: o servidor e os agentes rodariam como root. Rode com o usuário que vai usar a máquina. Nada foi mudado."
@@ -56,8 +83,27 @@ if [ -f "$unit" ] && ! grep -q "/verbo-ade-server/" "$unit"; then
   app=yes
 fi
 
-[ "$app" = yes ] || command -v systemctl >/dev/null 2>&1 ||
+if [ "$mode" = stage ] && [ "$app" = yes ]; then
+  fail "Esta máquina tem o servidor do app do Verbo ADE como serviço ($unit): ele segue o app, e não a interface. Nada foi mudado."
+fi
+
+[ "$mode" = stage ] || [ "$app" = yes ] || command -v systemctl >/dev/null 2>&1 ||
   fail "Sem systemctl: este instalador usa o systemd do usuário. Nada foi mudado."
+
+# Se a pasta (um nome dentro da pasta das versões) é uma versão inteira: o Node e o servidor.
+whole() {
+  case $1 in
+    '' | . | .. | */* | *[!0-9A-Za-z.+-]*) return 1 ;;
+  esac
+  [ -x "$root/$1/bin/node" ] && [ -f "$root/$1/out/main/server.js" ]
+}
+
+# A versão em uso: para onde o `current` aponta, se é uma versão inteira; senão, nenhuma.
+previous=
+if [ -L "$current" ]; then
+  previous=$(readlink -- "$current")
+  whole "$previous" || previous=
+fi
 
 mkdir -p "$root"
 rm -rf "$fresh" "$stale" "$link"
@@ -76,6 +122,32 @@ fi
 # O atalho troca de uma vez (rename): quem chama o comando nunca o acha pela metade.
 ln -s "$version" "$link"
 mv -T "$link" "$current"
+
+# Ficam esta versão e a de antes; as outras pastas de versão saem. Sem a de antes (ou com ela sendo
+# esta mesma, posta de novo: a que roda pode ser outra), nenhuma sai.
+if [ -n "$previous" ] && [ "$previous" != "$version" ]; then
+  for old in "$root"/*; do
+    name=${old##*/}
+    [ "$name" != "$version" ] && [ "$name" != "$previous" ] || continue
+    case $name in
+      [0-9]*) ;;
+      *) continue ;;
+    esac
+    case $name in
+      *[!0-9A-Za-z.+-]*) continue ;;
+    esac
+    [ -d "$old" ] && [ ! -L "$old" ] || continue
+    rm -rf "$old"
+  done
+fi
+
+if [ "$mode" = stage ]; then
+  rm -rf "$stale"
+  printf '%s\n' \
+    "A versão $version está em $target, e o current aponta para ela." \
+    "O serviço não foi mudado nem reiniciado: o servidor passa a ela quando reiniciar."
+  exit 0
+fi
 
 launcher=$current/bin/verbo-ade-server
 shown="~/.local/share/verbo-ade-server/current/bin/verbo-ade-server"
@@ -136,6 +208,8 @@ if [ "$app" = yes ]; then
   exit 0
 fi
 
+# O serviço é gravado de novo pelo comando do pacote, pelo `current`: uma unidade de antes, que
+# apontava para a pasta de uma versão, passa a apontar para o `current`.
 if ! "$launcher" install; then
   rm -rf "$stale"
   printf '%s\n' \

@@ -97,7 +97,7 @@ describe('useFleet', () => {
     expect(result.current.list).toStrictEqual([plain(local)]);
     expect(result.current.several).toBe(false);
     expect(result.current.entry).toBe(undefined);
-    expect([...result.current.gauges.read()]).toStrictEqual([['local', calm]]);
+    expect([...result.current.gauges.read()]).toStrictEqual([['local', { usage: calm }]]);
     expect(calls).toStrictEqual([
       { channel: 'remotes:focus', input: { machine: 'local' } },
       { channel: 'remotes:overview', input: {} },
@@ -219,7 +219,7 @@ describe('useFleet', () => {
     await act(() => Promise.resolve());
     await act(() => Promise.resolve());
     expect(result.current.list).toBe(first);
-    expect(result.current.gauges.read().get('local')).toStrictEqual(busy);
+    expect(result.current.gauges.read().get('local')).toStrictEqual({ usage: busy });
     expect(heard).toStrictEqual([0]);
     answers['remotes:overview'] = ok({
       machines: [
@@ -231,7 +231,7 @@ describe('useFleet', () => {
     await act(() => Promise.resolve());
     await act(() => Promise.resolve());
     expect(result.current.list).toStrictEqual([plain(local), { ...plain(farm), state: 'offline' }]);
-    expect(result.current.gauges.read().get('fazenda')).toBe(null);
+    expect(result.current.gauges.read().get('fazenda')).toStrictEqual({ usage: null });
     expect(heard).toStrictEqual([0, 1]);
     off();
     unmount();
@@ -390,5 +390,96 @@ describe('useFleet', () => {
     expect(
       calls.filter((call) => call.channel === 'remotes:focus').map((call) => call.input),
     ).toStrictEqual([{ machine: 'local' }, { machine: 'fazenda' }, { machine: 'local' }]);
+  });
+
+  test('[USEFLE-BUS-U14] while a switch waits for the main process, arriving tells where the focus goes; before it and once it is taken, arriving is undefined', async () => {
+    const answers = overview([local, farm]);
+    mainAnswering(answers);
+    const { result } = renderHook(() => useFleet());
+    expect(result.current.arriving).toBe(undefined);
+    await waitFor(() => expect(result.current.status).toBe('ready'));
+    expect(result.current.arriving).toBe(undefined);
+    const taken = Promise.withResolvers<unknown>();
+    answers['remotes:focus'] = taken.promise;
+    act(() => result.current.focus('fazenda', { kind: 'context', key: '/srv/loja' }));
+    expect(result.current.focused).toBe(undefined);
+    expect(result.current.arriving).toBe('fazenda');
+    await settle();
+    expect(result.current.focused).toBe(undefined);
+    expect(result.current.arriving).toBe('fazenda');
+    expect(result.current.entry).toStrictEqual({ kind: 'context', key: '/srv/loja' });
+    await act(() => taken.resolve(ok({ machine: 'fazenda' })));
+    await waitFor(() => expect(result.current.focused).toBe('fazenda'));
+    expect(result.current.arriving).toBe(undefined);
+  });
+
+  test('[USEFLE-BUS-U15] a switch the main process refuses arrives at the local machine instead, then nothing is arriving; picking the machine already in focus is no switch', async () => {
+    const answers = overview([local, farm]);
+    mainAnswering(answers);
+    const { result } = renderHook(() => useFleet());
+    await waitFor(() => expect(result.current.status).toBe('ready'));
+    act(() => result.current.focus('local'));
+    expect(result.current.focused).toBe('local');
+    expect(result.current.arriving).toBe(undefined);
+    const back = Promise.withResolvers<unknown>();
+    answers['remotes:focus'] = fail({ code: 'not-found', message: 'Não existe.' });
+    act(() => result.current.focus('fazenda'));
+    answers['remotes:focus'] = back.promise;
+    expect(result.current.arriving).toBe('fazenda');
+    await waitFor(() => expect(result.current.arriving).toBe('local'));
+    expect(result.current.focused).toBe(undefined);
+    await act(() => back.resolve(ok({ machine: 'local' })));
+    await waitFor(() => expect(result.current.focused).toBe('local'));
+    expect(result.current.arriving).toBe(undefined);
+  });
+
+  test('[USEFLE-BUS-U16] on opening, waiting for the remembered remote is no switch: nothing is arriving until it shows connected, and nothing once it is taken', async () => {
+    const answers = overview([local, farm]);
+    mainAnswering(answers);
+    localStorage.setItem('verbo-ade.machine', 'fazenda');
+    const listed = Promise.withResolvers<unknown>();
+    answers['remotes:overview'] = listed.promise;
+    const { result } = renderHook(() => useFleet());
+    await settle();
+    expect(result.current.focused).toBe(undefined);
+    expect(result.current.arriving).toBe(undefined);
+    await act(() => listed.resolve(ok({ machines: [local, farm] })));
+    await waitFor(() => expect(result.current.focused).toBe('fazenda'));
+    expect(result.current.arriving).toBe(undefined);
+  });
+
+  test('[USEFLE-BUS-U17] the limits and the accounts of a machine go to the gauges with its usage: a reading where only they changed keeps the same list', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+    const jobs = {
+      tests: { limit: 2, occupancy: { running: 1, queued: 0 } },
+      sandboxes: { limit: null, occupancy: { running: 0, queued: 0 } },
+    };
+    const accounts = [
+      { kind: 'code-host', id: 'github-t1', host: 'github', login: 'ana' },
+    ] as const;
+    const answers = overview([local, { ...farm, jobs }]);
+    mainAnswering(answers);
+    const { result } = renderHook(() => useFleet());
+    await act(() => Promise.resolve());
+    await act(() => Promise.resolve());
+    const first = result.current.list;
+    expect(first).toStrictEqual([plain(local), plain(farm)]);
+    expect(result.current.gauges.read().get('fazenda')).toStrictEqual({ usage: farm.usage, jobs });
+    const heard: number[] = [];
+    const off = result.current.gauges.subscribe(() => heard.push(heard.length));
+    answers['remotes:overview'] = ok({
+      machines: [local, { ...farm, jobs, accounts: [...accounts] }],
+    });
+    act(() => vi.advanceTimersByTime(2000));
+    await act(() => Promise.resolve());
+    await act(() => Promise.resolve());
+    expect(result.current.list).toBe(first);
+    expect(result.current.gauges.read().get('fazenda')).toStrictEqual({
+      usage: farm.usage,
+      jobs,
+      accounts: [...accounts],
+    });
+    expect(heard).toStrictEqual([0]);
+    off();
   });
 });

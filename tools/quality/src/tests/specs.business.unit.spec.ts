@@ -80,7 +80,7 @@ function notTarget(file: string): Problem {
     code: 'VERBO-T003',
     location: `pkg/${file}`,
     message: 'A spec não é de nenhum alvo de teste.',
-    hint: 'Specs se chamam <alvo>.<business|validation|contract>.<unit|e2e>.spec.ts, ao lado do alvo.',
+    hint: 'Specs se chamam <alvo>.<business|validation|contract|browser>.<unit|e2e>.spec.ts, ao lado do alvo.',
   };
 }
 
@@ -530,5 +530,69 @@ describe('specProblems', () => {
         (item) => item.hint,
       ),
     ).toStrictEqual(["Importe-o: import { … } from './v.tsv';"]);
+  });
+});
+
+describe('the browser category', () => {
+  const VIEW: Definition = {
+    code: 'VW',
+    categories: { business: true, validation: false, contract: false, browser: true },
+    level: 'unit',
+  };
+  const withView: Definitions = {
+    version: 1,
+    targets: { 'src/a.ts': BUSINESS, 'src/v.view.tsx': VIEW },
+  };
+  const viewTargets = [...targets, { file: 'src/v.view.tsx', handler: false }];
+  const file = 'src/v.view.browser.unit.spec.tsx';
+  const named: NamedSpec = {
+    file,
+    target: 'src/v.view.tsx',
+    category: 'browser',
+    definition: VIEW,
+  };
+
+  test('[SPECS-BUS-U24] a browser spec is missing only where the category is on, with BRW cases', () => {
+    expect(
+      missingSpecs('', viewTargets, withView, [SPEC, 'src/v.view.business.unit.spec.tsx']),
+    ).toStrictEqual([
+      {
+        code: 'VERBO-T002',
+        location: 'src/v.view.browser.unit.spec.ts',
+        message: 'Falta a spec browser de src/v.view.tsx.',
+        hint: 'Crie-a com os casos [VW-BRW-U01]…',
+      },
+    ]);
+    expect(
+      missingSpecs('', viewTargets, withView, [SPEC, 'src/v.view.business.unit.spec.tsx', file]),
+    ).toStrictEqual([]);
+  });
+
+  test('[SPECS-BUS-U25] a browser spec is named after its target; without the category it is a T003', () => {
+    expect(nameSpec('', file, viewTargets, withView)).toStrictEqual(named);
+    expect(nameSpec('pkg/', 'src/a.browser.unit.spec.tsx', viewTargets, withView)).toStrictEqual({
+      code: 'VERBO-T003',
+      location: 'pkg/src/a.browser.unit.spec.tsx',
+      message: 'A categoria browser (unit) não está ligada para src/a.ts.',
+      hint: 'Ligue-a em .quality/tests/definitions.json, ou apague a spec.',
+    });
+  });
+
+  test('[SPECS-BUS-U26] the cases of a browser spec start with the BRW code', () => {
+    const code = [
+      "import { test } from 'vitest';",
+      "import { v } from './v.view';",
+      "test('[VW-BRW-U01] x', () => { expect(v).toBe(b); });",
+      "test('[VW-BUS-U02] y', () => { expect(v).toBe(b); });",
+    ].join('\n');
+    const files = new Set(['src/v.view.tsx', file]);
+    expect(specProblems('', sourceAt(file, code), named, files)).toStrictEqual([
+      {
+        code: 'VERBO-T012',
+        location: `${file}:4`,
+        message: 'O caso "[VW-BUS-U02] y" não começa com o ID [VW-BRW-UNN].',
+        hint: 'Comece o título com [VW-BRW-U01], [VW-BRW-U02]…',
+      },
+    ]);
   });
 });

@@ -3,7 +3,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, test } from 'vitest';
 import { connectionsContract } from '../../../../shared/contracts/connections.contract';
+import type { SignInFlow } from '../../../../shared/kernel/command';
 import { dispatch } from '../../../../shared/kernel/dispatch';
+import { ok } from '../../../../shared/kernel/result';
 import { ScriptedMock as HarnessMock } from '../../../shared/providers/harness/mocks/scripted.mock';
 import { FsAdapter } from '../../../shared/providers/documents/adapters/fs.adapter';
 import { MemoryMock } from '../../../shared/providers/secrets/mocks/memory.mock';
@@ -44,15 +46,25 @@ function account(): { dir: string; accounts: AccountService } {
   };
 }
 
-function handler(): LoginHandler {
+function handler(codex = new HarnessMock({ harness: 'codex' })): LoginHandler {
   return new LoginHandler(
     new LoginService(
       account().accounts,
-      new RuntimeService(new HarnessMock(), new HarnessMock({ harness: 'codex' })),
+      new RuntimeService(new HarnessMock(), codex),
       new LoginsRepository(),
     ),
   );
 }
+
+/** Um login por dispositivo: a página, sem código para colar de volta, e o código de uso único. */
+const DEVICE: SignInFlow = {
+  url: 'https://auth.example/device',
+  needsCode: false,
+  userCode: 'ABCD-12345',
+  answer: () => {},
+  cancel: () => {},
+  done: new Promise(() => {}),
+};
 
 describe('LoginHandler (contract)', () => {
   test('[CNLOGH-CTR-U01] serves the login operation of the connections contract', () => {
@@ -63,6 +75,19 @@ describe('LoginHandler (contract)', () => {
     expect(await dispatch(handler(), { id: 'codex-trabalho' })).toStrictEqual({
       ok: true,
       value: { id: 'codex-trabalho', url: 'https://login.example/authorize', needsCode: false },
+    });
+  });
+
+  test('[CNLOGH-CTR-U03] a login by device passes the contract with its one-time code', async () => {
+    const codex = new HarnessMock({ harness: 'codex', login: ok(DEVICE) });
+    expect(await dispatch(handler(codex), { id: 'codex-trabalho' })).toStrictEqual({
+      ok: true,
+      value: {
+        id: 'codex-trabalho',
+        url: 'https://auth.example/device',
+        needsCode: false,
+        userCode: 'ABCD-12345',
+      },
     });
   });
 });

@@ -46,7 +46,7 @@ describe('RunsService', () => {
     const w = world();
     expect(w.runs.execute('/loja', 'revisao')).toStrictEqual({
       ok: true,
-      value: { running: false, runs: [] },
+      value: { running: false, runs: [], machine: false },
     });
   });
 
@@ -57,7 +57,7 @@ describe('RunsService', () => {
     w.turns.start('c2');
     expect(w.runs.execute('/loja', 'revisao')).toStrictEqual({
       ok: true,
-      value: { running: true, runs: [run('c2'), run('c1')] },
+      value: { running: true, runs: [run('c2'), run('c1')], machine: false },
     });
     w.turns.finish('c2');
     w.turns.start('c1');
@@ -81,5 +81,17 @@ describe('RunsService', () => {
       ok: false,
       error: { code: 'io-failed', message: 'disco cheio' },
     });
+  });
+
+  test('[TGRUNS-BUS-U05] it says whether the trigger is on on this machine', () => {
+    const w = world();
+    w.state.arm('/loja', 'revisao', true, '2026-12-01T09:00:00.000Z');
+    expect(w.runs.execute('/loja', 'revisao')).toStrictEqual({
+      ok: true,
+      value: { running: false, runs: [], machine: true },
+    });
+    w.state.arm('/loja', 'revisao', false, '2026-12-01T09:00:00.000Z');
+    const off = w.runs.execute('/loja', 'revisao');
+    expect(off.ok && off.value.machine).toBe(false);
   });
 });

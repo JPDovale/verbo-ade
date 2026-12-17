@@ -85,12 +85,20 @@ export const triggerRunSchema = z.strictObject({
   pull: triggerPullSchema.optional(),
 });
 
-/** O que a interface mostra de um gatilho, além do arquivo: se ele dispara para a pessoa e as execuções. */
+/**
+ * O que a interface mostra de um gatilho, além do arquivo: se ele dispara nesta máquina, se está
+ * ligado para a pessoa e as execuções.
+ */
 const triggerShown = {
   project: projectPathSchema,
   slug: slugSchema,
-  /** Ligado para a pessoa: dispara nesta máquina. */
+  /** Dispara nesta máquina: ligado para a pessoa e nesta máquina. */
   armed: z.boolean(),
+  /**
+   * Ligado para a pessoa (no arquivo dela em `.verbo/people/`), em qualquer máquina. Um servidor de
+   * versão anterior não o manda: sem ele, vale o `armed`.
+   */
+  person: z.boolean().optional(),
   /** O próximo horário do cron (ligado ou não), em ISO 8601; `null` se não há outro (ou não é de horário). */
   next: z.string().nullable(),
   /** A última execução ainda está rodando: o próximo disparo só sai depois que ela acaba. */
@@ -114,16 +122,24 @@ export const brokenTriggerSchema = z.strictObject({
 
 /**
  * O estado dos gatilhos nesta máquina, na pasta privada (fora do git): de cada um (pela pasta do
- * projeto e o slug), o último horário já tratado (disparado, pulado ou o de quando ele foi ligado) e
- * as últimas execuções.
+ * projeto e o slug), se ele está ligado nesta máquina (a porta da máquina; a da pessoa é o arquivo
+ * dela), o último horário já tratado (disparado, pulado ou o de quando ele foi ligado) e as últimas
+ * execuções. Um gatilho sem entrada está desligado nesta máquina.
  */
 const triggerStateFileSchema = z.strictObject({
-  version: z.literal(1),
+  version: z.literal(2),
   triggers: z.record(
     z.string(),
-    z.strictObject({ handled: z.string(), runs: z.array(triggerRunSchema) }),
+    z.strictObject({
+      armed: z.boolean(),
+      handled: z.string(),
+      runs: z.array(triggerRunSchema),
+    }),
   ),
 });
+
+/** Onde desligar um gatilho: só nesta máquina, ou para a pessoa (em todas as máquinas). */
+export const armScopeSchema = z.enum(['machine', 'person']);
 
 export type TriggerFile = z.infer<typeof triggerFileSchema>;
 export type ScheduleFile = z.infer<typeof scheduleFileSchema>;
@@ -131,11 +147,31 @@ export type TriggerRun = z.infer<typeof triggerRunSchema>;
 export type Trigger = z.infer<typeof triggerSchema>;
 export type BrokenTrigger = z.infer<typeof brokenTriggerSchema>;
 export type TriggerStateFile = z.infer<typeof triggerStateFileSchema>;
+export type ArmScope = z.infer<typeof armScopeSchema>;
 
 /** Se o gatilho é de horário (um cron), e não da fila dos pull requests. */
 export function isScheduled<T extends TriggerFile>(file: T): file is Extract<T, ScheduleFile> {
   return !('on' in file);
 }
 
-/** Os arquivos salvos deste domínio, cada um com as migrações das versões de antes (nenhuma ainda). */
-export const triggerStateFileStored = storedFile(triggerStateFileSchema, 1, {});
+/** As entradas do estado da versão 1, cada uma com a porta da máquina ligada (o que não é entrada fica). */
+function armedAll(triggers: unknown): unknown {
+  if (typeof triggers !== 'object' || triggers === null || Array.isArray(triggers)) return triggers;
+  return Object.fromEntries(
+    Object.entries(triggers).map(([key, entry]: [string, unknown]) => [
+      key,
+      typeof entry === 'object' && entry !== null && !Array.isArray(entry)
+        ? { ...entry, armed: true }
+        : entry,
+    ]),
+  );
+}
+
+/**
+ * Os arquivos salvos deste domínio, cada um com as migrações das versões de antes. Na versão 2, a
+ * porta da máquina fica ligada em todo gatilho que já tinha estado aqui: a atualização liga a máquina
+ * só onde ele já tinha estado, e ele só dispara se também estiver ligado para a pessoa.
+ */
+export const triggerStateFileStored = storedFile(triggerStateFileSchema, 2, {
+  1: (data) => ({ ...data, triggers: armedAll(data['triggers']) }),
+});

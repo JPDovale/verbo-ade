@@ -113,4 +113,29 @@ export const ptCatalog: Wording = {
   backHome: 'Voltar para esta máquina',
   openMachines: 'Abrir Configurações → Máquinas',
   copyCommand: 'Copiar o comando',
+  sync: {
+    current: 'Em dia com este app',
+    syncing: (version) => `Instalando a versão ${version}…`,
+    downloading: (version, done) =>
+      done === null ? `Baixando a versão ${version}…` : `Baixando a versão ${version}: ${done}`,
+    waiting: (version) =>
+      `A versão ${version} está instalada: o servidor de lá reinicia quando os turnos dele acabarem.`,
+    failed: (version) => `O servidor de lá não ficou na versão ${version}.`,
+  },
+  syncReasons: {
+    'not-found': 'A release dessa versão não tem o pacote do servidor.',
+    'download-failed': 'O download do pacote falhou.',
+    'checksum-mismatch':
+      'O pacote baixado não confere com o SHA-256 da release: nada foi instalado.',
+    'install-failed': 'A instalação não terminou: o servidor de lá segue na versão dele.',
+    'upgrade-busy': 'O servidor de lá já está mudando para outra versão, pedida por outro app.',
+    development:
+      'Este app é o de desenvolvimento: ele não muda a versão do servidor de outra máquina.',
+    app: 'O servidor de lá é o de um app do Verbo: ele segue o app dele.',
+  },
+  syncOther: 'O servidor de lá não atendeu o pedido.',
+  contested: (there) =>
+    `Outro app pôs o servidor de lá na versão ${there} depois de este app tê-lo posto na dele.`,
+  retry: 'Tentar de novo',
+  syncTitle: (name) => `${name} não está na versão deste app`,
 };

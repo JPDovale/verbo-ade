@@ -1,5 +1,6 @@
 import { fireEvent, render, within } from '@testing-library/react';
 import { describe, expect, test } from 'vitest';
+import type { MachineSync } from '../../../../../shared/schemas/remote.schema';
 import type { Machine } from '../hooks/use-fleet.hook';
 import type { Remotes } from '../hooks/use-remotes.hook';
 import { RemoteComponent } from './remote.component';
@@ -26,6 +27,14 @@ const farm: Machine = {
   server: { ...server, version: '0.0.7' },
 };
 
+/** A remota conectada com a sincronização dada (na versão 0.1.0 deste app). */
+function synced(state: MachineSync['state'], more: Partial<MachineSync> = {}): Machine {
+  return {
+    ...farm,
+    sync: { state, version: '0.1.0', received: null, total: null, reason: null, ...more },
+  };
+}
+
 /** As ações sobre as máquinas, cada uma anotada. */
 function remotesOf(extra: Partial<Remotes> = {}) {
   const done: string[] = [];
@@ -34,6 +43,7 @@ function remotesOf(extra: Partial<Remotes> = {}) {
     error: undefined,
     reconnect: (machine) => done.push(`reconnect ${machine}`),
     remove: (machine) => done.push(`remove ${machine}`),
+    align: (machine) => done.push(`align ${machine}`),
     ...extra,
   };
   return { remotes, done };
@@ -236,5 +246,74 @@ describe('RemoteComponent', () => {
     );
     const up = render(<RemoteComponent machine={farm} remotes={remotesOf().remotes} />);
     expect(up.container.firstElementChild?.children).toHaveLength(1);
+  });
+
+  test('[REMO5-BUS-U09] connected, a line below says how the server there is with the version of this app; a failed sync has the button to try again, which waits while it goes on', () => {
+    document.documentElement.lang = 'en';
+    const current = render(
+      <RemoteComponent machine={synced('current')} remotes={remotesOf().remotes} />,
+    );
+    expect(within(current.container).getByText('Up to date with this app').className).toBe(
+      'text-xs text-muted',
+    );
+    expect(buttonsOf(current.container)).toStrictEqual(['Reconnect', 'Remove Fazenda']);
+    const installing = render(
+      <RemoteComponent machine={synced('syncing')} remotes={remotesOf().remotes} />,
+    );
+    expect(within(installing.container).getByText('Installing version 0.1.0…').tagName).toBe('P');
+    expect(buttonsOf(installing.container)).toStrictEqual(['Reconnect', 'Remove Fazenda']);
+    const { remotes, done } = remotesOf();
+    const failed = render(
+      <RemoteComponent machine={synced('failed', { reason: 'contested' })} remotes={remotes} />,
+    );
+    const view = within(failed.container);
+    expect(view.getByText('The server there did not move to version 0.1.0.').className).toBe(
+      'text-xs text-danger',
+    );
+    expect(buttonsOf(failed.container)).toStrictEqual(['Reconnect', 'Remove Fazenda', 'Try again']);
+    fireEvent.click(view.getByRole('button', { name: 'Try again' }));
+    expect(done).toStrictEqual(['align fazenda']);
+    const busy = render(
+      <RemoteComponent
+        machine={synced('failed', { reason: 'install-failed' })}
+        remotes={remotesOf({ busy: 'fazenda' }).remotes}
+      />,
+    );
+    expect(
+      within(busy.container).getByRole('button', { name: 'Try again' }).hasAttribute('disabled'),
+    ).toBe(true);
+  });
+
+  test('[REMO5-BUS-U10] a server that only changes by hand (manual, or unavailable with the reason) shows the warning of versions with the commands; one that syncs does not', () => {
+    document.documentElement.lang = 'en';
+    const warning =
+      'The server there is version 0.0.7; the one of this machine, 0.1.0. To update the one there, install the new package on it:';
+    const manual = render(
+      <RemoteComponent machine={synced('manual')} remotes={remotesOf().remotes} version="0.0.6" />,
+    );
+    expect(within(manual.container).getByText(warning).className).toBe('text-xs text-muted');
+    expect(manual.container.querySelector('pre')?.textContent).toBe(
+      'tar -xzf verbo-ade-server-<version>-linux-x64.tar.gz\ncd verbo-ade-server\n./install.sh',
+    );
+    const unavailable = render(
+      <RemoteComponent
+        machine={synced('unavailable', { reason: 'development' })}
+        remotes={remotesOf().remotes}
+      />,
+    );
+    expect(within(unavailable.container).getByText(warning).tagName).toBe('P');
+    expect(
+      within(unavailable.container).getByText(
+        'This is a development app: it does not change the version of the server of another machine.',
+      ).className,
+    ).toBe('text-xs text-faint');
+    const syncing = render(
+      <RemoteComponent
+        machine={synced('downloading')}
+        remotes={remotesOf().remotes}
+        version="0.0.6"
+      />,
+    );
+    expect(syncing.container.querySelector('pre')).toBe(null);
   });
 });

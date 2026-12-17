@@ -1,9 +1,9 @@
 import { agentsContract } from '../contracts/agents.contract';
 import { browserContract, browserEvents } from '../contracts/browser.contract';
 import { chatsContract, chatsEvents } from '../contracts/chats.contract';
-import { codeHostContract } from '../contracts/code-host.contract';
+import { codeHostContract, codeHostEvents } from '../contracts/code-host.contract';
 import { commandsContract, commandsEvents } from '../contracts/commands.contract';
-import { connectionsContract } from '../contracts/connections.contract';
+import { connectionsContract, connectionsEvents } from '../contracts/connections.contract';
 import { hostContract, hostEvents } from '../contracts/host.contract';
 import { machineContract, machineEvents } from '../contracts/machine.contract';
 import { projectsContract } from '../contracts/projects.contract';
@@ -50,7 +50,9 @@ export const verboContracts = {
 export const verboEvents = {
   browser: browserEvents,
   chats: chatsEvents,
+  codeHost: codeHostEvents,
   commands: commandsEvents,
+  connections: connectionsEvents,
   host: hostEvents,
   machine: machineEvents,
   remotes: remotesEvents,

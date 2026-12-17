@@ -9,7 +9,18 @@ function unregistered(provider: string): string {
   return `Nenhum harness registrado tem o id ${provider}.`;
 }
 
-/** Começa o login por assinatura de uma conta no CLI do provedor: devolve a página de login dele. */
+/** O login que começou: a página do provedor e, num login por dispositivo, o código de uso único. */
+interface Started {
+  readonly id: string;
+  readonly url: string;
+  readonly needsCode: boolean;
+  readonly userCode?: string;
+}
+
+/**
+ * Começa o login por assinatura de uma conta no CLI do provedor: devolve a página de login dele (e o
+ * código de uso único, quando o CLI mostra um).
+ */
 export class LoginService {
   constructor(
     private readonly accounts: AccountService,
@@ -17,9 +28,7 @@ export class LoginService {
     private readonly logins: LoginsRepository,
   ) {}
 
-  async execute(
-    id: string,
-  ): Promise<Result<{ id: string; url: string; needsCode: boolean }, AppError>> {
+  async execute(id: string): Promise<Result<Started, AppError>> {
     const account = this.accounts.execute(id);
     if (!account.ok) return account;
     const { provider } = account.value.connection;
@@ -28,6 +37,7 @@ export class LoginService {
     const flow = await harness.login(account.value.environment);
     if (!flow.ok) return flow;
     this.logins.save(id, flow.value);
-    return ok({ id, url: flow.value.url, needsCode: flow.value.needsCode });
+    const { url, needsCode, userCode } = flow.value;
+    return ok({ id, url, needsCode, ...(userCode === undefined ? {} : { userCode }) });
   }
 }

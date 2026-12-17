@@ -1,7 +1,16 @@
+import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
-import { defineConfig } from 'vitest/config';
+import { playwright } from '@vitest/browser-playwright';
+import { configDefaults, defineConfig } from 'vitest/config';
 
-/** As specs do processo principal, do servidor e do shared rodam em Node; as do renderer, num DOM (happy-dom). */
+/** As specs `browser` do renderer: as únicas que rodam num navegador de verdade. */
+const BROWSER_SPECS = 'src/renderer/**/*.browser.unit.spec.tsx';
+
+/**
+ * As specs do processo principal, do servidor e do shared rodam em Node; as do renderer, num DOM
+ * (happy-dom); as da categoria `browser`, num Chromium headless (o Playwright), com os tokens e o
+ * Tailwind de verdade, para medir as caixas do layout.
+ */
 export default defineConfig({
   test: {
     /**
@@ -24,6 +33,26 @@ export default defineConfig({
           name: 'dom',
           environment: 'happy-dom',
           include: ['src/renderer/**/*.spec.ts', 'src/renderer/**/*.spec.tsx'],
+          exclude: [...configDefaults.exclude, BROWSER_SPECS],
+        },
+      },
+      {
+        plugins: [react(), tailwindcss()],
+        test: {
+          name: 'browser',
+          include: [BROWSER_SPECS],
+          /** O CSS do app, carregado pelo projeto (a spec não importa CSS): os tokens, o Tailwind e as fontes. */
+          setupFiles: ['src/renderer/src/design-system/tokens.css'],
+          browser: {
+            enabled: true,
+            provider: playwright(),
+            headless: true,
+            /** A janela de tamanho fixo: as caixas medidas não dependem da tela de quem roda. */
+            viewport: { width: 1280, height: 800 },
+            instances: [{ browser: 'chromium' }],
+            /** Sem a foto da tela na falha: ela ficaria na pasta do repositório (`.vitest`). */
+            screenshotFailures: false,
+          },
         },
       },
     ],

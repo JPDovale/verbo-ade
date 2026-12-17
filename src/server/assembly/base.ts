@@ -40,6 +40,7 @@ export function foundations(env: Env, say: (line: string) => void) {
       electron: env.ELECTRON_RUN_AS_NODE !== undefined,
       appImage: env.APPIMAGE,
       headless: isHeadless(env),
+      home: env.VERBO_SERVER_HOME,
       env: { VERBO_PRIVATE_DIR: secret, VERBO_CONFIG_DIR: config },
     }),
     clock: new SystemAdapter(),

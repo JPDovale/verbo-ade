@@ -3,6 +3,7 @@ import { fail, ok, type Result } from '../../../../../shared/kernel/result';
 import type { LinkState } from '../../../../../shared/schemas/host.schema';
 import {
   LOCAL_MACHINE,
+  type MachineSync,
   type Remote,
   type RemoteState,
 } from '../../../../../shared/schemas/remote.schema';
@@ -12,6 +13,7 @@ import {
   type FleetChange,
   type FleetSync,
   type MachineState,
+  type Release,
 } from '../fleet.provider';
 
 /** Como uma conexão está: o estado, quem respondeu e o erro da última falha. */
@@ -57,6 +59,8 @@ export interface Fleet {
   readonly name: string;
   /** Abre a linha de uma máquina remota. Sem isto (o modo web, que não tem túnel), nenhuma é aberta. */
   readonly open?: (remote: Remote) => Line;
+  /** A interface dona da frota: a versão que os servidores das remotas seguem. */
+  readonly release: Release;
 }
 
 /** Uma máquina remota da frota: como ela foi guardada e a linha aberta para ela. */
@@ -132,6 +136,8 @@ function unknown(machine: string): Result<never, AppError> {
  */
 export class LinksAdapter extends FleetProvider {
   private readonly members = new Map<string, Member>();
+  /** Como o servidor de cada remota está com a versão da interface, pelo último que se marcou. */
+  private readonly syncs = new Map<string, MachineSync>();
   private current: string = LOCAL_MACHINE;
   private readonly listeners: ((machine: string, channel: string, data: unknown) => void)[] = [];
   private readonly watchers: ((change: FleetChange) => void)[] = [];
@@ -154,6 +160,7 @@ export class LinksAdapter extends FleetProvider {
     });
     leaving.forEach((member) => {
       this.members.delete(member.remote.id);
+      this.syncs.delete(member.remote.id);
       member.line.link.close();
     });
     const renamed = [...this.members.values()].filter(
@@ -213,8 +220,20 @@ export class LinksAdapter extends FleetProvider {
       error: local.value.error,
       server: local.value.server,
       focused: this.current === LOCAL_MACHINE,
+      sync: this.inStep(),
     };
     return ok([here, ...[...this.members.values()].map((member) => this.stateOf(member))]);
+  }
+
+  override release(): Result<Release, AppError> {
+    return ok(this.fleet.release);
+  }
+
+  override mark(machine: string, sync: MachineSync): Result<MachineSync, AppError> {
+    if (!this.members.has(machine)) return unknown(machine);
+    this.syncs.set(machine, sync);
+    this.changed('state');
+    return ok(sync);
   }
 
   override reconnect(machine: string): Result<string, AppError> {
@@ -235,6 +254,7 @@ export class LinksAdapter extends FleetProvider {
   override close(): Result<number, AppError> {
     const closed = [...this.members.values()];
     this.members.clear();
+    this.syncs.clear();
     closed.forEach((member) => member.line.link.close());
     const lost = this.current !== LOCAL_MACHINE;
     this.current = LOCAL_MACHINE;
@@ -292,6 +312,18 @@ export class LinksAdapter extends FleetProvider {
       ...conditionOf(link, fault),
       server: link.server,
       focused: this.current === remote.id,
+      sync: this.syncs.get(remote.id) ?? this.inStep(),
+    };
+  }
+
+  /** Na versão da interface: a local sempre, e uma remota antes de alguma sincronização. */
+  private inStep(): MachineSync {
+    return {
+      state: 'current',
+      version: this.fleet.release.version,
+      received: null,
+      total: null,
+      reason: null,
     };
   }
 

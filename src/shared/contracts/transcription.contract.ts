@@ -42,9 +42,23 @@ export const transcriptionContract = defineContract('transcription', {
   audio: { input: byId, output: z.strictObject({ data: z.string() }) },
   /** Apaga a gravação: o áudio e o texto. */
   remove: { input: byId, output: byId },
+  /**
+   * Para a gravação no ar sem transcrever: o que se ouviu dela é esquecido, e o áudio fica guardado,
+   * com a gravação interrompida, para recuperar em Configurações. Uma que já estava interrompida
+   * volta como está. Devolve a gravação.
+   */
+  cancel: { input: byId, output: recordingSchema },
 });
 
-/** O que o servidor avisa: `changed`, uma gravação ou o modelo mudou (quem mostra relê). */
+/**
+ * O que o servidor avisa: `changed`, uma gravação ou o modelo mudou (quem mostra relê); `heard`, o
+ * texto que já se ouviu da gravação no ar, a cada trecho ouvido.
+ */
 export const transcriptionEvents = defineEvents('transcription', {
   changed: z.strictObject({}),
+  /**
+   * Todo o texto ouvido da gravação até agora (os trechos juntos, na ordem), não só o último trecho.
+   * É provisório: o texto final, ao parar, sai de `transcribe` e pode diferir dele.
+   */
+  heard: z.strictObject({ id: recordingIdSchema, text: z.string() }),
 });

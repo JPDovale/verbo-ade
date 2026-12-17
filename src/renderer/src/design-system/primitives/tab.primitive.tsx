@@ -13,24 +13,24 @@ export interface TabProps {
   readonly icon: IconName;
   /** Carregando: o ícone gira. */
   readonly busy?: boolean;
-  /** O sinal do estado do que a aba mostra (um chat trabalhando, esperando, terminado sem ser visto). */
+  /**
+   * O sinal do estado do que a aba mostra (um chat trabalhando, esperando, terminado sem ser visto),
+   * num lugar do mesmo tamanho em toda aba, vazio sem sinal: o sinal que chega ou sai não muda a
+   * largura dela.
+   */
   readonly mark?: ReactNode;
   /** Segurar a aba e arrastar a leva para outro lugar (outra janela, ou uma janela nova). */
   readonly onDragStart?: (() => void) | undefined;
   readonly onDragEnd?: (() => void) | undefined;
   /** Apagada: o que ela mostra está fora de alcance agora (o contexto de uma máquina sem conexão). */
   readonly dim?: boolean;
-  /**
-   * Do tamanho do nome, sem a largura mínima das outras (as abas de outra máquina na faixa: são
-   * muitas, e só levam a ela).
-   */
-  readonly fit?: boolean;
 }
 
-/** A largura da aba: com um mínimo, para as abas de um lugar terem todas um bom alvo; ou a do nome. */
-const WIDTHS = { full: 'max-w-48 min-w-28', fit: 'max-w-48' } as const;
-
-/** Uma aba: o ícone e o nome (escolhe a aba) e, se ela se fecha, o botão no canto. */
+/**
+ * Uma aba: o ícone, o nome e o lugar do sinal (escolhe a aba) e, se ela se fecha, o botão no canto.
+ * Toda aba tem a mesma largura para o mesmo nome (com um mínimo, para ser um bom alvo, e um máximo,
+ * que corta o nome comprido): destacada ou não, com sinal ou sem, de uma máquina ou de outra.
+ */
 export function Tab({
   label,
   active,
@@ -43,7 +43,6 @@ export function Tab({
   onDragStart,
   onDragEnd,
   dim = false,
-  fit = false,
 }: TabProps): ReactElement {
   const movable = onDragStart !== undefined;
   return (
@@ -56,7 +55,7 @@ export function Tab({
         event.dataTransfer.effectAllowed = 'move';
         onDragStart();
       }}
-      className={`flex h-7 ${WIDTHS[fit ? 'fit' : 'full']} shrink-0 items-center gap-1 rounded-md pr-0.5 pl-2 text-xs transition-colors ${active ? 'bg-line text-text' : 'text-muted hover:bg-line hover:text-text'}${dim ? ' opacity-50' : ''}`}
+      className={`flex h-7 max-w-48 min-w-28 shrink-0 items-center gap-1 rounded-md pr-0.5 pl-2 text-xs transition-colors ${active ? 'bg-line text-text' : 'text-muted hover:bg-line hover:text-text'}${dim ? ' opacity-50' : ''}`}
     >
       <button
         aria-current={active ? 'page' : undefined}
@@ -67,7 +66,7 @@ export function Tab({
       >
         <Icon name={busy ? 'loading' : icon} size="tiny" />
         <span className="truncate">{label}</span>
-        {mark}
+        <span className="flex size-5 shrink-0 items-center justify-center gap-0.5">{mark}</span>
       </button>
       {onClose !== undefined && (
         <button

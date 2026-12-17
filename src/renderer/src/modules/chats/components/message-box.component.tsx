@@ -135,6 +135,7 @@ export function MessageBoxComponent({
   const workspace = <Where current={current} onChoose={setPlace} selected={place} tile={tile} />;
   return (
     <ComposerComponent
+      chat={opened}
       controls={
         <>
           <ControlsComponent fresh={fresh} live={live} shown={shown} workspace={workspace} />

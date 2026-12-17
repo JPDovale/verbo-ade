@@ -90,6 +90,7 @@ describe('SaveService', () => {
         slug: 'revisao-diaria',
         ...DAILY,
         armed: true,
+        person: true,
         next: '2026-12-01T09:00:00.000Z',
         running: false,
         runs: [],
@@ -104,7 +105,7 @@ describe('SaveService', () => {
     });
     expect(w.state.read(w.repo, 'revisao-diaria')).toStrictEqual({
       ok: true,
-      value: { handled: NOW, runs: [] },
+      value: { armed: true, handled: NOW, runs: [] },
     });
   });
 
@@ -158,6 +159,7 @@ describe('SaveService', () => {
         slug: 'revisao-diaria',
         ...edited,
         armed: true,
+        person: true,
         next: '2026-12-02T15:00:00.000Z',
         running: false,
         runs: [],
@@ -165,7 +167,7 @@ describe('SaveService', () => {
     });
     expect(w.state.read(w.repo, 'revisao-diaria')).toStrictEqual({
       ok: true,
-      value: { handled: LATER, runs: [] },
+      value: { armed: true, handled: LATER, runs: [] },
     });
   });
 
@@ -192,10 +194,28 @@ describe('SaveService', () => {
         slug: 'quebrado',
         ...DAILY,
         armed: false,
+        person: false,
         next: '2026-12-01T09:00:00.000Z',
         running: false,
         runs: [],
       },
+    });
+  });
+
+  test('[TGSAVS-BUS-U09] editing a trigger off on this machine keeps it off here and on for the person', async () => {
+    const w = world();
+    await w.save.execute({ project: w.repo, ...DAILY });
+    w.state.arm(w.repo, 'revisao-diaria', false, NOW);
+    w.clock.set(LATER);
+    const edited = await w.save.execute({ project: w.repo, slug: 'revisao-diaria', ...DAILY });
+    expect(edited.ok && [edited.value.armed, edited.value.person]).toStrictEqual([false, true]);
+    expect(w.state.read(w.repo, 'revisao-diaria')).toStrictEqual({
+      ok: true,
+      value: { armed: false, handled: LATER, runs: [] },
+    });
+    expect(w.people.armed(w.repo, 'ana-souza')).toStrictEqual({
+      ok: true,
+      value: ['revisao-diaria'],
     });
   });
 });

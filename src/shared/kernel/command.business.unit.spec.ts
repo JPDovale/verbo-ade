@@ -247,3 +247,90 @@ describe('startSignIn and the URL in the output', () => {
     expect(result.value.url).toBe(URL);
   });
 });
+
+const DEVICE_URL = 'https://login.example/device';
+/** Um login por dispositivo: o código de uso único é `LETRAS-DÍGITOS`, e o prazo nunca estoura. */
+const DEVICE: SignInCommand = {
+  ...LOGIN,
+  needsCode: false,
+  userCode: { pattern: /[A-Z]+-[0-9]+/, deadline: new Promise(() => {}) },
+};
+
+describe('startSignIn with a one-time code', () => {
+  test('[CMD-BUS-U19] answers with the URL and the one-time code once both are shown, and a deadline after it kills nothing', async () => {
+    const deadline = Promise.withResolvers<void>();
+    const cli = program(`Abra ${DEVICE_URL}\n`, 'e digite\n', '  ABCD-1234\n');
+    const result = await startSignIn(starting(ok(cli.running)).runner, {
+      ...DEVICE,
+      userCode: { pattern: /[A-Z]+-[0-9]+/, deadline: deadline.promise },
+    });
+    assert(result.ok);
+    expect({
+      url: result.value.url,
+      needsCode: result.value.needsCode,
+      userCode: result.value.userCode,
+    }).toStrictEqual({ url: DEVICE_URL, needsCode: false, userCode: 'ABCD-1234' });
+    deadline.resolve();
+    await deadline.promise;
+    expect(cli.log).toStrictEqual([]);
+  });
+
+  test('[CMD-BUS-U20] the URL and the code split across pieces, with the colors of the terminal, only count once whole', async () => {
+    const cli = program(
+      'Abra \u001b[94mhttps://login.example/dev',
+      'ice\u001b[0m\n',
+      'Digite \u001b[90m(expira em 15 minutos)\u001b[0m\n   \u001b[94mABCD-12',
+      '34\u001b[0m\n',
+    );
+    const result = await startSignIn(starting(ok(cli.running)).runner, DEVICE);
+    assert(result.ok);
+    expect({ url: result.value.url, userCode: result.value.userCode }).toStrictEqual({
+      url: DEVICE_URL,
+      userCode: 'ABCD-1234',
+    });
+  });
+
+  test('[CMD-BUS-U21] a CLI that exits well after the URL and before the code did not open the login', async () => {
+    const cli = program(`Abra ${DEVICE_URL}\n`);
+    cli.end(exited(0, `Abra ${DEVICE_URL}\n`));
+    expect(await startSignIn(starting(ok(cli.running)).runner, DEVICE)).toStrictEqual({
+      ok: false,
+      error: { code: 'login-failed', message: 'O CLI terminou sem abrir o login.' },
+    });
+  });
+
+  test('[CMD-BUS-U22] a CLI that exits with an error after the URL and before the code is explained by its last line', async () => {
+    const cli = program(`Abra ${DEVICE_URL}\n`);
+    cli.end(exited(1, `Abra ${DEVICE_URL}\n`, 'sem código\n'));
+    expect(await startSignIn(starting(ok(cli.running)).runner, DEVICE)).toStrictEqual({
+      ok: false,
+      error: { code: 'login-failed', message: 'O login não terminou: sem código' },
+    });
+  });
+
+  test('[CMD-BUS-U23] a code that does not come before the deadline kills the CLI and fails the login', async () => {
+    const cli = program(`Abra ${DEVICE_URL}\n`, 'aguarde\n');
+    const result = await startSignIn(starting(ok(cli.running)).runner, {
+      ...DEVICE,
+      userCode: { pattern: /[A-Z]+-[0-9]+/, deadline: Promise.resolve() },
+    });
+    expect(result).toStrictEqual({
+      ok: false,
+      error: { code: 'login-failed', message: 'O CLI não mostrou o código a tempo.' },
+    });
+    expect(cli.log).toStrictEqual(['kill']);
+  });
+
+  test('[CMD-BUS-U24] without the pattern of the code, the flow has no code, even if the output shows one', async () => {
+    const cli = program(`Abra ${DEVICE_URL}\n`, '  ABCD-1234\n');
+    const result = await startSignIn(starting(ok(cli.running)).runner, LOGIN);
+    assert(result.ok);
+    expect(Object.keys(result.value)).toStrictEqual([
+      'url',
+      'needsCode',
+      'answer',
+      'cancel',
+      'done',
+    ]);
+  });
+});
