@@ -4,7 +4,7 @@ import type { DossierService } from './dossier.service';
 import type { BrowserToolsPort } from '../../browser/public.port';
 import type { ToolboxPort } from '../../sandboxes/public.port';
 
-/** As ferramentas da hospedagem (as de pull request e, no chat que revisa um, as da revisão). */
+/** As ferramentas da hospedagem (as de pull request, as das issues e, no chat que revisa um, as da revisão). */
 type HostBenchService = Pick<ReviewToolsService, 'execute'>;
 
 /** As ferramentas de sandbox (a caixa toda, ou só as `sandbox_*`). */
