@@ -7,7 +7,7 @@ import { storedFile } from '../kernel/stored';
  * está em outro. `used` é o ocupado (os blocos menos os livres), `free` o livre para quem usa e
  * `total` o tamanho dele.
  */
-export const machineVolumeSchema = z.strictObject({
+const machineVolumeSchema = z.strictObject({
   kind: z.enum(['private', 'containers']),
   used: z.number().nonnegative(),
   free: z.number().nonnegative(),

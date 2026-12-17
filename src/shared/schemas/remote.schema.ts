@@ -94,7 +94,7 @@ const machineJobSchema = z.strictObject({
 });
 
 /** Os limites de testes e de sandboxes de uma máquina, com a ocupação de cada um, somando os projetos. */
-export const machineJobsSchema = z.strictObject({
+const machineJobsSchema = z.strictObject({
   tests: machineJobSchema,
   sandboxes: machineJobSchema,
 });
@@ -105,7 +105,7 @@ export type MachineJobs = z.infer<typeof machineJobsSchema>;
  * Uma conta conectada numa máquina: a de um provedor de agentes (com o status do login: `null`
  * enquanto ele é conferido) ou a da hospedagem do código (sempre com o login de quem entrou).
  */
-export const machineAccountSchema = z.discriminatedUnion('kind', [
+const machineAccountSchema = z.discriminatedUnion('kind', [
   z.strictObject({
     kind: z.literal('provider'),
     id: slugSchema,
