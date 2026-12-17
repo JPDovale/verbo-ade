@@ -200,13 +200,8 @@ const SANDBOXES = ['read-only', 'workspace-write', 'danger-full-access'] as cons
 const SEARCHES = ['disabled', 'cached', 'live'] as const;
 
 /** Uma escolha do Codex entre opções: a chave no runtime, o padrão e se o composer a oferece. */
-function choice(
-  key: string,
-  options: readonly string[],
-  fallback: string,
-  composer = true,
-): HarnessDescriptor['settings'][number] {
-  return { key, kind: 'choice', options: [...options], default: fallback, composer };
+function choice(key: string, options: readonly string[], fallback: string, composer = true) {
+  return { key, kind: 'choice' as const, options: [...options], default: fallback, composer };
 }
 
 /** O que o Codex declara ao app: os modelos, o esforço de raciocínio, as aprovações e a sandbox. */
@@ -687,9 +682,23 @@ export type OpenaiSdkOptions = Executable & {
   readonly expose?: Expose;
   /** Quanto uma ferramenta do app ou a vez na fila de comandos pode segurar o turno (em ms). */
   readonly longWait: number;
+  /**
+   * Se a interface que o servidor atende é de outra máquina (o servidor sem interface): o navegador
+   * dela não alcança o `localhost` daqui, e o login é por dispositivo (`codex login --device-auth`).
+   */
+  readonly remote?: boolean;
 };
 
 const ACCOUNT_VARIABLES = /^(?:OPENAI_|CODEX_)/;
+
+/** Quanto esperar o código de uso único do login por dispositivo aparecer, em milissegundos. */
+const DEVICE_CODE_WAIT = 30_000;
+
+/**
+ * O código de uso único do `codex login --device-auth` (o 0.172.0 mostra `6YYM-NTJZ1`): grupos de
+ * letras maiúsculas e dígitos separados por hífen, sozinho na linha dele.
+ */
+const DEVICE_CODE = /(?<=^[ \t]*)[A-Z0-9]{4,}(?:-[A-Z0-9]{4,})+(?=[ \t]*$)/m;
 
 /** O alvo do binário dentro do pacote de plataforma (`@openai/codex-<os>-<arch>`) de cada sistema. */
 const TARGETS: Readonly<Record<string, string>> = {
@@ -795,14 +804,22 @@ export class OpenaiSdkAdapter extends HarnessProvider {
     return fail({ code: 'usage-unavailable', message: `O Codex não deu o uso: ${why}` });
   }
 
-  override login(account: AccountEnvironment): Promise<Result<SignInFlow, AppError>> {
-    if (!this.binary.ok) return Promise.resolve(this.binary);
-    return startSignIn(this.options.runner, {
-      command: [this.binary.value, 'login'],
-      env: this.environment(account),
-      apiKey: account.apiKey,
-      needsCode: false,
-    });
+  /**
+   * O login pelo CLI: o navegador volta sozinho ao `localhost`; para uma interface de outra máquina,
+   * por dispositivo, com o código de uso único que o CLI mostra (no prazo, ou o CLI é encerrado).
+   */
+  override async login(account: AccountEnvironment): Promise<Result<SignInFlow, AppError>> {
+    if (!this.binary.ok) return this.binary;
+    const login = { env: this.environment(account), apiKey: account.apiKey, needsCode: false };
+    if (this.options.remote !== true)
+      return startSignIn(this.options.runner, { ...login, command: [this.binary.value, 'login'] });
+    const deadline = Promise.withResolvers<void>();
+    const timer = setTimeout(deadline.resolve, DEVICE_CODE_WAIT);
+    const command = [this.binary.value, 'login', '--device-auth'] as const;
+    const userCode = { pattern: DEVICE_CODE, deadline: deadline.promise };
+    const flow = await startSignIn(this.options.runner, { ...login, command, userCode });
+    clearTimeout(timer);
+    return flow;
   }
 
   override async ask(

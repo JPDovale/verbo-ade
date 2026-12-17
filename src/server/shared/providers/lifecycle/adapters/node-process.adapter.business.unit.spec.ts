@@ -38,7 +38,13 @@ describe('NodeProcessAdapter', () => {
     const runtime = app('{"version":"1.2.3"}');
     expect(new NodeProcessAdapter(runtime).identity()).toStrictEqual({
       ok: true,
-      value: { version: '1.2.3', build: '1.2.3-a72bbfd20c815', hostname: hostname() },
+      value: {
+        version: '1.2.3',
+        build: '1.2.3-a72bbfd20c815',
+        hostname: hostname(),
+        releases: null,
+        root: null,
+      },
     });
   });
 
@@ -46,7 +52,13 @@ describe('NodeProcessAdapter', () => {
     const runtime = app('{"name":"x"}');
     expect(new NodeProcessAdapter(runtime).identity()).toStrictEqual({
       ok: true,
-      value: { version: '0.0.0', build: '0.0.0-a72bbfd20c815', hostname: hostname() },
+      value: {
+        version: '0.0.0',
+        build: '0.0.0-a72bbfd20c815',
+        hostname: hostname(),
+        releases: null,
+        root: null,
+      },
     });
   });
 
@@ -135,11 +147,23 @@ describe('NodeProcessAdapter', () => {
     expect(adapter.identity()).toStrictEqual(first);
     expect(adapter.identity()).toStrictEqual({
       ok: true,
-      value: { version: '1.2.3', build: '1.2.3-a72bbfd20c815', hostname: hostname() },
+      value: {
+        version: '1.2.3',
+        build: '1.2.3-a72bbfd20c815',
+        hostname: hostname(),
+        releases: null,
+        root: null,
+      },
     });
     expect(new NodeProcessAdapter(runtime).identity()).toStrictEqual({
       ok: true,
-      value: { version: '9.9.9', build: '9.9.9-1d427df9e8cb76', hostname: hostname() },
+      value: {
+        version: '9.9.9',
+        build: '9.9.9-1d427df9e8cb76',
+        hostname: hostname(),
+        releases: null,
+        root: null,
+      },
     });
   });
 
@@ -150,7 +174,13 @@ describe('NodeProcessAdapter', () => {
     writeFileSync(runtime.packageFile, '{"version":"2.0.0"}');
     expect(adapter.identity()).toStrictEqual({
       ok: true,
-      value: { version: '2.0.0', build: '2.0.0-a72bbfd20c815', hostname: hostname() },
+      value: {
+        version: '2.0.0',
+        build: '2.0.0-a72bbfd20c815',
+        hostname: hostname(),
+        releases: null,
+        root: null,
+      },
     });
   });
 
@@ -166,15 +196,109 @@ describe('NodeProcessAdapter', () => {
     });
   });
 
+  test('[NODEPR-BUS-U12] a headless server of the installed package comes back through current: its Node, its script and the variable that points to it', () => {
+    const runtime = {
+      ...app('{}'),
+      execPath: '/home/ana/.local/share/verbo-ade-server/1.2.3/bin/node',
+      headless: true,
+      home: '/home/ana/.local/share/verbo-ade-server/current',
+    };
+    expect(new NodeProcessAdapter(runtime).command()).toStrictEqual({
+      ok: true,
+      value: {
+        exec: '/home/ana/.local/share/verbo-ade-server/current/bin/node',
+        args: ['/home/ana/.local/share/verbo-ade-server/current/out/main/server.js', 'serve'],
+        env: {
+          VERBO_SECRET: '/s',
+          VERBO_HEADLESS: '1',
+          VERBO_SERVER_HOME: '/home/ana/.local/share/verbo-ade-server/current',
+        },
+      },
+    });
+  });
+
+  test('[NODEPR-BUS-U13] without the variable, or out of the headless server, the command and the identity are as before', () => {
+    const runtime = app('{"version":"1.2.3"}');
+    const home = '/home/ana/.local/share/verbo-ade-server/current';
+    expect(new NodeProcessAdapter({ ...runtime, home }).command()).toStrictEqual({
+      ok: true,
+      value: {
+        exec: '/usr/bin/node',
+        args: [runtime.script, 'serve'],
+        env: { VERBO_SECRET: '/s' },
+      },
+    });
+    expect(new NodeProcessAdapter({ ...runtime, home }).identity()).toStrictEqual({
+      ok: true,
+      value: {
+        version: '1.2.3',
+        build: '1.2.3-a72bbfd20c815',
+        hostname: hostname(),
+        releases: null,
+        root: null,
+      },
+    });
+    expect(
+      new NodeProcessAdapter({ ...runtime, headless: true, home: undefined }).command(),
+    ).toStrictEqual({
+      ok: true,
+      value: {
+        exec: '/usr/bin/node',
+        args: [runtime.script, 'serve'],
+        env: { VERBO_SECRET: '/s', VERBO_HEADLESS: '1' },
+      },
+    });
+  });
+
+  test('[NODEPR-BUS-U14] the identity says where the releases of the package are and the folder of its versions; a package.json without releases says none', () => {
+    const runtime = app(
+      '{"version":"1.2.3","releases":"https://github.com/dono/verbo-ade/releases/download"}',
+    );
+    const home = '/home/ana/.local/share/verbo-ade-server/current';
+    expect(new NodeProcessAdapter({ ...runtime, headless: true, home }).identity()).toStrictEqual({
+      ok: true,
+      value: {
+        version: '1.2.3',
+        build: '1.2.3-a72bbfd20c815-headless',
+        hostname: hostname(),
+        releases: 'https://github.com/dono/verbo-ade/releases/download',
+        root: '/home/ana/.local/share/verbo-ade-server',
+      },
+    });
+    const empty = app('{"version":"1.2.3","releases":""}');
+    expect(new NodeProcessAdapter({ ...empty, headless: true }).identity()).toStrictEqual({
+      ok: true,
+      value: {
+        version: '1.2.3',
+        build: '1.2.3-a72bbfd20c815-headless',
+        hostname: hostname(),
+        releases: null,
+        root: null,
+      },
+    });
+  });
+
   test('[NODEPR-BUS-U11] a headless server has another build print than the server of the app, of the same code', () => {
     const runtime = app('{"version":"1.2.3"}');
     expect(new NodeProcessAdapter({ ...runtime, headless: true }).identity()).toStrictEqual({
       ok: true,
-      value: { version: '1.2.3', build: '1.2.3-a72bbfd20c815-headless', hostname: hostname() },
+      value: {
+        version: '1.2.3',
+        build: '1.2.3-a72bbfd20c815-headless',
+        hostname: hostname(),
+        releases: null,
+        root: null,
+      },
     });
     expect(new NodeProcessAdapter({ ...runtime, headless: false }).identity()).toStrictEqual({
       ok: true,
-      value: { version: '1.2.3', build: '1.2.3-a72bbfd20c815', hostname: hostname() },
+      value: {
+        version: '1.2.3',
+        build: '1.2.3-a72bbfd20c815',
+        hostname: hostname(),
+        releases: null,
+        root: null,
+      },
     });
   });
 });

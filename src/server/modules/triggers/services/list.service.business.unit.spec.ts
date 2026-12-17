@@ -84,6 +84,7 @@ describe('ListService', () => {
             slug: 'bom-dia',
             ...PAULISTA,
             armed: false,
+            person: false,
             next: '2026-12-01T12:00:00.000Z',
             running: false,
             runs: [],
@@ -93,6 +94,7 @@ describe('ListService', () => {
             slug: 'revisao',
             ...DAILY,
             armed: false,
+            person: false,
             next: '2026-12-01T09:00:00.000Z',
             running: false,
             runs: [],
@@ -109,6 +111,8 @@ describe('ListService', () => {
     w.files.write(w.loja, 'bom-dia', PAULISTA);
     w.people.arm(w.loja, 'ana-souza', 'revisao', true);
     w.people.arm(w.loja, 'bruno', 'bom-dia', true);
+    w.state.arm(w.loja, 'revisao', true, '2026-12-01T08:00:00.000Z');
+    w.state.arm(w.loja, 'bom-dia', true, '2026-12-01T08:00:00.000Z');
     const listed = await w.list.execute(w.loja);
     expect(
       listed.ok && listed.value.triggers.map((trigger) => [trigger.slug, trigger.armed]),

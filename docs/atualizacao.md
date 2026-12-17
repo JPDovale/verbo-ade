@@ -35,7 +35,7 @@ O `CHANGELOG.md` vai no pacote do app: a página **Novidades** das Configuraçõ
 
 O instalador do Windows ainda não foi testado: se ele falhar, a versão sai sem ele. O AppImage ou o pacote do servidor falhando, nada sai.
 
-O pacote só do servidor (`verbo-ade-server-<versão>-linux-x64.tar.gz`, do `pnpm package:server`) é para uma máquina remota, sem interface: ele não se atualiza sozinho nem tem índice, e instala-se pelo `install.sh` que vem dentro ([servidor.md](servidor.md#servidor-sem-interface-headless)). A release leva junto o `.sha256` dele, para quem baixa conferir com `sha256sum -c`. O job que o gera só lê o repositório (`contents: read`, sem deixar o token no `.git/config`).
+O pacote só do servidor (`verbo-ade-server-<versão>-linux-x64.tar.gz`, do `pnpm package:server`) é para uma máquina remota, sem interface: ele não tem índice nem se atualiza sozinho, e instala-se pelo `install.sh` que vem dentro ([servidor.md](servidor.md#servidor-sem-interface-headless)). Depois de instalado, ele fica na versão da interface que se conecta a ele: ela pede a dela, e ele baixa o pacote dessa versão desta mesma release ([abaixo](#o-servidor-sem-interface-acompanha-a-interface)). A release leva junto o `.sha256` dele, para quem baixa (e para o servidor) conferir com `sha256sum -c`. O job que o gera só lê o repositório (`contents: read`, sem deixar o token no `.git/config`).
 
 O `publish` do `electron-builder.yml` diz de onde o app lê as versões, e o fluxo cria a release nesse mesmo repositório. Ele precisa ser público, porque o app instalado baixa a versão nova sem credencial. Com o código num repositório privado, as releases vão para outro, público e só delas: `owner`/`repo` do `publish` apontam para ele, que precisa de um primeiro commit (a tag nasce nele), e o segredo `RELEASE_TOKEN` do repositório do código dá ao CI acesso de escrita a ele.
 
@@ -93,6 +93,28 @@ python3 -m http.server 8123 --bind 127.0.0.1 --directory /tmp/verbo-n1
 ```
 
 Rode o AppImage N do terminal (o stdout do processo principal) e clique no botão verde quando ele aparecer. As fases saem do stdout, de `journalctl --user -u verbo-ade`, de `<pasta privada>/logs/server.log` e do console da janela. A unidade do serviço tem um nome só (`verbo-ade.service`): numa máquina com o app instalado em uso, o pacote de teste reinstala o serviço de verdade. Rode numa máquina (ou num usuário) à parte.
+
+### O servidor sem interface acompanha a interface
+
+O servidor sem interface de uma máquina remota não procura versão nenhuma: quem pede é a interface que se conecta, a versão dela, mais nova ou mais velha ([servidor.md](servidor.md#a-versão-do-servidor-de-lá)). Ele baixa o pacote dessa versão da release (a URL base vem do `package.json` do pacote instalado, `releases`), confere o `.sha256`, instala ao lado com o `install.sh --stage` do pacote (troca o `current`, sem root e sem mexer na unidade) e espera a interface pedir o reinício (`host:restart`), o mesmo da tabela acima: só sem turno rodando ou esperando a pessoa, e de novo a cada minuto até ele aceitar. O systemd sobe o servidor pelo `current`, já na versão nova. Ficam na pasta, no máximo, a versão nova e a de antes.
+
+A interface de desenvolvimento (`pnpm dev`) não pede nada a ninguém: a remota aparece como `unavailable`, com o aviso de versão. Um servidor 0.0.7 não tem a operação: a remota aparece como `manual`, e o primeiro salto é à mão, pelo `install.sh` do pacote novo (ele também regrava a unidade antiga, que apontava para a pasta da versão, para o `current`).
+
+#### Reproduzir
+
+Sem publicar release: dois pacotes do servidor, N e N+1, com `releases` apontando para um servidor HTTP local (`VERBO_RELEASES_URL`, só para isso), e o N instalado num usuário (ou numa máquina) à parte.
+
+```bash
+export VERBO_RELEASES_URL=http://127.0.0.1:8765/releases
+pnpm package:server                                     # N
+# suba a `version` do package.json (sem commitar) e gere o N+1
+pnpm package:server                                     # N+1
+mkdir -p /tmp/releases/releases/v<N+1>
+cp dist/verbo-ade-server-<N+1>-linux-x64.tar.gz* /tmp/releases/releases/v<N+1>/
+python3 -m http.server 8765 --bind 127.0.0.1 --directory /tmp/releases
+```
+
+No outro usuário, instale o N (`tar -xzf` e `./verbo-ade-server/install.sh`) e ligue a máquina a uma interface N+1 (Configurações → Máquinas). A lista de máquinas mostra o download, a instalação e a espera pelo reinício; o servidor volta na N+1 (`host:status`), e `~/.local/share/verbo-ade-server` fica com as duas versões. Para ver a falha, troque o `.sha256` servido por outro: a remota fica `failed` (`checksum-mismatch`), e o `current` continua no N. Com um turno rodando na remota, o reinício espera ele acabar. A interface que sincroniza não pode ser a de desenvolvimento: use o AppImage N+1 (o "Reproduzir a atualização na máquina", acima, gera um).
 
 ## O ícone na barra de tarefas
 

@@ -70,6 +70,7 @@ describe('ArmService', () => {
         slug: 'revisao',
         ...DAILY,
         armed: true,
+        person: true,
         next: '2026-12-01T09:00:00.000Z',
         running: false,
         runs: [],
@@ -80,7 +81,7 @@ describe('ArmService', () => {
     );
     expect(w.state.read(w.repo, 'revisao')).toStrictEqual({
       ok: true,
-      value: { handled: NOW, runs: [] },
+      value: { armed: true, handled: NOW, runs: [] },
     });
   });
 
@@ -91,7 +92,7 @@ describe('ArmService', () => {
     await w.arm.execute(w.repo, 'revisao', true);
     expect(w.state.read(w.repo, 'revisao')).toStrictEqual({
       ok: true,
-      value: { handled: NOW, runs: [] },
+      value: { armed: true, handled: NOW, runs: [] },
     });
   });
 
@@ -104,12 +105,12 @@ describe('ArmService', () => {
     expect(readFileSync(w.personFile, 'utf8')).toBe('version: 1\nruntimes: {}\n');
     expect(w.state.read(w.repo, 'revisao')).toStrictEqual({
       ok: true,
-      value: { handled: NOW, runs: [] },
+      value: { armed: true, handled: NOW, runs: [] },
     });
     await w.arm.execute(w.repo, 'revisao', true);
     expect(w.state.read(w.repo, 'revisao')).toStrictEqual({
       ok: true,
-      value: { handled: LATER, runs: [] },
+      value: { armed: true, handled: LATER, runs: [] },
     });
   });
 
@@ -137,5 +138,38 @@ describe('ArmService', () => {
       },
     });
     expect(existsSync(join(w.repo, '.verbo/people'))).toBe(false);
+  });
+
+  test('[TGARMS-BUS-U06] disarming on this machine only turns its flag off: the person stays on', async () => {
+    const w = world();
+    await w.arm.execute(w.repo, 'revisao', true, 'machine');
+    w.clock.set(LATER);
+    const disarmed = await w.arm.execute(w.repo, 'revisao', false, 'machine');
+    expect(disarmed.ok && [disarmed.value.armed, disarmed.value.person]).toStrictEqual([
+      false,
+      true,
+    ]);
+    expect(readFileSync(w.personFile, 'utf8')).toBe(
+      'version: 1\nruntimes: {}\ntriggers:\n  - revisao\n',
+    );
+    expect(w.state.read(w.repo, 'revisao')).toStrictEqual({
+      ok: true,
+      value: { armed: false, handled: NOW, runs: [] },
+    });
+  });
+
+  test('[TGARMS-BUS-U07] disarming for the person takes the slug out of the file and keeps the flag of this machine', async () => {
+    const w = world();
+    await w.arm.execute(w.repo, 'revisao', true, 'person');
+    const disarmed = await w.arm.execute(w.repo, 'revisao', false, 'person');
+    expect(disarmed.ok && [disarmed.value.armed, disarmed.value.person]).toStrictEqual([
+      false,
+      false,
+    ]);
+    expect(readFileSync(w.personFile, 'utf8')).toBe('version: 1\nruntimes: {}\n');
+    expect(w.state.read(w.repo, 'revisao')).toStrictEqual({
+      ok: true,
+      value: { armed: true, handled: NOW, runs: [] },
+    });
   });
 });

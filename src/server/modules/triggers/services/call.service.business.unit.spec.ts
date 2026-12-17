@@ -506,7 +506,7 @@ describe('CallService', () => {
     expect(w.turns.isRunning(CHAT)).toBe(false);
     expect(w.state.read(w.repo, 'revisao')).toStrictEqual({
       ok: true,
-      value: { handled: NOW, runs: [RUN] },
+      value: { armed: false, handled: NOW, runs: [RUN] },
     });
   });
 
@@ -521,7 +521,7 @@ describe('CallService', () => {
     expect(w.claude.calls).toStrictEqual([]);
     expect(w.state.read(w.repo, 'revisao')).toStrictEqual({
       ok: true,
-      value: { handled: NOW, runs: [{ ...RUN, error: busy }] },
+      value: { armed: false, handled: NOW, runs: [{ ...RUN, error: busy }] },
     });
   });
 
@@ -578,7 +578,7 @@ describe('CallService', () => {
     expect(w.turns.isRunning(CHAT)).toBe(false);
     expect(w.state.read(w.repo, 'revisao')).toStrictEqual({
       ok: true,
-      value: { handled: NOW, runs: [{ ...RUN, error: archived }] },
+      value: { armed: false, handled: NOW, runs: [{ ...RUN, error: archived }] },
     });
   });
 });

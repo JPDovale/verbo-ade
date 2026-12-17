@@ -100,4 +100,19 @@ describe('ArmHandler (validation)', () => {
     });
     expect(w.people.armed(w.repo, 'ana-souza')).toStrictEqual({ ok: true, value: [] });
   });
+
+  test('[TGARMH-VAL-U02] refuses a scope that is neither the machine nor the person, and changes nothing', async () => {
+    const w = world();
+    await dispatch(w.arm, { project: w.repo, slug: 'revisao', on: true });
+    expect(
+      await dispatch(w.arm, { project: w.repo, slug: 'revisao', on: false, scope: 'everywhere' }),
+    ).toStrictEqual({
+      ok: false,
+      error: {
+        code: 'invalid-input',
+        message: 'scope: Invalid option: expected one of "machine"|"person"',
+      },
+    });
+    expect(w.people.armed(w.repo, 'ana-souza')).toStrictEqual({ ok: true, value: ['revisao'] });
+  });
 });

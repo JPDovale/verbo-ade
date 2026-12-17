@@ -11,6 +11,12 @@ type LineFault = NonNullable<ReturnType<Line['diagnosis']>>;
 const HERE = { id: 'srv-here', name: 'oficina', version: '1.0.0', build: 'b1' };
 const THERE = { id: 'srv-there', name: 'forja', version: '1.0.0', build: 'b1' };
 
+/** O app dono da frota. */
+const RELEASE = { version: '1.0.0', development: false };
+
+/** Na versão do app: a local sempre, e uma remota antes de alguma sincronização. */
+const IN_STEP = { state: 'current', version: '1.0.0', received: null, total: null, reason: null };
+
 const FORJA: Remote = { id: 'forja', name: 'Forja', host: 'forja.local', user: 'ana', port: 2222 };
 const PORAO: Remote = { id: 'porao', name: 'Porão', host: '10.0.0.7', user: null, port: null };
 
@@ -55,7 +61,7 @@ function lines(replies: LinkScript['replies'] = {}): Lines {
 }
 
 function fleetOf(local: Link, factory: Lines): LinksAdapter {
-  return new LinksAdapter({ local, name: 'esta-maquina', open: factory.open });
+  return new LinksAdapter({ local, name: 'esta-maquina', open: factory.open, release: RELEASE });
 }
 
 const LOCAL_ALONE = {
@@ -67,7 +73,23 @@ const LOCAL_ALONE = {
   error: null,
   server: null,
   focused: true,
+  sync: IN_STEP,
 };
+
+/** A Forja conectada, como a frota a mostra, com a sincronização dada. */
+function forjaWith(sync: object) {
+  return {
+    id: 'forja',
+    name: 'Forja',
+    local: false,
+    address: 'ana@forja.local:2222',
+    state: 'connected',
+    error: null,
+    server: THERE,
+    focused: false,
+    sync,
+  };
+}
 
 describe('LinksAdapter', () => {
   test('[LINKS-BUS-U01] alone, the fleet is this machine, in focus, with the name of the system until the server says its own', async () => {
@@ -119,6 +141,7 @@ describe('LinksAdapter', () => {
           error: null,
           server: THERE,
           focused: false,
+          sync: IN_STEP,
         },
         {
           id: 'porao',
@@ -129,6 +152,7 @@ describe('LinksAdapter', () => {
           error: null,
           server: THERE,
           focused: false,
+          sync: IN_STEP,
         },
       ],
     });
@@ -168,6 +192,7 @@ describe('LinksAdapter', () => {
           error: null,
           server: THERE,
           focused: false,
+          sync: IN_STEP,
         },
       ],
     });
@@ -214,6 +239,7 @@ describe('LinksAdapter', () => {
           error: null,
           server: THERE,
           focused: false,
+          sync: IN_STEP,
         },
       ],
     });
@@ -231,7 +257,7 @@ describe('LinksAdapter', () => {
   });
 
   test('[LINKS-BUS-U09] without a way to open remotes (the web mode), the fleet stays with this machine', () => {
-    const fleet = new LinksAdapter({ local: new Link(), name: 'esta-maquina' });
+    const fleet = new LinksAdapter({ local: new Link(), name: 'esta-maquina', release: RELEASE });
     expect(fleet.sync([FORJA])).toStrictEqual({ ok: true, value: { opened: [], closed: [] } });
     expect(fleet.states()).toStrictEqual({ ok: true, value: [LOCAL_ALONE] });
     expect(fleet.focus('forja')).toStrictEqual({
@@ -262,6 +288,7 @@ describe('LinksAdapter', () => {
           error: null,
           server: THERE,
           focused: true,
+          sync: IN_STEP,
         },
       ],
     });
@@ -406,6 +433,7 @@ describe('LinksAdapter', () => {
           error: 'ana@forja.local: Permission denied (publickey).',
           server: null,
           focused: false,
+          sync: IN_STEP,
         },
       ],
     });
@@ -434,6 +462,7 @@ describe('LinksAdapter', () => {
           error: 'O servidor do Verbo não está rodando.',
           server: null,
           focused: false,
+          sync: IN_STEP,
         },
         {
           id: 'porao',
@@ -444,6 +473,7 @@ describe('LinksAdapter', () => {
           error: null,
           server: null,
           focused: false,
+          sync: IN_STEP,
         },
       ],
     });
@@ -471,6 +501,7 @@ describe('LinksAdapter', () => {
           error: null,
           server: THERE,
           focused: false,
+          sync: IN_STEP,
         },
         {
           id: 'porao',
@@ -481,6 +512,7 @@ describe('LinksAdapter', () => {
           error: 'O servidor fala outro protocolo.',
           server: null,
           focused: false,
+          sync: IN_STEP,
         },
       ],
     });
@@ -540,6 +572,7 @@ describe('LinksAdapter', () => {
           error: null,
           server: null,
           focused: false,
+          sync: IN_STEP,
         },
       ],
     });
@@ -629,6 +662,7 @@ describe('LinksAdapter', () => {
           error: 'O cliente não se apresentou.',
           server: null,
           focused: false,
+          sync: IN_STEP,
         },
       ],
     });
@@ -686,6 +720,7 @@ describe('LinksAdapter', () => {
         diagnosis: () => null,
         forget: () => {},
       }),
+      release: RELEASE,
     });
     fleet.sync([PORAO]);
     expect(fleet.states()).toStrictEqual({
@@ -701,6 +736,7 @@ describe('LinksAdapter', () => {
           error: 'b',
           server: null,
           focused: false,
+          sync: IN_STEP,
         },
       ],
     });
@@ -722,5 +758,41 @@ describe('LinksAdapter', () => {
         message: 'A máquina Forja está fora do ar: O servidor do Verbo não está respondendo.',
       },
     });
+  });
+
+  test('[LINKS-BUS-U33] the fleet says the app that owns it: its version and whether it is the development one', () => {
+    const dev = { version: '1.1.0-dev', development: true };
+    expect(fleetOf(new Link(), lines()).release()).toStrictEqual(ok(RELEASE));
+    expect(
+      new LinksAdapter({ local: new Link(), name: 'x', release: dev }).release(),
+    ).toStrictEqual(ok(dev));
+  });
+
+  test('[LINKS-BUS-U34] the sync marked for a remote shows in its state, and the watchers hear it; this machine and an unknown one cannot be marked', () => {
+    const fleet = fleetOf(new Link(), lines());
+    fleet.sync([FORJA]);
+    const changes: FleetChange[] = [];
+    fleet.watch((change) => changes.push(change));
+    const waiting = { ...IN_STEP, state: 'waiting' } as const;
+    expect(fleet.mark('forja', waiting)).toStrictEqual(ok(waiting));
+    expect(fleet.states()).toStrictEqual(ok([LOCAL_ALONE, forjaWith(waiting)]));
+    expect(fleet.mark('local', waiting).ok).toBe(false);
+    expect(fleet.mark('sumida', waiting)).toStrictEqual(
+      fail({ code: 'not-found', message: 'A máquina sumida não está ligada a esta interface.' }),
+    );
+    expect(changes).toStrictEqual(['state']);
+  });
+
+  test('[LINKS-BUS-U35] a remote that leaves the list (or the fleet that closes) forgets its sync: back, it is in step again', () => {
+    const fleet = fleetOf(new Link(), lines());
+    fleet.sync([FORJA]);
+    fleet.mark('forja', { ...IN_STEP, state: 'failed', reason: 'contested' });
+    fleet.sync([]);
+    fleet.sync([FORJA]);
+    expect(fleet.states()).toStrictEqual(ok([LOCAL_ALONE, forjaWith(IN_STEP)]));
+    fleet.mark('forja', { ...IN_STEP, state: 'syncing' });
+    fleet.close();
+    fleet.sync([FORJA]);
+    expect(fleet.states()).toStrictEqual(ok([LOCAL_ALONE, forjaWith(IN_STEP)]));
   });
 });

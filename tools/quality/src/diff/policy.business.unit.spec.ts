@@ -68,7 +68,9 @@ const DEFINITIONS = '.quality/tests/definitions.json';
 const BASELINE = '.quality/tests/baseline.json';
 
 function definitions(
-  targets: Readonly<Record<string, { business: boolean; validation: boolean; contract: boolean }>>,
+  targets: Readonly<
+    Record<string, { business: boolean; validation: boolean; contract: boolean; browser?: boolean }>
+  >,
   levels: Readonly<Record<string, string>> = {},
 ): string {
   return JSON.stringify({
@@ -386,6 +388,18 @@ describe('diffFindings: test definitions', () => {
       human(
         DEFINITIONS,
         'A categoria contract de src/a.ts foi desligada.',
+        'Uma pessoa aprova desligar uma categoria (VERBO_APPROVED=1).',
+      ),
+    ]);
+  });
+
+  test('[POLICY-BUS-U30] turning the browser category off needs a person; leaving it out does not', () => {
+    const before = definitions({ 'src/a.ts': { ...ALL, browser: true }, 'src/b.ts': ALL });
+    const after = definitions({ 'src/a.ts': ALL, 'src/b.ts': { ...ALL, browser: false } });
+    expect(diffFindings([file(DEFINITIONS, before, after)])).toStrictEqual([
+      human(
+        DEFINITIONS,
+        'A categoria browser de src/a.ts foi desligada.',
         'Uma pessoa aprova desligar uma categoria (VERBO_APPROVED=1).',
       ),
     ]);

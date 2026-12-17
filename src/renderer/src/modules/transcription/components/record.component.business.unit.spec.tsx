@@ -170,4 +170,63 @@ describe('RecordComponent', () => {
       'Transcrevendo…',
     ]);
   });
+
+  test('[RECO2-BUS-U05] recording, the button left of the finish one cancels: no text, the recording is kept and the microphone comes back', async () => {
+    document.documentElement.lang = 'pt';
+    microphone();
+    const answers: Record<string, unknown> = {
+      'transcription:model': ok({ ...MODEL, status: 'ready' }),
+      'transcription:start': ok(RECORDING),
+      'transcription:cancel': ok({ ...RECORDING, status: 'interrupted' }),
+    };
+    const calls: string[] = [];
+    window.verbo = bridgeOf(verboContracts, (channel) => {
+      calls.push(channel);
+      return Promise.resolve(answers[channel]);
+    });
+    const told: string[] = [];
+    const { container } = render(
+      <RecordComponent
+        disabled={false}
+        onCancel={() => told.push('cancel')}
+        onFailure={(message) => told.push(message)}
+        onStart={() => told.push('start')}
+        onText={(text) => told.push(text)}
+      />,
+    );
+    const view = within(container);
+    await act(() => Promise.resolve());
+    await act(async () => {
+      fireEvent.click(
+        view.getByRole('button', { name: 'Ditar (grava e transcreve nesta máquina)' }),
+      );
+      await Promise.resolve();
+    });
+    const cancel = view.getByRole('button', {
+      name: 'Cancelar o ditado (a gravação fica em Configurações → Transcrição)',
+    });
+    const buttons = view.getAllByRole('button').map((button) => button.getAttribute('aria-label'));
+    const shown = [
+      cancel.getAttribute('title'),
+      cancel.querySelector('svg')?.getAttribute('data-icon'),
+      container.textContent,
+    ];
+    await act(async () => {
+      fireEvent.click(cancel);
+      await Promise.resolve();
+    });
+    expect([buttons, shown]).toStrictEqual([
+      ['Cancelar o ditado (a gravação fica em Configurações → Transcrição)', 'Parar e transcrever'],
+      ['Cancelar o ditado (a gravação fica em Configurações → Transcrição)', 'close', ''],
+    ]);
+    expect([
+      told,
+      calls,
+      view.getByRole('button', { name: 'Ditar (grava e transcreve nesta máquina)' }).tagName,
+    ]).toStrictEqual([
+      ['start', 'cancel'],
+      ['transcription:model', 'transcription:start', 'transcription:cancel'],
+      'BUTTON',
+    ]);
+  });
 });

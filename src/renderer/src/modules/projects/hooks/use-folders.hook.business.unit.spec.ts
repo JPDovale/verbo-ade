@@ -278,4 +278,50 @@ describe('useFolders', () => {
       { channel: 'projects:attach', input: { path: shop, folder: '/srv/api' } },
     ]);
   });
+
+  test('[PJFLDR-BUS-U10] after the promotion, the state of the triggers on this machine is forgotten for the old folder and for the new root', async () => {
+    const calls = mainAnswering({
+      'projects:folders': ok({ folders: [API], primary: null }),
+      'projects:promote': ok({ path: API.path }),
+      'triggers:forget': ok({ project: shop, forgotten: 1 }),
+    });
+    const { result } = renderHook(() => useFolders(shop));
+    await waitFor(() => expect(result.current.state.status).toBe('ready'));
+    expect(await result.current.promote(API.path)).toBe(undefined);
+    expect(calls.filter((call) => call.channel !== 'projects:folders')).toStrictEqual([
+      { channel: 'projects:promote', input: { path: shop, folder: API.path } },
+      { channel: 'triggers:forget', input: { project: shop } },
+      { channel: 'triggers:forget', input: { project: API.path } },
+    ]);
+  });
+
+  test('[PJFLDR-BUS-U11] a promotion refused forgets nothing and hands back the error', async () => {
+    const refused = { code: 'not-a-clone', message: 'A pasta não é um clone do contexto.' };
+    const calls = mainAnswering({
+      'projects:folders': ok({ folders: [API], primary: null }),
+      'projects:promote': fail(refused),
+    });
+    const { result } = renderHook(() => useFolders(shop));
+    await waitFor(() => expect(result.current.state.status).toBe('ready'));
+    expect(await result.current.promote(API.path)).toStrictEqual(refused);
+    expect(calls.filter((call) => call.channel !== 'projects:folders')).toStrictEqual([
+      { channel: 'projects:promote', input: { path: shop, folder: API.path } },
+    ]);
+  });
+
+  test('[PJFLDR-BUS-U12] forgetting that fails does not undo the promotion: it succeeds and the context moves', async () => {
+    const calls = mainAnswering({
+      'projects:folders': ok({ folders: [API], primary: null }),
+      'projects:promote': ok({ path: API.path }),
+      'triggers:forget': fail(offline),
+    });
+    const moves: Moved[] = [];
+    const listening = renderHook(() => useMoved((moved) => void moves.push(moved)));
+    const { result } = renderHook(() => useFolders(shop));
+    await waitFor(() => expect(result.current.state.status).toBe('ready'));
+    expect(await result.current.promote(API.path)).toBe(undefined);
+    listening.unmount();
+    expect(moves).toStrictEqual([{ from: shop, to: API.path }]);
+    expect(calls.filter((call) => call.channel === 'triggers:forget').length).toBe(2);
+  });
 });

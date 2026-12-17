@@ -89,13 +89,14 @@ function world() {
   };
 }
 
-/** O gatilho `revisao` como a interface o mostra, ligado ou não. */
-function revisao(repo: string, armed: boolean) {
+/** O gatilho `revisao` como a interface o mostra: se dispara aqui e se está ligado para a pessoa. */
+function revisao(repo: string, armed: boolean, person = armed) {
   return {
     project: repo,
     slug: 'revisao',
     ...DAILY,
     armed,
+    person,
     next: '2026-12-01T09:00:00.000Z',
     running: false,
     runs: [],
@@ -113,5 +114,13 @@ describe('ArmHandler (contract)', () => {
       ok: true,
       value: revisao(w.repo, true),
     });
+  });
+
+  test('[TGARMH-CTR-U03] off only on this machine, the output of the contract says it is still on for the person', async () => {
+    const w = world();
+    await dispatch(w.arm, { project: w.repo, slug: 'revisao', on: true, scope: 'machine' });
+    expect(
+      await dispatch(w.arm, { project: w.repo, slug: 'revisao', on: false, scope: 'machine' }),
+    ).toStrictEqual({ ok: true, value: revisao(w.repo, false, true) });
   });
 });

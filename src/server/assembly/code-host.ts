@@ -49,9 +49,9 @@ export function codeHost(base: Base): Assembled<CodeHost> {
       new DescribeHandler(new DescribeService(host)),
       new ListHandler(new ListService(accounts)),
       new LoginHandler(new LoginService(accounts, host, flows, base.clock)),
-      new FinishHandler(new FinishService(flows, host, accounts)),
-      new CancelHandler(new CancelService(flows, accounts)),
-      new RemoveHandler(new RemoveService(accounts)),
+      new FinishHandler(new FinishService(flows, host, accounts, base.transport)),
+      new CancelHandler(new CancelService(flows, accounts, base.transport)),
+      new RemoveHandler(new RemoveService(accounts, base.transport)),
     ],
     jobs: [],
     exports: {

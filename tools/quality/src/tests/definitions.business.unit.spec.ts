@@ -32,8 +32,8 @@ const HINT = 'Corrija .quality/tests/definitions.json (ou rode `pnpm test sync`)
 const LOCATION = 'pkg/.quality/tests/definitions.json';
 
 describe('readDefinitions and writeDefinitions', () => {
-  test('[DEFINI-BUS-U01] the categories are business, validation and contract', () => {
-    expect(CATEGORIES).toStrictEqual(['business', 'validation', 'contract']);
+  test('[DEFINI-BUS-U01] the categories are business, validation, contract and browser', () => {
+    expect(CATEGORIES).toStrictEqual(['business', 'validation', 'contract', 'browser']);
   });
 
   test('[DEFINI-BUS-U02] a package without definitions has none', () => {
@@ -72,6 +72,22 @@ describe('readDefinitions and writeDefinitions', () => {
     );
     expect(() => readDefinitions(root)).toThrow('Invalid input: expected 1');
   });
+
+  test('[DEFINI-BUS-U14] the browser category is optional, and kept when written', () => {
+    const root = tempRoot();
+    const browser: Definition = {
+      code: 'VV',
+      categories: { business: true, validation: false, contract: false, browser: true },
+      level: 'unit',
+    };
+    const definitions: Definitions = {
+      version: 1,
+      targets: { 'src/a.ts': definition('AA'), 'src/v.tsx': browser },
+    };
+    writeDefinitions(root, definitions);
+    expect(readDefinitions(root)).toStrictEqual(definitions);
+    expect(readDefinitions(root).targets['src/a.ts']?.categories.browser).toBe(undefined);
+  });
 });
 
 describe('validateDefinitions', () => {
@@ -83,6 +99,31 @@ describe('validateDefinitions', () => {
     const targets = [
       { file: 'src/a.ts', handler: false },
       { file: 'src/h.ts', handler: true },
+    ];
+    expect(validateDefinitions('pkg/', targets, definitions)).toStrictEqual([]);
+  });
+
+  test('[DEFINI-BUS-U15] the browser category is never required, on or off', () => {
+    const on: Definition = {
+      code: 'H1',
+      categories: { business: true, validation: true, contract: true, browser: true },
+      level: 'unit',
+    };
+    const definitions: Definitions = {
+      version: 1,
+      targets: {
+        'src/h.ts': on,
+        'src/v.tsx': {
+          ...definition('V1'),
+          categories: { ...definition('V1').categories, browser: false },
+        },
+        'src/w.tsx': { ...on, code: 'W1' },
+      },
+    };
+    const targets = [
+      { file: 'src/h.ts', handler: true },
+      { file: 'src/v.tsx', handler: false },
+      { file: 'src/w.tsx', handler: false },
     ];
     expect(validateDefinitions('pkg/', targets, definitions)).toStrictEqual([]);
   });

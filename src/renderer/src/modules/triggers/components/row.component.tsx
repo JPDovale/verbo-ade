@@ -10,6 +10,7 @@ import { Text } from '../../../design-system/primitives/text.primitive';
 import type { Agent } from '../../../../../shared/schemas/agent.schema';
 import {
   isScheduled,
+  type ArmScope,
   type Trigger,
   type TriggerRun,
 } from '../../../../../shared/schemas/trigger.schema';
@@ -20,7 +21,8 @@ export interface RowProps {
   readonly trigger: Trigger;
   /** O agente do gatilho, quando a linha mostra quem roda (na página das automações). */
   readonly agent?: Agent | undefined;
-  readonly onArm: (on: boolean) => void;
+  /** Liga ou desliga: o interruptor, nesta máquina (`machine`); o "desligar para você", `person`. */
+  readonly onArm: (on: boolean, scope: ArmScope) => void;
   readonly onFire: () => void;
   readonly onEdit: () => void;
   readonly onRemove: () => void;
@@ -65,14 +67,25 @@ function Last({
   );
 }
 
-/** O pé do gatilho: rodando, o próximo horário (ou nenhum, ou a fila) quando ligado, ou desligado. */
+/**
+ * Ligado para a pessoa, em qualquer máquina. Um servidor de versão anterior não manda o `person`: lá
+ * só havia a porta da pessoa, e ela é o `armed`.
+ */
+function personOf(trigger: Trigger): boolean {
+  return trigger.person ?? trigger.armed;
+}
+
+/**
+ * O pé do gatilho: rodando, o próximo horário (ou nenhum, ou a fila) quando ligado nesta máquina,
+ * ligado para a pessoa só nas outras, ou desligado para ela.
+ */
 function stateOf(
   trigger: Trigger,
   wording: ReturnType<typeof useWording>,
   date: (at: number) => string,
 ): string {
   if (trigger.running) return wording.running;
-  if (!trigger.armed) return wording.disarmed;
+  if (!trigger.armed) return personOf(trigger) ? wording.elsewhere : wording.disarmed;
   if (!isScheduled(trigger)) return wording.watching;
   return trigger.next === null ? wording.noNext : wording.next(date(Date.parse(trigger.next)));
 }
@@ -123,7 +136,8 @@ function Leading({
 /**
  * Um gatilho numa lista, num cartão: o rosto do agente (ou o tipo), o nome com o horário por extenso
  * e o fuso (ou a fila dos pull requests) e, à direita, o próximo horário (ou que ele está rodando), as
- * ações (disparar agora, editar, apagar) e o interruptor da pessoa. Embaixo, a última execução.
+ * ações (disparar agora, editar, apagar) e o interruptor desta máquina (a em foco). Embaixo, a última
+ * execução e, ligado para a pessoa, o "desligar para você em todas as máquinas".
  */
 export function RowComponent({
   trigger,
@@ -168,11 +182,20 @@ export function RowComponent({
             shape="small"
             tone="danger"
           />
-          <Switch label={wording.armed} on={trigger.armed} onChange={onArm} />
+          <Switch
+            label={wording.armed}
+            on={trigger.armed}
+            onChange={(on) => onArm(on, 'machine')}
+          />
         </>
       }
     >
       {last && <Last onOpen={onOpen} run={last} />}
+      {personOf(trigger) && (
+        <Button onPress={() => onArm(false, 'person')} variant="quiet">
+          {wording.disarmPerson}
+        </Button>
+      )}
     </ItemCard>
   );
 }

@@ -1,5 +1,12 @@
 import { useEffect, useRef, useState, type ReactElement, type ReactNode } from 'react';
 
+const WIDTHS = {
+  /** O painel de sempre (o uso de uma conta, os limites). */
+  regular: 'w-72',
+  /** Mais largo, para linhas que não cabem no de sempre (os detalhes de uma máquina, num quadro). */
+  wide: 'w-80',
+} as const;
+
 export interface PopoverProps {
   /** O que o botão mostra (a marca de uma conta e o uso dela). */
   readonly trigger: ReactNode;
@@ -9,6 +16,8 @@ export interface PopoverProps {
   readonly children: ReactNode;
   /** Abriu (para buscar o que mostrar de novo). */
   readonly onOpen?: () => void;
+  /** A largura do painel. */
+  readonly width?: keyof typeof WIDTHS;
 }
 
 /**
@@ -16,7 +25,13 @@ export interface PopoverProps {
  * fundo do app (os detalhes do uso de uma conta): ao passar o mouse, fechando quando ele sai do botão e do painel, ou pelo clique
  * (o teclado). Clicar fora, apertar Esc ou o botão de novo fecha.
  */
-export function Popover({ trigger, label, children, onOpen }: PopoverProps): ReactElement {
+export function Popover({
+  trigger,
+  label,
+  children,
+  onOpen,
+  width = 'regular',
+}: PopoverProps): ReactElement {
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -51,7 +66,9 @@ export function Popover({ trigger, label, children, onOpen }: PopoverProps): Rea
       </button>
       {open && (
         <div className="absolute right-0 bottom-full z-20 pb-1.5">
-          <div className="flex w-72 flex-col gap-3 rounded-xl border border-line bg-canvas p-3">
+          <div
+            className={`flex ${WIDTHS[width]} flex-col gap-3 rounded-xl border border-line bg-canvas p-3`}
+          >
             {children}
           </div>
         </div>

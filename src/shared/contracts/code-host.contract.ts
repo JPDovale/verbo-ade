@@ -6,6 +6,7 @@ import {
   codeHostStatusSchema,
 } from '../schemas/code-host.schema';
 import { defineContract } from '../kernel/contract';
+import { defineEvents } from '../kernel/events';
 
 const byId = z.strictObject({ id: slugSchema });
 
@@ -32,3 +33,6 @@ export const codeHostContract = defineContract('code-host', {
   /** Tira a conta desta máquina (a pasta dela, com o token, some). */
   remove: { input: byId, output: byId },
 });
+
+/** O que o servidor avisa das contas da hospedagem: `changed`, uma entrou, saiu ou desistiu do login. */
+export const codeHostEvents = defineEvents('code-host', { changed: z.strictObject({}) });

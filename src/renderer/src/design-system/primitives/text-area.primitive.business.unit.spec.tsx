@@ -76,4 +76,63 @@ describe('TextArea', () => {
     expect(document.activeElement).toBe(document.body);
     expect(field.getAttribute('placeholder')).toBe('Arquivada');
   });
+
+  test('[TEXTAR-BUS-U07] read only, typing, pasting and dropping change nothing and Enter hands nothing over, but the field still takes focus', () => {
+    const typed: string[] = [];
+    const submitted: string[] = [];
+    const { container } = render(
+      <TextArea
+        label="Mensagem"
+        onChange={(value) => typed.push(value)}
+        onSubmit={() => submitted.push('submit')}
+        readOnly
+        value="Oi"
+      />,
+    );
+    const field = within(container).getByLabelText('Mensagem');
+    fireEvent.change(field, { target: { value: 'Oi, tudo' } });
+    const pasted = fireEvent.paste(field);
+    const dropped = fireEvent.drop(field);
+    fireEvent.keyDown(field, { key: 'Enter' });
+    fireEvent.keyDown(field, { key: 'Enter', ctrlKey: true });
+    field.focus();
+    expect([
+      typed,
+      submitted,
+      pasted,
+      dropped,
+      field.hasAttribute('readonly'),
+      field.getAttribute('aria-readonly'),
+      field.hasAttribute('disabled'),
+      document.activeElement === field,
+    ]).toStrictEqual([[], [], false, false, true, 'true', false, true]);
+  });
+
+  test('[TEXTAR-BUS-U08] provisional, the text shows in the muted tone', () => {
+    const { container } = render(
+      <TextArea label="Mensagem" onChange={() => {}} provisional value="ditado" variant="bare" />,
+    );
+    expect(within(container).getByLabelText('Mensagem').className).toBe(
+      'w-full min-w-0 text-sm text-muted outline-none placeholder:text-faint disabled:cursor-default disabled:placeholder:text-muted field-sizing-content max-h-composer min-h-12 resize-none bg-transparent px-1 py-1',
+    );
+  });
+
+  test('[TEXTAR-BUS-U09] tells where the caret is (the end of the selection) at each selection and each change', () => {
+    const carets: number[] = [];
+    const { container } = render(
+      <TextArea
+        label="Mensagem"
+        onCaret={(position) => carets.push(position)}
+        onChange={() => {}}
+        value="Oi, tudo bem"
+      />,
+    );
+    const field = within(container).getByLabelText<HTMLTextAreaElement>('Mensagem');
+    field.setSelectionRange(2, 2);
+    fireEvent.select(field);
+    field.setSelectionRange(4, 8);
+    fireEvent.select(field);
+    fireEvent.change(field, { target: { value: 'Oi, tudo bem?' } });
+    expect(carets).toStrictEqual([2, 8, 13]);
+  });
 });

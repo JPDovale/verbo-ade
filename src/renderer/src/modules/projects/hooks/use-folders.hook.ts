@@ -119,7 +119,13 @@ export function useFolders(project?: string): Folders {
     promote: async (folder) => {
       if (project === undefined) return;
       const promoted = await window.verbo.projects.promote({ path: project, folder });
-      if (promoted.ok) moved(project, promoted.value.path);
+      if (!promoted.ok) return settled(promoted);
+      // O estado desta máquina dos gatilhos sai das duas pastas: os que saíram da antiga não deixam
+      // flag órfão, e um flag de uma vida anterior da nova raiz não religa os que chegaram. Uma falha
+      // aqui não desfaz a troca (sem o arquivo da pessoa, as entradas que sobram não disparam).
+      await window.verbo.triggers.forget({ project });
+      await window.verbo.triggers.forget({ project: promoted.value.path });
+      moved(project, promoted.value.path);
       return settled(promoted);
     },
     openPrimary: async () => {

@@ -19,6 +19,8 @@
 version: 1
 setup:
   - pnpm install
+  # O Chromium das specs `browser` (o projeto `browser` do Vitest): sem ele, o gate `tests` falha.
+  - pnpm exec playwright install chromium
 # Cada parte sobe pelo run da sua porta: só as marcadas no sandbox sobem. As duas usam o mesmo servidor
 # isolado (o socket da pasta privada do sandbox): quem sobe primeiro o liga, e a outra conecta nele.
 ports:

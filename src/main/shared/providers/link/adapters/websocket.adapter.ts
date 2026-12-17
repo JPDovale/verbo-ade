@@ -100,9 +100,11 @@ const PROTOCOL_MISMATCH = 'protocol-mismatch';
 
 /**
  * Os avisos que são desta conexão (`host:restored`, quando ela entra), nunca de um servidor: um que
- * os mandasse faria as janelas relerem tudo quando ele quisesse.
+ * os mandasse faria as janelas relerem tudo quando ele quisesse. O `host:upgrading` é do servidor.
  */
-const OWN: ReadonlySet<string> = new Set(Object.values(hostEvents).map((event) => event.channel));
+const OWN: ReadonlySet<string> = new Set(
+  [hostEvents.restored, hostEvents.unreachable].map((event) => event.channel),
+);
 
 /** A espera da conexão local antes de cada nova tentativa. */
 function localRetry(attempts: number): number {

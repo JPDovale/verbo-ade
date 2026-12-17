@@ -89,13 +89,14 @@ function world() {
   };
 }
 
-/** O gatilho `revisao` como a interface o mostra, ligado ou não. */
-function revisao(repo: string, armed: boolean) {
+/** O gatilho `revisao` como a interface o mostra: se dispara aqui e se está ligado para a pessoa. */
+function revisao(repo: string, armed: boolean, person = armed) {
   return {
     project: repo,
     slug: 'revisao',
     ...DAILY,
     armed,
+    person,
     next: '2026-12-01T09:00:00.000Z',
     running: false,
     runs: [],

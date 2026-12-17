@@ -1,8 +1,9 @@
+import { stat, statfs } from 'node:fs/promises';
 import { availableParallelism, cpus, freemem, totalmem } from 'node:os';
 import type { AppError } from '../../../../../shared/kernel/error';
 import type { ProcessRow, ProcessTree } from '../../../../../shared/kernel/process-tree';
-import { ok, type Result } from '../../../../../shared/kernel/result';
-import { MeterProvider, type Machine, type Reading } from '../meter.provider';
+import { fail, ok, type Result } from '../../../../../shared/kernel/result';
+import { MeterProvider, type Machine, type Reading, type Volume } from '../meter.provider';
 
 /** A leitura anterior de um grupo: a CPU somada (em ms) e quando (em ms). */
 interface Sample {
@@ -88,5 +89,23 @@ export class TreeAdapter extends MeterProvider {
     this.whole = now;
     const share = total > 0 ? busy / total : 0;
     return ok({ cpu: share * 100 * availableParallelism(), memory: totalmem() - freemem() });
+  }
+
+  override async volume(path: string): Promise<Result<Volume, AppError>> {
+    try {
+      const found = await stat(path);
+      const size = await statfs(path);
+      return ok({
+        device: found.dev,
+        used: (size.blocks - size.bfree) * size.bsize,
+        free: size.bavail * size.bsize,
+        total: size.blocks * size.bsize,
+      });
+    } catch (error) {
+      return fail({
+        code: 'disk-unreadable',
+        message: `Não deu para ler o disco de ${path}: ${error instanceof Error ? error.message : String(error)}`,
+      });
+    }
   }
 }

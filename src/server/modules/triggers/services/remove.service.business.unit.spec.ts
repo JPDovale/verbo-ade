@@ -32,8 +32,8 @@ function world(author: string | null = 'Ana Souza') {
   files.write(repo, 'revisao', DAILY);
   files.write(repo, 'varredura', { ...DAILY, name: 'Varredura' });
   const state = new StateRepository(new FsAdapter(folder()));
-  state.handle(repo, 'revisao', '2026-12-01T09:00:00.000Z');
-  state.handle(repo, 'varredura', '2026-12-01T09:00:00.000Z');
+  state.arm(repo, 'revisao', true, '2026-12-01T09:00:00.000Z');
+  state.arm(repo, 'varredura', true, '2026-12-01T09:00:00.000Z');
   const people = new PeopleRepository(disk);
   return {
     repo,
@@ -45,7 +45,7 @@ function world(author: string | null = 'Ana Souza') {
 }
 
 describe('RemoveService', () => {
-  test('[TGREMS-BUS-U01] removing takes the file away, disarms it for the person and forgets its state', async () => {
+  test('[TGREMS-BUS-U01] removing takes the file away, disarms it for the person and forgets its state with the flag of this machine', async () => {
     const w = world();
     w.people.arm(w.repo, 'ana-souza', 'revisao', true);
     w.people.arm(w.repo, 'ana-souza', 'varredura', true);
@@ -55,7 +55,7 @@ describe('RemoveService', () => {
     expect(w.state.read(w.repo, 'revisao')).toStrictEqual({ ok: true, value: null });
     expect(w.state.read(w.repo, 'varredura')).toStrictEqual({
       ok: true,
-      value: { handled: '2026-12-01T09:00:00.000Z', runs: [] },
+      value: { armed: true, handled: '2026-12-01T09:00:00.000Z', runs: [] },
     });
   });
 

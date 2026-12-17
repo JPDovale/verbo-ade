@@ -7,8 +7,16 @@ import type { Target } from './packages.js';
 
 const DEFINITIONS_FILE = '.quality/tests/definitions.json';
 
-export const CATEGORIES = ['business', 'validation', 'contract'] as const;
+/**
+ * As categorias de spec de um alvo. `browser` é opcional e ligada por alvo, como `validation` e `contract`
+ * fora dos handlers: a spec dela roda num navegador de verdade (o projeto `browser` do Vitest) e mede o
+ * que o happy-dom não mede, como as caixas do layout.
+ */
+export const CATEGORIES = ['business', 'validation', 'contract', 'browser'] as const;
 export type Category = (typeof CATEGORIES)[number];
+
+/** As categorias que todo handler tem ligadas (os outros alvos, só `business`). */
+const HANDLER_CATEGORIES: readonly Category[] = ['business', 'validation', 'contract'];
 
 const definitionSchema = z.strictObject({
   code: z.string(),
@@ -16,6 +24,7 @@ const definitionSchema = z.strictObject({
     business: z.boolean(),
     validation: z.boolean(),
     contract: z.boolean(),
+    browser: z.boolean().optional(),
   }),
   level: z.enum(['unit', 'e2e']),
 });
@@ -50,7 +59,7 @@ export function writeDefinitions(root: string, definitions: Definitions): void {
 }
 
 function required(target: Target): readonly Category[] {
-  return target.handler ? CATEGORIES : ['business'];
+  return target.handler ? HANDLER_CATEGORIES : ['business'];
 }
 
 function definitionProblems(

@@ -43,7 +43,7 @@ function row(trigger: Trigger, agent?: Agent) {
   const { container } = render(
     <RowComponent
       agent={agent}
-      onArm={(on) => asked.push(`arm:${String(on)}`)}
+      onArm={(on, scope) => asked.push(`arm:${String(on)}:${scope}`)}
       onEdit={() => asked.push('edit')}
       onFire={() => asked.push('fire')}
       onOpen={(chat) => asked.push(`open:${chat}`)}
@@ -60,18 +60,16 @@ describe('RowComponent (triggers)', () => {
     expect(view.getByText('Review').tagName).toBe('SPAN');
     expect(view.getByText('Weekdays at 9:00 · America/Sao_Paulo').tagName).toBe('SPAN');
     expect(view.getByText(`Next: ${shown('2026-12-04T12:00:00.000Z')}`).tagName).toBe('SPAN');
-    expect(view.getByRole('switch', { name: 'On for you, on this machine' }).tagName).toBe(
-      'BUTTON',
-    );
+    expect(view.getByRole('switch', { name: 'On on this machine' }).tagName).toBe('BUTTON');
   });
 
   test('[TGROW-BUS-U02] the actions: turning off, firing now, editing and removing', () => {
     const { view, asked } = row(REVIEW);
-    fireEvent.click(view.getByLabelText('On for you, on this machine'));
+    fireEvent.click(view.getByLabelText('On on this machine'));
     fireEvent.click(view.getByRole('button', { name: 'Run Review now' }));
     fireEvent.click(view.getByRole('button', { name: 'Edit Review' }));
     fireEvent.click(view.getByRole('button', { name: 'Remove Review' }));
-    expect(asked).toStrictEqual(['arm:false', 'fire', 'edit', 'remove']);
+    expect(asked).toStrictEqual(['arm:false:machine', 'fire', 'edit', 'remove']);
   });
 
   test('[TGROW-BUS-U03] off for the person, it says so; running, it says so and cannot fire again', () => {
@@ -152,5 +150,41 @@ describe('RowComponent (triggers)', () => {
     expect(
       into.view.getByText('Open pull requests into features, one at a time · ana, bot').tagName,
     ).toBe('SPAN');
+  });
+
+  test('[TGROW-BUS-U07] the switch is the one of this machine: it follows armed, and on for the person but off here it says so', () => {
+    const { view } = row({ ...REVIEW, armed: false, person: true });
+    expect(
+      view.getByRole('switch', { name: 'On on this machine' }).getAttribute('aria-checked'),
+    ).toBe('false');
+    expect(view.getByText('On for you; off on this machine').tagName).toBe('SPAN');
+    expect(view.queryByText('Off for you')).toBe(null);
+    const on = row({ ...REVIEW, person: true });
+    expect(
+      on.view.getByRole('switch', { name: 'On on this machine' }).getAttribute('aria-checked'),
+    ).toBe('true');
+  });
+
+  test('[TGROW-BUS-U08] turning the switch on asks for this machine, and turning off for you asks for the person', () => {
+    const { view, asked } = row({ ...REVIEW, armed: false, person: true });
+    fireEvent.click(view.getByLabelText('On on this machine'));
+    fireEvent.click(view.getByRole('button', { name: 'Turn off for you on all machines' }));
+    expect(asked).toStrictEqual(['arm:true:machine', 'arm:false:person']);
+  });
+
+  test('[TGROW-BUS-U09] off for the person there is nothing to turn off for you', () => {
+    const { view } = row({ ...REVIEW, armed: false, person: false });
+    expect(view.getByText('Off for you').tagName).toBe('SPAN');
+    expect(view.queryByRole('button', { name: 'Turn off for you on all machines' })).toBe(null);
+  });
+
+  test('[TGROW-BUS-U10] from a server of before, with no person, on for the person is the same as armed', () => {
+    const on = row(REVIEW);
+    expect(on.view.getByRole('button', { name: 'Turn off for you on all machines' }).tagName).toBe(
+      'BUTTON',
+    );
+    const off = row({ ...REVIEW, armed: false });
+    expect(off.view.getByText('Off for you').tagName).toBe('SPAN');
+    expect(off.view.queryByRole('button', { name: 'Turn off for you on all machines' })).toBe(null);
   });
 });

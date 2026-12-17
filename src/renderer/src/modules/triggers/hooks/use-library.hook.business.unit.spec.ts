@@ -84,7 +84,9 @@ describe('useLibrary', () => {
     const file = { name: 'Revisão', agent: 'vega', cron: '0 9 * * 1-5', timezone: 'UTC' };
     expect(await act(() => result.current.save('/home/ana/loja', file))).toBe(undefined);
     expect(await act(() => result.current.save('/home/ana/loja', file, 'revisao'))).toBe(undefined);
-    expect(await act(() => result.current.arm('/home/ana/loja', 'revisao', false))).toBe(undefined);
+    expect(await act(() => result.current.arm('/home/ana/loja', 'revisao', false, 'machine'))).toBe(
+      undefined,
+    );
     expect(await act(() => result.current.fire('/home/ana/loja', 'revisao'))).toBe(undefined);
     expect(await act(() => result.current.remove('/home/ana/loja', 'revisao'))).toBe(undefined);
     expect(calls.map((call) => call.channel)).toStrictEqual([
@@ -106,6 +108,7 @@ describe('useLibrary', () => {
       project: '/home/ana/loja',
       slug: 'revisao',
       on: false,
+      scope: 'machine',
     });
   });
 
@@ -120,6 +123,31 @@ describe('useLibrary', () => {
     expect(await act(() => result.current.fire('/home/ana/loja', 'revisao'))).toStrictEqual(
       refused,
     );
+  });
+
+  test('[TGHOOK-BUS-U05] turning off for the person and turning on send the scope asked', async () => {
+    const calls = mainAnswering({
+      'triggers:list': ok({ triggers: [REVIEW], invalid: [] }),
+      'triggers:arm': ok(REVIEW),
+    });
+    const { result } = renderHook(() => useLibrary());
+    await waitFor(() => expect(calls).toHaveLength(1));
+    expect(await act(() => result.current.arm('/home/ana/loja', 'revisao', false, 'person'))).toBe(
+      undefined,
+    );
+    expect(await act(() => result.current.arm('/home/ana/loja', 'revisao', true, 'machine'))).toBe(
+      undefined,
+    );
+    expect([calls[1], calls[3]]).toStrictEqual([
+      {
+        channel: 'triggers:arm',
+        input: { project: '/home/ana/loja', slug: 'revisao', on: false, scope: 'person' },
+      },
+      {
+        channel: 'triggers:arm',
+        input: { project: '/home/ana/loja', slug: 'revisao', on: true, scope: 'machine' },
+      },
+    ]);
   });
 
   test('[TGHOOK-BUS-U04] the list of a project is read again when the server says its triggers changed, not those of another', async () => {

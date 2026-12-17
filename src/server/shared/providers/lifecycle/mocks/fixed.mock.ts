@@ -4,7 +4,13 @@ import type { Command } from '../../../../../shared/schemas/host.schema';
 import { LifecycleProvider, type Identity } from '../lifecycle.provider';
 
 /** O que o processo de mentira é por padrão. */
-const IDENTITY: Identity = { version: '1.2.3', build: 'b1', hostname: 'maquina' };
+const IDENTITY: Identity = {
+  version: '1.2.3',
+  build: 'b1',
+  hostname: 'maquina',
+  releases: null,
+  root: null,
+};
 
 /** Como o processo de mentira sobe de novo por padrão. */
 const COMMAND: Command = { exec: '/usr/bin/node', args: ['server.js'], env: {} };

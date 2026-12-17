@@ -19,9 +19,13 @@ function hostSystem() {
 /**
  * Os harnesses de agentes, cada um pelo adapter dele (o primeiro é o padrão de quem não escolhe). As
  * ferramentas do app chegam ao Codex por um servidor MCP do Verbo, nesta máquina. `longWait` (ms) é
- * quanto uma ferramenta do app ou a vez na fila de comandos pode segurar um turno.
+ * quanto uma ferramenta do app ou a vez na fila de comandos pode segurar um turno. `remote`: a
+ * interface atendida é de outra máquina, e o login do Codex é por dispositivo.
  */
-export function harnesses(longWait: number): readonly [HarnessProvider, HarnessProvider] {
+export function harnesses(
+  longWait: number,
+  remote: boolean,
+): readonly [HarnessProvider, HarnessProvider] {
   const runner = new ChildProcessAdapter();
   const host = new McpHttpAdapter();
   const system = hostSystem();
@@ -34,6 +38,7 @@ export function harnesses(longWait: number): readonly [HarnessProvider, HarnessP
       expose: (tools) => host.expose(tools),
       codex: (options) => new Codex(options),
       longWait,
+      remote,
     }),
   ];
 }
