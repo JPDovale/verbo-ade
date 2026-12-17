@@ -29,7 +29,7 @@ describe('LimitsHandler (contract)', () => {
   test('[MCLMS-CTR-U02] what comes back through the transport is the output of the contract', async () => {
     expect(await dispatch(handler(), {})).toStrictEqual({
       ok: true,
-      value: { tests: null, sandboxes: null, commands: null },
+      value: { tests: null, sandboxes: null, commands: null, background: 8 },
     });
   });
 });

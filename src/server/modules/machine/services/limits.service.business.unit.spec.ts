@@ -23,7 +23,10 @@ describe('LimitsService', () => {
   test('[MCLMSS-BUS-U01] without the file, the machine has no limit', () => {
     expect(
       new LimitsService(new LimitsRepository(new FsAdapter(folder()))).execute(),
-    ).toStrictEqual({ ok: true, value: { tests: null, sandboxes: null, commands: null } });
+    ).toStrictEqual({
+      ok: true,
+      value: { tests: null, sandboxes: null, commands: null, background: 8 },
+    });
   });
 
   test('[MCLMSS-BUS-U02] the limits saved in the private folder', () => {
@@ -31,7 +34,7 @@ describe('LimitsService', () => {
     writeFileSync(join(dir, 'machine.yaml'), 'version: 1\nlimits:\n  sandboxes: 4\n');
     expect(new LimitsService(new LimitsRepository(new FsAdapter(dir))).execute()).toStrictEqual({
       ok: true,
-      value: { tests: null, sandboxes: 4, commands: null },
+      value: { tests: null, sandboxes: 4, commands: null, background: 8 },
     });
   });
 

@@ -38,13 +38,25 @@ const jobsLimitSchema = z.number().int().min(1).max(20);
 const commandsLimitSchema = z.number().int().min(1).max(64);
 
 /**
+ * Quantos comandos em background dos agentes rodam juntos nesta máquina (fora da fila de comandos):
+ * sempre um número, sem "sem limite".
+ */
+const backgroundLimitSchema = z.number().int().min(1).max(32);
+
+/** O limite de comandos em background de quem não escolheu (sem a chave no `machine.yaml`). */
+export const BACKGROUND_LIMIT = 8;
+
+/**
  * Os limites desta máquina, somando todos os projetos: quantas execuções de testes, quantos
  * sandboxes no ar e quantos comandos da fila ao mesmo tempo. `null`: sem limite (só o do projeto).
+ * `background`, os comandos em background dos agentes: o servidor sempre o manda (um mais velho, não);
+ * gravando, sem ele fica o do arquivo.
  */
 export const machineLimitsSchema = z.strictObject({
   tests: jobsLimitSchema.nullable(),
   sandboxes: jobsLimitSchema.nullable(),
   commands: commandsLimitSchema.nullable(),
+  background: backgroundLimitSchema.optional(),
 });
 
 export type MachineLimits = z.infer<typeof machineLimitsSchema>;
@@ -62,7 +74,8 @@ export type MachineOccupancy = z.infer<typeof machineOccupancySchema>;
 
 /**
  * O `machine.yaml` da pasta privada (nunca versionada: o número vale para os núcleos e a memória
- * desta máquina): os limites, cada um opcional. Uma chave ausente é sem limite.
+ * desta máquina): os limites, cada um opcional. Uma chave ausente é sem limite (a de `background`, o
+ * padrão dela).
  */
 const machineFileSchema = z.strictObject({
   version: z.literal(1),
@@ -70,6 +83,7 @@ const machineFileSchema = z.strictObject({
     tests: jobsLimitSchema.optional(),
     sandboxes: jobsLimitSchema.optional(),
     commands: commandsLimitSchema.optional(),
+    background: backgroundLimitSchema.optional(),
   }),
 });
 
