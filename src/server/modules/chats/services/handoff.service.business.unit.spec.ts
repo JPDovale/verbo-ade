@@ -321,6 +321,8 @@ describe('HandoffService', () => {
       ok: true,
       value: { id: 'dev-1', worktree },
     });
-    expect(git.worktrees.length).toBe(1);
+    expect(git.worktrees).toStrictEqual([
+      { path: fresh.path, checkout: { from: 'main', branch: 'verbo/revise' } },
+    ]);
   });
 });

@@ -441,14 +441,14 @@ describe('DelegateService', () => {
     const { delegate, launch } = world();
     const brief =
       'O agente não vê esta conversa: escreva a tarefa completa, com todo o contexto de que ele precisa. Para mandar mais uma mensagem a um agente que você já chamou, passe em `conversation` o id que a chamada deu.';
-    expect(instructed(delegate.execute(FREE, launch))).toBe(
+    expect(instructed(delegate.execute(FREE, launch))).toStrictEqual(
       [
         'Passa uma tarefa a um agente do Verbo ADE. O agente trabalha sozinho, num chat próprio que aparece na barra lateral, onde a pessoa acompanha; você não espera por ele. Delegue quando a tarefa (ou uma parte dela) é do papel de um agente, pelo que cada um faz na lista abaixo, ou quando a pessoa pedir. Um agente que coordena outros reparte o trabalho com eles do jeito dele.',
         brief,
         'Numa tarefa nova num projeto, dê em `name` o nome dela pelo que ela entrega, em poucas palavras (ex.: "revogar chaves de API"): cada delegação nova ganha por ele uma cópia de trabalho e uma branch próprias, mesmo quando esta conversa trabalha numa worktree, e é por ele que a pessoa a encontra depois. A cópia nova sai da base do projeto, não da branch da worktree desta conversa.',
       ].join('\n\n'),
     );
-    expect(instructed(delegate.execute(chat('texto', 'redator', 'pauta'), launch))).toBe(
+    expect(instructed(delegate.execute(chat('texto', 'redator', 'pauta'), launch))).toStrictEqual(
       [
         'Passa uma parte do seu trabalho a um agente e espera ele terminar: a resposta dele volta aqui para você continuar com ela. Delegue o que é do papel de outro agente (pelo que cada um faz, na lista abaixo) e junte os resultados na sua resposta.',
         brief,
