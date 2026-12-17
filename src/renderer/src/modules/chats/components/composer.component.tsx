@@ -12,7 +12,7 @@ import { TextArea } from '../../../design-system/primitives/text-area.primitive'
 import type { AppError } from '../../../../../shared/kernel/error';
 import { mediaTypeSchema, type ImageInput } from '../../../../../shared/schemas/chat.schema';
 import type { Message } from '../hooks/use-conversation.hook';
-import { useDictation } from '../hooks/use-dictation.hook';
+import { useDictation, type Dictation } from '../hooks/use-dictation.hook';
 import { useWording } from '../hooks/use-wording.hook';
 import { RecordComponent } from '../../transcription/components/record.component';
 
@@ -95,6 +95,37 @@ function Actions({
         />
       )}
     </>
+  );
+}
+
+/**
+ * O microfone de ditar, ligado ao ditado da caixa: o texto ouvido e o final entram nela, e cancelar
+ * ou uma falha a devolvem como estava. `setFailure` mostra o motivo (nenhum, quando o texto entra).
+ */
+function Dictate({
+  disabled,
+  dictation,
+  setFailure,
+}: {
+  readonly disabled: boolean;
+  readonly dictation: Dictation;
+  readonly setFailure: (message: string | undefined) => void;
+}): ReactElement {
+  return (
+    <RecordComponent
+      disabled={disabled}
+      onCancel={dictation.undo}
+      onFailure={(message) => {
+        dictation.undo();
+        setFailure(message);
+      }}
+      onPartial={dictation.partial}
+      onStart={dictation.start}
+      onText={(heard) => {
+        setFailure(undefined);
+        dictation.finish(heard);
+      }}
+    />
   );
 }
 
@@ -189,21 +220,7 @@ export function ComposerComponent({
             onPick={(files) => setImages([...images, ...files.flatMap(imagesOf)])}
           />
           {controls}
-          <RecordComponent
-            disabled={disabled}
-            key={chat}
-            onCancel={dictation.undo}
-            onFailure={(message) => {
-              dictation.undo();
-              setFailure(message);
-            }}
-            onPartial={dictation.partial}
-            onStart={dictation.start}
-            onText={(heard) => {
-              setFailure(undefined);
-              dictation.finish(heard);
-            }}
-          />
+          <Dictate dictation={dictation} disabled={disabled} key={chat} setFailure={setFailure} />
           <Actions
             blocked={disabled || empty || dictation.dictating}
             onStop={onStop}

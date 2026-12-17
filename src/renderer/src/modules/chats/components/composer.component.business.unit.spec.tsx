@@ -115,13 +115,6 @@ function dictation(
   return calls;
 }
 
-/** Deixa seguir o que já pode andar (as respostas do servidor que já chegaram). */
-function settled(): Promise<void> {
-  return new Promise((resolve) => {
-    setImmediate(resolve);
-  });
-}
-
 /** Escreve o texto na caixa e põe o cursor na posição dada. */
 function typed(field: HTMLTextAreaElement, text: string, caret: number): void {
   fireEvent.change(field, { target: { value: text } });
@@ -129,21 +122,27 @@ function typed(field: HTMLTextAreaElement, text: string, caret: number): void {
   fireEvent.select(field);
 }
 
-/** Aperta um botão da caixa pelo nome e deixa o que ele começou andar. */
+/** O microfone da caixa, depois de o modelo de fala responder. */
+const DICTATE = 'Dictate (records and transcribes on this machine)';
+
+/** Aperta um botão da caixa pelo nome. */
 async function press(container: HTMLElement, name: string): Promise<void> {
   await act(async () => {
     fireEvent.click(within(container).getByRole('button', { name }));
-    await settled();
+    await Promise.resolve();
   });
+}
+
+/** Aperta o microfone (com o modelo de fala já conferido) e espera a gravação começar. */
+async function record(container: HTMLElement): Promise<void> {
+  await press(container, DICTATE);
+  await within(container).findByRole('button', { name: 'Stop and transcribe' });
 }
 
 /** O texto que o servidor já ouviu da gravação, como ele avisa. */
 function heard(text: string): void {
   act(() => bus.emit(transcriptionEvents.heard.channel, { id: 'rec-t1', text }));
 }
-
-/** O microfone da caixa, depois de o modelo de fala responder. */
-const DICTATE = 'Dictate (records and transcribes on this machine)';
 
 describe('ComposerComponent', () => {
   test('[CHCMPC-BUS-U01] sending waits for a text; Send hands it over and empties the field', async () => {
@@ -327,8 +326,8 @@ describe('ComposerComponent', () => {
     const view = within(container);
     const field = view.getByLabelText<HTMLTextAreaElement>('Message');
     typed(field, 'Bom dia', 3);
-    await act(() => settled());
-    await press(container, DICTATE);
+    await act(() => Promise.resolve());
+    await record(container);
     heard('olá');
     fireEvent.change(field, { target: { value: 'Outra coisa' } });
     fireEvent.keyDown(field, { key: 'Enter' });
@@ -340,6 +339,7 @@ describe('ComposerComponent', () => {
       sent,
     ];
     await press(container, 'Stop and transcribe');
+    await waitFor(() => expect(field.value).toBe('Bom olá mundo dia'));
     expect(during).toStrictEqual(['Bom olá dia', true, true, true, []]);
     expect([
       field.value,
@@ -364,11 +364,12 @@ describe('ComposerComponent', () => {
     );
     const field = within(container).getByLabelText<HTMLTextAreaElement>('Message');
     typed(field, 'Bom dia', 3);
-    await act(() => settled());
-    await press(container, DICTATE);
+    await act(() => Promise.resolve());
+    await record(container);
     heard('olá');
     const partial = field.value;
     await press(container, 'Cancel dictation (the recording stays in Settings → Transcription)');
+    await waitFor(() => expect(calls.at(-1)).toBe('transcription:cancel'));
     heard('olá a todos');
     expect([
       partial,
@@ -398,8 +399,8 @@ describe('ComposerComponent', () => {
     );
     const field = within(container).getByLabelText<HTMLTextAreaElement>('Message');
     typed(field, 'Bom dia', 3);
-    await act(() => settled());
-    await press(container, DICTATE);
+    await act(() => Promise.resolve());
+    await record(container);
     heard('olá');
     rerender(
       <ComposerComponent
@@ -410,7 +411,7 @@ describe('ComposerComponent', () => {
         running={false}
       />,
     );
-    await act(() => settled());
+    await waitFor(() => expect(calls.at(-1)).toBe('transcription:cancel'));
     heard('olá a todos');
     expect([
       field.value,
@@ -451,8 +452,8 @@ describe('ComposerComponent', () => {
     const second = within(hidden.container).getByLabelText<HTMLTextAreaElement>('Message');
     typed(first, 'Bom dia', 3);
     typed(second, 'Outra', 5);
-    await act(() => settled());
-    await press(hidden.container, DICTATE);
+    await act(() => Promise.resolve());
+    await record(hidden.container);
     heard('olá');
     expect([
       first.value,
@@ -477,12 +478,13 @@ describe('ComposerComponent', () => {
     );
     const field = within(container).getByLabelText<HTMLTextAreaElement>('Message');
     typed(field, 'Bom dia', 3);
-    await act(() => settled());
+    await act(() => Promise.resolve());
     await press(container, DICTATE);
-    expect([
-      field.value,
-      field.hasAttribute('readonly'),
-      within(container).getByText('Permission denied').className,
-    ]).toStrictEqual(['Bom dia', false, 'text-xs text-danger']);
+    const failure = await within(container).findByText('Permission denied');
+    expect([field.value, field.hasAttribute('readonly'), failure.className]).toStrictEqual([
+      'Bom dia',
+      false,
+      'text-xs text-danger',
+    ]);
   });
 });

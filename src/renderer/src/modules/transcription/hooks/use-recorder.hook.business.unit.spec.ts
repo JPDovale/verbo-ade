@@ -1,4 +1,4 @@
-import { act, cleanup, renderHook } from '@testing-library/react';
+import { act, cleanup, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, test } from 'vitest';
 import { verboContracts } from '../../../../../shared/bridge/verbo.bridge';
 import { transcriptionEvents } from '../../../../../shared/contracts/transcription.contract';
@@ -13,15 +13,8 @@ afterEach(cleanup);
 const bus = new Bus();
 
 /** O texto que o servidor já ouviu de uma gravação, como ele avisa. */
-function heard(id: string, text: string): void {
+function serverHeard(id: string, text: string): void {
   bus.emit(transcriptionEvents.heard.channel, { id, text });
-}
-
-/** Deixa seguir o que já pode andar (as respostas do servidor que já chegaram). */
-function settled(): Promise<void> {
-  return new Promise((resolve) => {
-    setImmediate(resolve);
-  });
 }
 
 /** Uma resposta do servidor que só chega quando a spec a entrega. */
@@ -301,13 +294,13 @@ describe('useRecorder', () => {
         onFailure: () => {},
       }),
     );
-    act(() => heard('rec-t1', 'antes'));
+    act(() => serverHeard('rec-t1', 'antes'));
     await act(() => result.current.start());
-    act(() => heard('rec-t1', 'olá'));
-    act(() => heard('rec-t2', 'de outra gravação'));
-    act(() => heard('rec-t1', 'olá mundo'));
+    act(() => serverHeard('rec-t1', 'olá'));
+    act(() => serverHeard('rec-t2', 'de outra gravação'));
+    act(() => serverHeard('rec-t1', 'olá mundo'));
     await act(() => result.current.stop());
-    act(() => heard('rec-t1', 'depois'));
+    act(() => serverHeard('rec-t1', 'depois'));
     expect(partials).toStrictEqual(['olá', 'olá mundo']);
   });
 
@@ -327,7 +320,7 @@ describe('useRecorder', () => {
       }),
     );
     await act(() => one.result.current.start());
-    act(() => heard('rec-t1', 'olá'));
+    act(() => serverHeard('rec-t1', 'olá'));
     expect([first, second]).toStrictEqual([['olá'], []]);
   });
 
@@ -352,17 +345,22 @@ describe('useRecorder', () => {
     await act(() => result.current.start());
     act(() => audio.processors[0]?.onaudioprocess?.(frame(4096, 0.5)));
     const cancelling = { done: Promise.resolve() };
-    await act(async () => {
+    act(() => {
       cancelling.done = result.current.cancel();
-      await settled();
     });
+    await waitFor(() =>
+      expect(calls.map((call) => call.channel)).toStrictEqual([
+        'transcription:start',
+        'transcription:append',
+      ]),
+    );
     const during = [
       result.current.state,
       [...told],
       audio.stopped,
       calls.map((call) => call.channel),
     ];
-    act(() => heard('rec-t1', 'tarde'));
+    act(() => serverHeard('rec-t1', 'tarde'));
     await act(async () => {
       appended.deliver(ok({ ...RECORDING, seconds: 0.256 }));
       await cancelling.done;
@@ -458,8 +456,8 @@ describe('useRecorder', () => {
     await act(() => result.current.start());
     act(() => audio.processors[0]?.onaudioprocess?.(frame(4096, 0.5)));
     unmount();
-    heard('rec-t1', 'tarde');
-    await act(() => settled());
+    serverHeard('rec-t1', 'tarde');
+    await waitFor(() => expect(calls.at(-1)?.channel).toBe('transcription:cancel'));
     expect([
       calls.map((call) => call.channel),
       calls.at(-1)?.input,
@@ -490,10 +488,10 @@ describe('useRecorder', () => {
     );
     await act(() => result.current.start());
     const stopping = { done: Promise.resolve() };
-    await act(async () => {
+    act(() => {
       stopping.done = result.current.stop();
-      await settled();
     });
+    await waitFor(() => expect(calls.at(-1)?.channel).toBe('transcription:transcribe'));
     unmount();
     transcribed.deliver(ok({ ...RECORDING, status: 'transcribed', text: 'olá' }));
     await stopping.done;

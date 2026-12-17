@@ -4,6 +4,8 @@ import { useEffect, useRef, useState } from 'react';
 interface Split {
   readonly before: string;
   readonly after: string;
+  /** Onde (o chat) o ditado começou. */
+  readonly scope: string | undefined;
 }
 
 /** Se o texto vizinho do ditado pede um espaço entre os dois (existe e não é espaço em branco). */
@@ -52,8 +54,8 @@ export interface Dictation {
  * O ditado dentro da caixa da mensagem: no começo, a caixa se parte no cursor (uma seleção fica, e
  * o texto entra depois dela), e o texto ditado entra entre as duas partes, com um espaço de cada
  * lado só quando o vizinho não é espaço em branco. Cada parcial substitui o anterior; o final
- * substitui o último parcial. Desfazer, ou trocar de `scope` (o chat aberto) no meio, devolve a
- * caixa exatamente como estava. Fora de um ditado, parcial e final não mudam nada.
+ * substitui o último parcial. Desfazer, ou sair do `scope` (o chat aberto) em que o ditado começou,
+ * devolve a caixa exatamente como estava. Fora de um ditado, parcial e final não mudam nada.
  */
 export function useDictation(
   text: string,
@@ -71,6 +73,7 @@ export function useDictation(
   useEffect(() => {
     const kept = memory.current;
     return () => {
+      if (kept.split?.scope !== scope) return;
       const open = closed(kept);
       if (open === undefined) return;
       setDictating(false);
@@ -84,7 +87,7 @@ export function useDictation(
     },
     start: () => {
       const at = Math.min(memory.current.cursor ?? text.length, text.length);
-      memory.current.split = { before: text.slice(0, at), after: text.slice(at) };
+      memory.current.split = { before: text.slice(0, at), after: text.slice(at), scope };
       setDictating(true);
     },
     partial: (heard) => {

@@ -38,7 +38,7 @@ interface Session {
   /** Os pedaços vão um depois do outro; o primeiro erro fica (e os seguintes seguem tentando). */
   sent: Promise<string | void>;
   /** Deixa de ouvir o texto que o servidor já ouviu desta gravação. */
-  off: () => void;
+  readonly off: () => void;
 }
 
 /** As amostras de -1 a 1 em PCM de 16 bits, na taxa do modelo (o navegador pode dar outra). */
@@ -132,6 +132,56 @@ export interface Recorder {
   readonly level: () => number;
 }
 
+/** Abre o microfone em mono, com o eco e o ruído tirados (ou o erro de não abrir). */
+function microphone(): Promise<MediaStream | Error> {
+  return navigator.mediaDevices
+    .getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true } })
+    .catch((error: unknown) => (error instanceof Error ? error : new Error(String(error))));
+}
+
+/**
+ * Liga o microfone aberto à gravação: cada 2 s de áudio vai ao servidor, e o texto que ele já ouviu
+ * dela vai a `onHeard` (até o microfone ser solto).
+ */
+function sessionOf(
+  id: string,
+  stream: MediaStream,
+  onHeard: ((text: string) => void) | undefined,
+): Session {
+  const context = new AudioContext({ sampleRate: SAMPLE_RATE });
+  const source = context.createMediaStreamSource(stream);
+  const processor = context.createScriptProcessor(FRAME, 1, 1);
+  const analyser = context.createAnalyser();
+  analyser.fftSize = WINDOW;
+  const live: Session = {
+    id,
+    stream,
+    context,
+    source,
+    processor,
+    analyser,
+    samples: new Float32Array(WINDOW),
+    pending: [],
+    waiting: 0,
+    sequence: 0,
+    sent: Promise.resolve(),
+    off: window.verbo.on(transcriptionEvents.heard.channel, (data) => {
+      if (data.id === id) onHeard?.(data.text);
+    }),
+  };
+  processor.onaudioprocess = (event) => {
+    const input = event.inputBuffer.getChannelData(0);
+    const samples = pcmOf(input, context.sampleRate);
+    live.pending.push(samples);
+    live.waiting += samples.length;
+    if (live.waiting >= FLUSH) flush(live);
+  };
+  source.connect(processor);
+  source.connect(analyser);
+  processor.connect(context.destination);
+  return live;
+}
+
 /** Manda o que faltava, solta o microfone e, depois dos pedaços, guarda a gravação como interrompida. */
 async function abandon(session: Session): Promise<Result<Recording, AppError>> {
   flush(session);
@@ -178,9 +228,7 @@ export function useRecorder({
       if (mounted.current) onFailure(started.error.message);
       return;
     }
-    const stream = await navigator.mediaDevices
-      .getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true } })
-      .catch((error: unknown) => (error instanceof Error ? error : new Error(String(error))));
+    const stream = await microphone();
     if (!mounted.current) {
       if (!(stream instanceof Error)) stream.getTracks().forEach((track) => track.stop());
       void window.verbo.transcription.cancel({ id: started.value.id });
@@ -190,39 +238,7 @@ export function useRecorder({
       setState({ step: 'idle' });
       return onFailure(stream.message);
     }
-    const context = new AudioContext({ sampleRate: SAMPLE_RATE });
-    const source = context.createMediaStreamSource(stream);
-    const processor = context.createScriptProcessor(FRAME, 1, 1);
-    const analyser = context.createAnalyser();
-    analyser.fftSize = WINDOW;
-    const live: Session = {
-      id: started.value.id,
-      stream,
-      context,
-      source,
-      processor,
-      analyser,
-      samples: new Float32Array(WINDOW),
-      pending: [],
-      waiting: 0,
-      sequence: 0,
-      sent: Promise.resolve(),
-      off: () => {},
-    };
-    live.off = window.verbo.on(transcriptionEvents.heard.channel, (data) => {
-      if (data.id === live.id && session.current === live) onPartial?.(data.text);
-    });
-    processor.onaudioprocess = (event) => {
-      const input = event.inputBuffer.getChannelData(0);
-      const samples = pcmOf(input, context.sampleRate);
-      live.pending.push(samples);
-      live.waiting += samples.length;
-      if (live.waiting >= FLUSH) flush(live);
-    };
-    source.connect(processor);
-    source.connect(analyser);
-    processor.connect(context.destination);
-    session.current = live;
+    session.current = sessionOf(started.value.id, stream, onPartial);
     setState({ step: 'recording' });
   };
   const stop = async (): Promise<void> => {
