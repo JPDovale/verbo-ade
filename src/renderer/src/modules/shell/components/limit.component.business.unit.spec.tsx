@@ -102,7 +102,7 @@ describe('LimitComponent', () => {
     const unread = render(
       <LimitComponent kind="sandboxes" limit={{ occupancy: null }} place="details" />,
     ).container;
-    expect(within(counted).getByText('1 em uso · Limite desconhecido').tagName).toBe('SPAN');
+    expect(within(counted).getByText('1 de – em uso').tagName).toBe('SPAN');
     expect(within(unread).getByText('Limite desconhecido').tagName).toBe('SPAN');
     expect([metersOf(counted), metersOf(unread)]).toStrictEqual([[], []]);
     document.documentElement.lang = 'en';

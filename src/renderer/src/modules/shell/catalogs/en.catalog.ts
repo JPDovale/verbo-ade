@@ -49,7 +49,7 @@ export interface Wording {
   readonly limitOnly: (limit: number) => string;
   /** O limite de uma remota que não deu para ler (diferente de sem limite), sem contagem. */
   readonly limitUnknown: string;
-  /** O limite de uma remota que não deu para ler: quantos rodam. */
+  /** O limite de uma remota que não deu para ler: quantos rodam, de um traço no lugar do limite. */
   readonly inUseLimitUnknown: (running: number) => string;
   /** No botão, no lugar da contagem que não deu para ler. */
   readonly unread: string;
@@ -93,7 +93,7 @@ export const enCatalog: Wording = {
   unlimited: 'No limit',
   limitOnly: (limit) => `Limit of ${String(limit)}`,
   limitUnknown: 'Limit unknown',
-  inUseLimitUnknown: (running) => `${String(running)} in use · Limit unknown`,
+  inUseLimitUnknown: (running) => `${String(running)} of – in use`,
   unread: '–',
   queuedCount: (queued) => `${String(queued)} queued`,
   limitsSpoken: (commands) => `Machine limits: commands ${commands}`,

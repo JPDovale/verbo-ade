@@ -65,7 +65,7 @@ describe('useWording (shell)', () => {
     ];
     expect(limits.map((limit) => result.current.limitUsage(limit))).toStrictEqual([
       '1 in use · No limit',
-      '1 in use · Limit unknown',
+      '1 of – in use',
       'No limit',
       'Limit unknown',
     ]);
@@ -73,7 +73,7 @@ describe('useWording (shell)', () => {
     rerender();
     expect(limits.map((limit) => result.current.limitUsage(limit))).toStrictEqual([
       '1 em uso · Sem limite',
-      '1 em uso · Limite desconhecido',
+      '1 de – em uso',
       'Sem limite',
       'Limite desconhecido',
     ]);
