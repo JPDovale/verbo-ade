@@ -1,6 +1,7 @@
 import type { AppError } from '../../../../shared/kernel/error';
 import { fail, ok, type Result } from '../../../../shared/kernel/result';
 import type { ClockProvider } from '../../../shared/providers/clock/clock.provider';
+import type { ClosePort } from '../../commands/public.port';
 import type { TranscriptsRepository } from '../repositories/transcripts.repository';
 import type { TurnsRepository } from '../repositories/turns.repository';
 
@@ -10,14 +11,17 @@ const BUSY = {
 };
 
 /**
- * Arquiva o chat e os que ele delegou (a tarefa inteira), ou os desarquiva. É só a vista: o chat
- * some da barra. Não arquiva o que ainda trabalha.
+ * Arquiva o chat e os que ele delegou (a tarefa inteira), ou os desarquiva. É a vista (o chat some da
+ * barra) e o fim dos comandos em background da tarefa: os de cada chat dela são parados (o grupo
+ * inteiro) e somem. Não arquiva o que ainda trabalha (um turno rodando; um comando em background não
+ * impede).
  */
 export class ArchiveService {
   constructor(
     private readonly transcripts: TranscriptsRepository,
     private readonly turns: TurnsRepository,
     private readonly clock: ClockProvider,
+    private readonly commands: ClosePort,
   ) {}
 
   execute(id: string, archived: boolean): Result<{ id: string; archived: boolean }, AppError> {
@@ -37,6 +41,8 @@ export class ArchiveService {
       });
       if (!saved.ok) return saved;
     }
+    // Os pedidos de parar saem já; o fim de cada grupo não segura a resposta.
+    if (archived) void this.commands.execute(ids).catch(() => 0);
     return ok({ id, archived });
   }
 

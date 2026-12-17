@@ -4,6 +4,12 @@ import { join } from 'node:path';
 import { afterEach, describe, expect, test } from 'vitest';
 import { FixedMock } from '../../../shared/providers/clock/mocks/fixed.mock';
 import { FsAdapter } from '../../../shared/providers/documents/adapters/fs.adapter';
+import { FixedMock as GitMock } from '../../../shared/providers/git/mocks/fixed.mock';
+import { ScriptedMock } from '../../../shared/providers/supervisor/mocks/scripted.mock';
+import { BackgroundRepository } from '../../commands/repositories/background.repository';
+import { CloseService } from '../../commands/services/close.service';
+import { StartService } from '../../commands/services/start.service';
+import { LimitsRepository } from '../../machine/repositories/limits.repository';
 import { TranscriptsRepository } from '../repositories/transcripts.repository';
 import { TurnsRepository } from '../repositories/turns.repository';
 import { ArchiveService } from './archive.service';
@@ -23,7 +29,10 @@ afterEach(() => {
   roots.splice(0).forEach((dir) => rmSync(dir, { recursive: true, force: true }));
 });
 
-/** A tarefa `c1`, que delegou a `c2` (que delegou a `c3`), e o chat solto `c4`. */
+/**
+ * A tarefa `c1`, que delegou a `c2` (que delegou a `c3`), e o chat solto `c4`, com os comandos em
+ * background da máquina (os processos de mentira do supervisor).
+ */
 function world() {
   const dir = mkdtempSync(join(tmpdir(), 'verbo-chats-archive-'));
   roots.push(dir);
@@ -34,10 +43,16 @@ function world() {
   transcripts.save({ ...base, id: 'c3', parent: 'c2' });
   transcripts.save({ ...base, id: 'c4' });
   const turns = new TurnsRepository();
+  const supervisor = new ScriptedMock();
+  const background = new BackgroundRepository();
+  const machine = { limits: new LimitsRepository(new FsAdapter(dir)), clock: new FixedMock() };
   return {
     transcripts,
     turns,
-    archive: new ArchiveService(transcripts, turns, new FixedMock()),
+    supervisor,
+    background,
+    start: new StartService(background, supervisor, new GitMock([]), machine),
+    archive: new ArchiveService(transcripts, turns, new FixedMock(), new CloseService(background)),
   };
 }
 
@@ -86,5 +101,30 @@ describe('ArchiveService', () => {
 
   test('[CHARCS-BUS-U04] a chat that does not exist is an error', () => {
     expect(world().archive.execute('nada', true).ok).toBe(false);
+  });
+
+  test('[CHARCS-BUS-U05] archiving stops the background commands of every chat of the task, whole groups, and they leave the list; a running one does not refuse it, and the loose chat keeps its own', async () => {
+    const w = world();
+    await w.start.execute({ chat: 'c1', command: 'pnpm dev', home: '/work' });
+    await w.start.execute({ chat: 'c3', command: 'pnpm watch', home: '/work' });
+    await w.start.execute({ chat: 'c4', command: 'pnpm build', home: '/work' });
+    expect(w.archive.execute('c1', true)).toStrictEqual({
+      ok: true,
+      value: { id: 'c1', archived: true },
+    });
+    expect(w.supervisor.spawned.map((spawned) => spawned.stopped)).toStrictEqual([
+      true,
+      true,
+      false,
+    ]);
+    expect(w.background.ids()).toStrictEqual(['bg-t3']);
+  });
+
+  test('[CHARCS-BUS-U06] unarchiving stops nothing', async () => {
+    const w = world();
+    await w.start.execute({ chat: 'c1', command: 'pnpm dev', home: '/work' });
+    expect(w.archive.execute('c1', false).ok).toBe(true);
+    expect(w.supervisor.spawned.map((spawned) => spawned.stopped)).toStrictEqual([false]);
+    expect(w.background.ids()).toStrictEqual(['bg-t1']);
   });
 });

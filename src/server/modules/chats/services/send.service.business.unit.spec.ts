@@ -286,7 +286,7 @@ function world(
           ),
           idleRounds(definitions, transcripts),
         ),
-        testTools(new GitMock([]), secret),
+        { tests: testTools(new GitMock([]), secret), background: { execute: () => [] } },
         new AidesService(idleResume(definitions, plans, transcripts), { execute: () => ok(null) }),
         new BenchService(
           new GithubToolsService(

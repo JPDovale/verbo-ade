@@ -347,7 +347,10 @@ function world() {
         ),
         idleRounds(definitions, transcripts),
       ),
-      testTools(new GitMock([tested, untested]), secret),
+      {
+        tests: testTools(new GitMock([tested, untested]), secret),
+        background: { execute: () => [] },
+      },
       new AidesService(idleResume(definitions, plans, transcripts), { execute: () => ok(null) }),
       new BenchService(
         new GithubToolsService(

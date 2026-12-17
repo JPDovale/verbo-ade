@@ -210,7 +210,7 @@ function toolsOf(
       rounds,
       tasks,
     ),
-    needs.tests.tools,
+    { tests: needs.tests.tools, background: needs.commands.background },
     new AidesService(
       new ContinueService(reach, transcripts, turns, new DispatchService(guard, rounds, tasks)),
       new SubagentsService(
@@ -286,10 +286,10 @@ export function chats(base: Base, needs: ChatsNeeds): Assembled<Chats> {
       new ActivityHandler(new ActivityService(turns)),
       new SeenHandler(new SeenService(turns)),
       new StatusesHandler(new StatusesService(transcripts, turns)),
-      new ArchiveHandler(new ArchiveService(transcripts, turns, clock)),
+      new ArchiveHandler(new ArchiveService(transcripts, turns, clock, needs.commands.close)),
       new PullHandler(new PullService(transcripts, needs.sandboxes.own, needs.codeHost.pulls)),
       new SpecHandler(spec),
-      new RemoveHandler(new RemoveService(transcripts, links, turns)),
+      new RemoveHandler(new RemoveService(transcripts, links, turns, needs.commands.close)),
       new FileHandler(new FileService(transcripts)),
     ],
     jobs: chatsJobs(recover, chat.tasks),
