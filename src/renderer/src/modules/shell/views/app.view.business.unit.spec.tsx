@@ -1,5 +1,5 @@
 import { act, cleanup, fireEvent, render, waitFor, within } from '@testing-library/react';
-import { afterEach, describe, expect, test } from 'vitest';
+import { describe, expect, test } from 'vitest';
 import { verboContracts } from '../../../../../shared/bridge/verbo.bridge';
 import { hostEvents } from '../../../../../shared/contracts/host.contract';
 import { projectsContract } from '../../../../../shared/contracts/projects.contract';
@@ -283,64 +283,6 @@ function shapeOf(container: HTMLElement) {
 
 /** A fazenda sem responder, como o processo principal a diz. */
 const FARM_DOWN = { ...FARM, state: 'offline', error: 'ssh: timed out', usage: null } as const;
-
-/** O `ResizeObserver` do navegador, de volta ao fim de cada caso. */
-const ORIGINAL = globalThis.ResizeObserver;
-
-afterEach(() => {
-  globalThis.ResizeObserver = ORIGINAL;
-});
-
-/**
- * Um `ResizeObserver` de mentira: cada um anota o que observa, e a spec diz quando uma área mudou de
- * tamanho (a largura que ela tem e a do que está dentro dela): só quem a observa é avisado.
- */
-function watching(): (area: Element, room: number, width: number) => void {
-  const watchers: Watcher[] = [];
-  class Watcher implements ResizeObserver {
-    readonly observed: Element[] = [];
-    readonly callback: ResizeObserverCallback;
-    constructor(callback: ResizeObserverCallback) {
-      this.callback = callback;
-      watchers.push(this);
-    }
-    observe(target: Element): void {
-      this.observed.push(target);
-    }
-    unobserve(): void {}
-    disconnect(): void {}
-  }
-  globalThis.ResizeObserver = Watcher;
-  return (area, room, width) => {
-    const inner = area.firstElementChild ?? area;
-    area.getBoundingClientRect = () => DOMRect.fromRect({ width: room, height: 24 });
-    inner.getBoundingClientRect = () => DOMRect.fromRect({ width, height: 24 });
-    act(() =>
-      watchers
-        .filter((watcher) => watcher.observed.includes(area))
-        .forEach((watcher) => watcher.callback([], watcher)),
-    );
-  };
-}
-
-/** A área da barra de status que mede os quadros das máquinas. */
-function fitOf(view: ReturnType<typeof within>): Element {
-  const frame = view.getByRole('button', { name: 'Usage of notebook' });
-  return frame.closest('.justify-end') ?? frame;
-}
-
-/** O que o quadro de cada máquina mostra na barra de status, na ordem. */
-function framesOf(view: ReturnType<typeof within>): (string | null)[] {
-  return ['notebook', 'Fazenda'].map(
-    (name) => view.getByRole('button', { name: `Usage of ${name}` }).textContent,
-  );
-}
-
-/** Os quadros das duas máquinas sem os nomes: o passo que cabe numa janela estreita. */
-const NAMELESS = [
-  'ConnectedCPU100%40%RAM8.0/8.0 GB2.0/8.0 GB',
-  'ConnectedCPU100%40%RAM8.0/8.0 GB2.0/8.0 GB',
-];
 
 describe('AppView', () => {
   test('[SHAPPV-BUS-U10] with a project chosen next to the brand, the activity bar gives its windows, with no metrics', async () => {
@@ -879,55 +821,5 @@ describe('AppView', () => {
     main.place([HERE, { ...FARM, sync: { ...sync, state: 'current' } }]);
     await view.findByText('Chat de lá');
     expect(view.queryByText('Fazenda is not on the version of this app')).toBe(null);
-  });
-
-  test('[SHAPPV-BUS-U27] in a narrow window, switching to a slow machine keeps the frames of the machines without the names: while asked, while its data are held and once they come, with no new measure going back', async () => {
-    const main = fleetOf([HERE, FARM]);
-    const fire = watching();
-    const { view } = opened();
-    await view.findByText('Chat daqui');
-    await view.findByTitle('API');
-    fire(fitOf(view), 650, 700);
-    fire(fitOf(view), 650, 600);
-    const shrunk = framesOf(view);
-    const focus = Promise.withResolvers<void>();
-    const world = Promise.withResolvers<void>();
-    main.held.focus = focus.promise;
-    main.held.world = world.promise;
-    fireEvent.click(view.getByTitle('API'));
-    const asked = framesOf(view);
-    fire(fitOf(view), 650, 600);
-    const remeasured = framesOf(view);
-    await act(() => focus.resolve());
-    await view.findByRole('navigation', { name: 'Conversations' });
-    const held = framesOf(view);
-    await act(() => world.resolve());
-    await view.findByText('Chat de lá');
-    expect(shrunk).toStrictEqual(NAMELESS);
-    expect([asked, remeasured, held, framesOf(view)]).toStrictEqual([
-      NAMELESS,
-      NAMELESS,
-      NAMELESS,
-      NAMELESS,
-    ]);
-  });
-
-  test('[SHAPPV-BUS-U28] while a remote downloads the version of this app, each new reading of the machines keeps the frames without the names', async () => {
-    const main = fleetOf([HERE, FARM]);
-    const fire = watching();
-    const { view } = opened();
-    fireEvent.click(await view.findByTitle('API'));
-    await view.findByText('Chat de lá');
-    fire(fitOf(view), 650, 700);
-    fire(fitOf(view), 650, 600);
-    const shrunk = framesOf(view);
-    const sync = { state: 'downloading', version: '0.1.0', total: 1000, reason: null } as const;
-    main.place([HERE, { ...FARM, sync: { ...sync, received: 100 } }]);
-    await view.findByText('Downloading version 0.1.0: 10%');
-    const started = framesOf(view);
-    main.place([HERE, { ...FARM, sync: { ...sync, received: 400 } }]);
-    await view.findByText('Downloading version 0.1.0: 40%');
-    expect(shrunk).toStrictEqual(NAMELESS);
-    expect([started, framesOf(view)]).toStrictEqual([NAMELESS, NAMELESS]);
   });
 });

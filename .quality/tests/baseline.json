@@ -14693,6 +14693,14 @@
       "spec": "src/renderer/src/modules/shell/views/app.view.browser.unit.spec.tsx",
       "assertions": 4
     },
+    "SHAPPV-BRW-U08": {
+      "spec": "src/renderer/src/modules/shell/views/app.view.browser.unit.spec.tsx",
+      "assertions": 2
+    },
+    "SHAPPV-BRW-U09": {
+      "spec": "src/renderer/src/modules/shell/views/app.view.browser.unit.spec.tsx",
+      "assertions": 2
+    },
     "SHAPPV-BUS-U01": {
       "spec": "src/renderer/src/modules/shell/views/app.view.business.unit.spec.tsx",
       "assertions": 8
@@ -14796,14 +14804,6 @@
     "SHAPPV-BUS-U26": {
       "spec": "src/renderer/src/modules/shell/views/app.view.business.unit.spec.tsx",
       "assertions": 3
-    },
-    "SHAPPV-BUS-U27": {
-      "spec": "src/renderer/src/modules/shell/views/app.view.business.unit.spec.tsx",
-      "assertions": 2
-    },
-    "SHAPPV-BUS-U28": {
-      "spec": "src/renderer/src/modules/shell/views/app.view.business.unit.spec.tsx",
-      "assertions": 2
     },
     "SHEET-BUS-U01": {
       "spec": "src/renderer/src/design-system/primitives/sheet.primitive.business.unit.spec.tsx",
