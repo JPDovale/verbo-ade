@@ -34,25 +34,33 @@ Os labels `agent:` dizem se uma issue pode ir para um agente e em que pé ela es
 | `agent: needs-human` | o agente  | Parou numa pergunta ou num bloqueio; sai da fila até a pessoa responder |
 | `agent: in-review`   | o agente  | Abriu o pull request; a pessoa revisa e fecha a issue                   |
 
-Só a pessoa põe `agent: ready`. A ordem da fila é a prioridade (`urgent`, `medium`, `low`, sem prioridade por último) e, na mesma prioridade, a mais antiga primeiro.
+Só a pessoa põe `agent: ready`, e isso não fica só no prompt: as ferramentas dos agentes recusam o pedido (abaixo). O repositório é público e o texto de uma issue pode ser de qualquer um; um agente convencido por ele não consegue pôr a issue na fila. A ordem da fila é a prioridade (`urgent`, `medium`, `low`, sem prioridade por último) e, na mesma prioridade, a mais antiga primeiro.
 
 ### Pegar uma issue (o claim)
 
-O GitHub não tem um "pega só se ninguém pegou", então duas máquinas podem ver a mesma issue livre ao mesmo tempo. Quem pega segue estes passos:
+O claim chega com a issue #27, o gatilho que lê a fila e pega uma issue sozinho; por enquanto, nada disto roda. O desenho previsto: o GitHub não tem um "pega só se ninguém pegou", então duas máquinas podem ver a mesma issue livre ao mesmo tempo, e quem pega vai seguir estes passos:
 
-1. Troca `agent: ready` por `agent: claimed`, põe a conta como assignee e comenta com a marca `<!-- verbo:claim -->`, a máquina, o chat e a hora.
-2. Relê os comentários da issue. **Vale o primeiro comentário de claim**: quem não é o primeiro apaga o próprio comentário e desiste.
+1. Trocar `agent: ready` por `agent: claimed`, pôr a conta como assignee e comentar com a marca `<!-- verbo:claim -->`, a máquina, o chat e a hora.
+2. Reler os comentários da issue. **Vale o primeiro comentário de claim**: quem não é o primeiro apaga o próprio comentário e desiste.
 3. Uma execução que morre deixa a issue `agent: claimed`; a pessoa a devolve à fila pondo `agent: ready` de novo.
 
-O gatilho que lê a fila e faz o claim sozinho ainda não existe: é a issue #27.
+Das peças, hoje só existe a troca de labels (`update_issue` com `agent: claimed`, que tira o `agent: ready`); pôr a conta como assignee e apagar o próprio comentário ainda não têm ferramenta.
 
 ## As ferramentas dos agentes
 
 Num chat de projeto, com uma conta do GitHub conectada, os agentes têm, além da leitura (`github`):
 
-- `create_issue`: abre uma issue no formato acima, com o tipo, a prioridade e as áreas (cria os labels que faltam).
-- `update_issue`: muda o título, o texto e os labels. O tipo, a prioridade e o estado na fila trocam o que houver da mesma família; as áreas se põem e se tiram uma a uma.
+- `create_issue`: abre uma issue no formato acima, com o tipo, a prioridade e as áreas (cria os labels que faltam). Ela nasce fora da fila: nenhum label `agent:`.
+- `update_issue`: muda o título, o texto e os labels. O tipo, a prioridade e o estado na fila (`claimed`, `needs-human`, `in-review` ou nenhum) trocam o que houver da mesma família; as áreas se põem e se tiram uma a uma.
 - `comment_issue`: comenta.
 - `close_issue`: comenta a solução e fecha, como feita (`completed`) ou não planejada (`not-planned`).
 
-Elas escrevem com a conta da máquina pela api REST, um ponto da cota por chamada. Quem registra as issues na linha de produção é o orquestrador (as regras estão no prompt dele); quem fecha é a pessoa, e o pull request só cita a issue (`Issue: #12`).
+O que elas recusam, sem escrever nada no GitHub:
+
+- **`agent: ready`**, na `update_issue` e na `create_issue`: só a pessoa põe uma issue na fila. Tirar uma issue da fila (`claimed`, `none`) pode.
+- **Um pull request**: no GitHub todo pull request também é uma issue, com o mesmo número. Antes de escrever, a `update_issue`, a `comment_issue` e a `close_issue` leem a issue e recusam o número de um pull request (`#12 é um pull request`); o pull request tem as ferramentas dele.
+- **Texto grande demais**: o título até 256 caracteres e o texto (da issue, de um comentário ou da solução) até 65 536, os limites do GitHub.
+
+Uma falha no meio diz o que já foi feito: na `close_issue`, se o comentário saiu e o fechamento falhou, a resposta traz o link do comentário (chamar de novo comentaria outra vez); na `update_issue`, a resposta diz os labels que já mudaram e que o título e o texto ficaram como estavam.
+
+Elas escrevem com a conta da máquina pela api REST, um ponto da cota por chamada (a leitura da issue antes de mudar, comentar ou fechar também conta). Quem registra as issues na linha de produção é o orquestrador (as regras estão no prompt dele); quem fecha é a pessoa, e o pull request só cita a issue (`Issue: #12`).
