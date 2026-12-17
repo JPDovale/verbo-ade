@@ -705,4 +705,22 @@ describe('LinksAdapter', () => {
       ],
     });
   });
+
+  test('[LINKS-BUS-U32] a remote whose connection gave up waiting fails saying which machine', async () => {
+    const gaveUp = fail({
+      code: 'server-unreachable',
+      message: 'O servidor do Verbo não está respondendo.',
+    });
+    const factory = lines({ 'chats:list': [gaveUp] });
+    const fleet = fleetOf(new Link(), factory);
+    fleet.sync([FORJA]);
+    factory.links.at(0)?.change({ state: 'connecting', server: null, error: null });
+    expect(await fleet.call('forja', 'chats:list', {})).toStrictEqual({
+      ok: false,
+      error: {
+        code: 'server-offline',
+        message: 'A máquina Forja está fora do ar: O servidor do Verbo não está respondendo.',
+      },
+    });
+  });
 });

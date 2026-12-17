@@ -178,4 +178,20 @@ describe('useResources', () => {
     void reload('k/a');
     await waitFor(() => expect(reads).toStrictEqual(['read', 'read']));
   });
+
+  test('[USERES-BUS-U10] a read that throws before giving its promise does not lock the key: the next reload reads again', async () => {
+    bridged();
+    const reads: string[] = [];
+    const throwing: Resource<string> = {
+      load: () => {
+        reads.push('read');
+        throw new Error('quebrou');
+      },
+      watch: [],
+    };
+    const { result } = renderHook(() => useResources(['k/a'], () => throwing));
+    await waitFor(() => expect(reads).toStrictEqual(['read']));
+    await act(() => result.current.reload('k/a'));
+    expect(reads).toStrictEqual(['read', 'read']);
+  });
 });

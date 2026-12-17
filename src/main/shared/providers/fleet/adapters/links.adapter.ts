@@ -78,6 +78,12 @@ const STATES: Readonly<Record<LinkState, RemoteState>> = {
 /** Os estados em que vale mandar uma chamada: conectada, ou chegando (a chamada espera um pouco). */
 const REACHABLE: ReadonlySet<RemoteState> = new Set(['connected', 'connecting']);
 
+/**
+ * Os erros de uma chamada que dizem que a remota está fora (caiu no meio, ou a conexão desistiu de
+ * esperar): viram o aviso com o nome dela.
+ */
+const GONE: ReadonlySet<string> = new Set(['server-offline', 'server-unreachable']);
+
 /** O endereço por extenso (`usuario@maquina:porta`; um IPv6 com porta vai entre colchetes). */
 function addressOf(remote: Remote): string {
   const user = remote.user === null ? '' : `${remote.user}@`;
@@ -179,7 +185,7 @@ export class LinksAdapter extends FleetProvider {
     const { name, state, error } = this.stateOf(member);
     if (!REACHABLE.has(state)) return away(name, error);
     const answered = await member.line.link.call(channel, input);
-    if (answered.ok || answered.error.code !== 'server-offline') return answered;
+    if (answered.ok || !GONE.has(answered.error.code)) return answered;
     return away(name, answered.error.message);
   }
 

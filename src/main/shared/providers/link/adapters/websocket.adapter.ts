@@ -418,7 +418,10 @@ export class WebsocketAdapter extends LinkProvider {
     if (this.stood()) this.attempts = 0;
     this.attempts += 1;
     if (this.attempts === (this.options.reviveAfter ?? REVIVE_AFTER)) this.options.revive?.();
-    if (this.attempts === (this.options.giveUpAfter ?? GIVE_UP_AFTER)) this.exhaust();
+    // `>=`: numa remota, a contagem não recomeça com uma volta breve (`steadyMs`), e a desistência
+    // vale de novo depois dela.
+    if (!this.exhausted && this.attempts >= (this.options.giveUpAfter ?? GIVE_UP_AFTER))
+      this.exhaust();
   }
 
   /** A falha não se resolve sozinha: fora do ar, sem tentar de novo, até um novo `connect()`. */

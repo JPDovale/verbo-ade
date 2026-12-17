@@ -129,7 +129,7 @@ interface Dialed {
 function dialing(
   path: string,
   waits: readonly (number | null)[] = [],
-  extra: { readonly steadyMs?: number } = {},
+  extra: { readonly steadyMs?: number; readonly giveUpAfter?: number } = {},
 ): Dialed {
   const wires: string[] = [];
   const asked: number[] = [];
@@ -726,5 +726,32 @@ describe('WebsocketAdapter', () => {
       'host:unreachable',
       [250, 500, 750, ...Array<number>(44).fill(1000)],
     ]);
+  });
+
+  test('[WEBSOC-BUS-U40] a remote that gave up, came back briefly and dropped again gives up again', async () => {
+    const dropping: Script = { hello: welcoming, call: (_frame, socket) => socket.close() };
+    const server = await fake(dropping);
+    const { link } = dialing(server.path, [0, 0, 0], { steadyMs: 600_000, giveUpAfter: 1 });
+    const heard: string[] = [];
+    link.listen((channel) => heard.push(channel));
+    await link.connect();
+    await link.call('chats:list', {});
+    await expect
+      .poll(() => heard)
+      .toStrictEqual(['host:restored', 'host:unreachable', 'host:restored']);
+    await link.call('chats:list', {});
+    await expect
+      .poll(() => heard)
+      .toStrictEqual([
+        'host:restored',
+        'host:unreachable',
+        'host:restored',
+        'host:unreachable',
+        'host:restored',
+      ]);
+    expect(link.status()).toStrictEqual({
+      ok: true,
+      value: { state: 'connected', server: SERVER, error: null },
+    });
   });
 });

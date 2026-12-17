@@ -63,6 +63,19 @@ function sameJson(one: unknown, other: unknown): boolean {
   return one === other || JSON.stringify(one) === JSON.stringify(other);
 }
 
+/**
+ * A leitura do recurso; a que falha (inclusive a que lança antes de devolver a promise) fica com o
+ * valor que já se tinha. Lançar na hora não pode escapar: a leitura acabaria antes de começar, e a
+ * chave ficaria presa a uma leitura que já falhou.
+ */
+function loaded(entry: Entry): Promise<unknown> {
+  try {
+    return entry.resource.load(entry.value).catch(() => entry.value);
+  } catch {
+    return Promise.resolve(entry.value);
+  }
+}
+
 /** Lê o recurso de novo; uma leitura pedida no meio de outra vira mais uma, logo depois dela. */
 function refresh(entry: Entry): Promise<void> {
   if (entry.running) {
@@ -74,7 +87,7 @@ function refresh(entry: Entry): Promise<void> {
     try {
       do {
         entry.again = false;
-        const next = await entry.resource.load(entry.value).catch(() => entry.value);
+        const next = await loaded(entry);
         if (!entry.alive) return;
         if (entry.value === undefined || next === undefined || !same(entry.value, next)) {
           entry.value = next;

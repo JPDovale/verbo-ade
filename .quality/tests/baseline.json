@@ -8697,6 +8697,10 @@
       "spec": "src/main/shared/providers/fleet/adapters/links.adapter.business.unit.spec.ts",
       "assertions": 8
     },
+    "LINKS-BUS-U32": {
+      "spec": "src/main/shared/providers/fleet/adapters/links.adapter.business.unit.spec.ts",
+      "assertions": 1
+    },
     "LINUXF-BUS-U01": {
       "spec": "src/server/shared/providers/mounts/adapters/linux-fuse.adapter.business.unit.spec.ts",
       "assertions": 5
@@ -18665,6 +18669,10 @@
       "spec": "src/renderer/src/shared/hooks/use-resources.hook.business.unit.spec.ts",
       "assertions": 2
     },
+    "USERES-BUS-U10": {
+      "spec": "src/renderer/src/shared/hooks/use-resources.hook.business.unit.spec.ts",
+      "assertions": 2
+    },
     "USEREV-BUS-U01": {
       "spec": "src/renderer/src/modules/projects/hooks/use-revision.hook.business.unit.spec.ts",
       "assertions": 2
@@ -19470,6 +19478,10 @@
       "assertions": 3
     },
     "WEBSOC-BUS-U39": {
+      "spec": "src/main/shared/providers/link/adapters/websocket.adapter.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "WEBSOC-BUS-U40": {
       "spec": "src/main/shared/providers/link/adapters/websocket.adapter.business.unit.spec.ts",
       "assertions": 1
     },
