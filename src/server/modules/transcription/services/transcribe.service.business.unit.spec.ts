@@ -7,6 +7,7 @@ import { encodePcm } from '../../../../shared/kernel/pcm';
 import { fail, ok, type Result } from '../../../../shared/kernel/result';
 import { FsAdapter } from '../../../shared/providers/documents/adapters/fs.adapter';
 import { ScriptedMock as ScriptedSpeech } from '../../../shared/providers/speech/mocks/scripted.mock';
+import { RecordedMock as RecordedTransport } from '../../../shared/providers/transport/mocks/recorded.mock';
 import { HeardRepository } from '../repositories/heard.repository';
 import { ModelRepository } from '../repositories/model.repository';
 import { RecordingsRepository } from '../repositories/recordings.repository';
@@ -85,11 +86,16 @@ const BROKEN = {
 
 /**
  * A gravação `rec-t1` no ar, ouvida enquanto grava: `speak` manda pedaços de 2 s de voz (pelo
- * serviço que os grava e os ouve) e `transcribe` é o que para a gravação.
+ * serviço que os grava e os ouve) e `transcribe` é o que para a gravação. Com `transport`, o texto
+ * de cada trecho ouvido é avisado nele.
  */
-function listening(w: ReturnType<typeof world>, speech: ScriptedSpeech) {
+function listening(
+  w: ReturnType<typeof world>,
+  speech: ScriptedSpeech,
+  transport?: RecordedTransport,
+) {
   w.recordings.save({ version: 1, ...RECORDING });
-  const heard = new HeardRepository();
+  const heard = new HeardRepository(transport);
   const append = new AppendService(
     w.recordings,
     new ListenService(w.recordings, w.model, heard, speech),
@@ -330,6 +336,33 @@ describe('TranscribeService', () => {
       fail(BROKEN),
       ok({ version: 1, ...RECORDING, seconds: 42, status: 'failed', error: BROKEN.message }),
       [[240_800], [240_800], [190_400]],
+    ]);
+  });
+
+  test('[TRAN0-BUS-U14] the last text heard while recording starts the final text, which is the one of hearing everything', async () => {
+    const w = ready();
+    const speech = sizes();
+    const transport = new RecordedTransport();
+    const recording = listening(w, speech, transport);
+    recording.speak(21);
+    await settled();
+    const partial = transport.published.at(-1);
+    const transcribed = ok({
+      ...RECORDING,
+      seconds: 42,
+      status: 'transcribed',
+      text: 't240800 t240800 t190400',
+    });
+    expect([
+      partial,
+      await recording.transcribe.execute('rec-t1'),
+      await recording.transcribe.execute('rec-t1'),
+      speech.heard.map((heard) => heard.samples),
+    ]).toStrictEqual([
+      { name: 'transcription:heard', data: { id: 'rec-t1', text: 't240800 t240800' } },
+      transcribed,
+      transcribed,
+      [[240_800], [240_800], [190_400], [240_800, 240_800, 190_400]],
     ]);
   });
 });
