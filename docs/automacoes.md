@@ -32,24 +32,40 @@ O cron tem os 5 campos de sempre: `*`, listas (`1,15`), faixas (`1-5`), passos (
 
 O slug vem do nome quando o gatilho é criado (`revisao-diaria`, `revisao-diaria-2` se já existe). Um arquivo que não se lê aparece na página das automações com o erro, e editá-lo pelo app grava por cima.
 
-## Ligado por pessoa
+## Ligado por pessoa e por máquina
 
-Um gatilho versionado não dispara na máquina de todo mundo que clona o repositório. Cada pessoa liga os que quer, no arquivo dela em `.verbo/people/<pessoa>.yaml`:
+Um gatilho versionado não dispara na máquina de todo mundo que clona o repositório, nem em toda máquina da mesma pessoa. Ele dispara numa máquina só com **duas portas ligadas**:
 
-```yaml
-version: 1
-triggers: [revisao-diaria]
-```
+- **A da pessoa**, no arquivo dela em `.verbo/people/<pessoa>.yaml`, versionado com o projeto (vale em todas as máquinas dela):
 
-Quem cria um gatilho já sai com ele ligado. Os outros veem o gatilho desligado até ligarem. Sem `user.name` no git não há pessoa: o gatilho é gravado, mas não liga para ninguém.
+  ```yaml
+  version: 1
+  triggers: [revisao-diaria]
+  ```
+
+- **A da máquina**, um flag no estado da máquina (`triggers.json` da pasta privada, fora do git). Uma máquina que nunca decidiu nada sobre o gatilho fica desligada: ele não dispara nela, e nunca dispara atrasado um horário que passou antes de ela ser ligada.
+
+O que se faz pela interface (ou por `triggers:arm`) tem três caminhos:
+
+- **Ligar nesta máquina** liga o flag dela e, se faltar, a pessoa. Se o gatilho não disparava aqui (a pessoa ou a máquina desligada), a contagem recomeça: os horários de antes não disparam.
+- **Desligar nesta máquina** mexe só no flag dela: as outras máquinas em que ele está ligado continuam disparando. Não precisa da pessoa.
+- **Desligar para você** tira o gatilho do arquivo da pessoa: ele para em todas as máquinas, e os flags de cada uma ficam. Religar a pessoa traz de volta as mesmas máquinas em que ele estava ligado (uma que manteve o flag volta com a contagem antiga e pode disparar uma vez, atrasado, o último horário perdido).
+
+Quem cria um gatilho já sai com ele ligado para si e na máquina em que criou. Os outros veem o gatilho desligado até ligarem. Sem `user.name` no git não há pessoa: o gatilho é gravado, mas não liga para ninguém. Editar um gatilho mantém as duas portas como estavam; apagá-lo tira a pessoa e esquece o estado (o flag junto) nesta máquina.
+
+O ponto que junta as duas portas é um só: a leitura dos gatilhos (`ScanService`) diz, de cada um, `armed` (dispara nesta máquina: ligado para a pessoa e nesta máquina) e `person` (ligado para a pessoa). O agendador e a fila dos pull requests leem só `armed`.
 
 ## O estado da máquina (fora do git)
 
-Na pasta privada, `triggers.json` guarda, de cada gatilho (pelo slug e pela pasta do projeto), o último horário do cron já tratado e as últimas 20 execuções: quando, se saiu atrasada ou foi à mão, o chat e o erro, se houve. Ligar um gatilho que estava desligado, ou editá-lo, recomeça a contagem: os horários que passaram antes não disparam.
+Na pasta privada, `triggers.json` (versão 2) guarda, de cada gatilho (pelo slug e pela pasta do projeto, `<slug>@<pasta>`), se ele está ligado nesta máquina (`armed`), o último horário do cron já tratado e as últimas 20 execuções: quando, se saiu atrasada ou foi à mão, o chat e o erro, se houve. Um gatilho sem entrada está desligado nesta máquina. Ligar um gatilho que não disparava aqui, ou editá-lo, recomeça a contagem: os horários que passaram antes não disparam. Marcar um horário, guardar uma execução ou anotar um erro mantêm o flag; uma entrada que nasce assim (como a de um "Disparar agora" num gatilho desligado aqui) nasce desligada.
+
+A atualização da versão 1 para a 2 liga o flag em toda entrada que já existia: a máquina fica ligada exatamente onde o gatilho já tinha estado, e desligada nas outras. Uma entrada que existia sem a pessoa ligada continua sem disparar (falta a porta da pessoa); logo depois da atualização, o que dispara é o que já disparava antes ou menos.
+
+Fazer de uma pasta o repositório principal (`projects:promote`) desliga os gatilhos de todas as pessoas no arquivo delas; depois, a interface chama `triggers:forget` com a pasta antiga e com a nova raiz, e o estado desta máquina das duas sai: os gatilhos que saíram de lá não deixam flag órfão, e um flag de uma vida anterior da nova raiz não religa os que chegaram. Se esse esquecimento falha, a troca vale assim mesmo: as entradas que sobram não disparam, porque o arquivo da pessoa perdeu os gatilhos.
 
 ## Quando dispara
 
-O agendador é uma rotina do servidor (veja [servidor.md](servidor.md#rotinas)): ele confere os gatilhos ligados para a pessoa nos projetos abertos nesta máquina, ao subir e a cada horário (no máximo a cada minuto).
+O agendador é uma rotina do servidor (veja [servidor.md](servidor.md#rotinas)): ele confere os gatilhos ligados para a pessoa e nesta máquina nos projetos abertos nela, ao subir e a cada horário (no máximo a cada minuto).
 
 - **Recuperação**: um horário que passou com a máquina desligada dispara quando o servidor volta. Vários horários perdidos viram um disparo só, o do último. A execução vem marcada como atrasada, e a mensagem diz ao agente que ela começou depois do horário.
 - **Uma vez só**: o horário é marcado como tratado antes do disparo. Se o servidor cai no meio, ele não dispara de novo.
@@ -68,7 +84,7 @@ Um gatilho com `on: pull-requests` chama o agente para revisar os pull requests 
 - **Sem sobreposição**: enquanto alguma conversa do gatilho roda (a revisão nova, ou uma antiga em que a pessoa escreveu), nada sai.
 - **À mão**: "Disparar agora" revisa o da vez; sem nenhum pendente, o mais antigo aberto, de novo.
 
-A rotina olha a fila a cada cinco minutos, nos projetos abertos em que a pessoa ligou o gatilho (sem nenhum gatilho de pull requests ligado, ela não chama a hospedagem), pela conta da hospedagem desta máquina que está em `reviewers` (o login, sem diferença de maiúsculas; a primeira conectada que bate). Sem nenhuma delas conectada, a fila não anda nesta máquina e o problema fica no log do servidor; ligado em várias máquinas, só anda onde uma dessas contas está. Cada olhada lê os pull requests abertos pela api REST, condicional (`ETag`): sem mudança desde a anterior, o GitHub responde 304 e a olhada não gasta a cota; um pull request novo aparece na fila em até 5 minutos. A leitura passa pelo orçamento da cota da conta (veja [servidor.md](servidor.md)): sem saldo, a olhada é pulada, o log do servidor diz o recurso e a hora em que a cota volta, e a fila anda na primeira olhada depois disso. A cópia de trabalho da execução sai do commit do pull request (buscado do `origin` pela referência que a hospedagem dá, como `refs/pull/12/head` no GitHub, guardada em `refs/verbo/remote/…`), numa branch nova; a base dela segue a do projeto. A mensagem diz ao agente o número, o título, o link, as branches, o commit e a conta. O que fazer com a revisão está nas instruções do agente.
+A rotina olha a fila a cada cinco minutos, nos projetos abertos em que o gatilho está ligado para a pessoa e nesta máquina, a mesma regra das duas portas dos horários (sem nenhum gatilho de pull requests ligado assim, ela não chama a hospedagem), pela conta da hospedagem desta máquina que está em `reviewers` (o login, sem diferença de maiúsculas; a primeira conectada que bate). Sem nenhuma delas conectada, a fila não anda nesta máquina e o problema fica no log do servidor; ligado em várias máquinas, só anda onde uma dessas contas está. Cada olhada lê os pull requests abertos pela api REST, condicional (`ETag`): sem mudança desde a anterior, o GitHub responde 304 e a olhada não gasta a cota; um pull request novo aparece na fila em até 5 minutos. A leitura passa pelo orçamento da cota da conta (veja [servidor.md](servidor.md)): sem saldo, a olhada é pulada, o log do servidor diz o recurso e a hora em que a cota volta, e a fila anda na primeira olhada depois disso. A cópia de trabalho da execução sai do commit do pull request (buscado do `origin` pela referência que a hospedagem dá, como `refs/pull/12/head` no GitHub, guardada em `refs/verbo/remote/…`), numa branch nova; a base dela segue a do projeto. A mensagem diz ao agente o número, o título, o link, as branches, o commit e a conta. O que fazer com a revisão está nas instruções do agente.
 
 O chat da execução ganha, além das leituras de sempre da hospedagem, três ferramentas presas àquele pull request e àquela conta:
 
@@ -83,10 +99,12 @@ Um chat sem revisão (ou numa máquina sem a conta) não tem essas ferramentas.
 
 - **Janela do agente** (pela galeria do projeto): a seção **Gatilhos** lista os que chamam o agente e cria um novo para ele.
 - **Configurações do projeto**: a seção **Revisão de pull requests** lista os gatilhos da fila e cria um novo, já nela.
-- **Automações** (o ícone de calendário na barra de atividades): os gatilhos do projeto do contexto atual (a aba escolhida na faixa de contextos da barra de título) e os de cada pasta dele aberta nesta máquina como projeto, um grupo por projeto (o principal primeiro), cada um com o liga/desliga da pessoa, o horário por extenso, o próximo horário, a última execução (com o atalho para o chat dela), disparar agora, editar e apagar. Na Pessoal, que não tem gatilhos, a página convida a abrir um projeto; os gatilhos de outro projeto aparecem só na aba do contexto dele.
+- **Automações** (o ícone de calendário na barra de atividades): os gatilhos do projeto do contexto atual (a aba escolhida na faixa de contextos da barra de título) e os de cada pasta dele aberta nesta máquina como projeto, um grupo por projeto (o principal primeiro), cada um com o liga/desliga desta máquina (a máquina em foco: a local ou a remota), o horário por extenso, o próximo horário, a última execução (com o atalho para o chat dela), disparar agora, editar e apagar. O interruptor ligado é o "dispara nesta máquina"; desligá-lo desliga só nela. Ligado para a pessoa mas desligado nesta máquina, o pé diz "Ligado para você; desligado nesta máquina". Ligado para a pessoa, a linha tem também "Desligar para você em todas as máquinas". Na Pessoal, que não tem gatilhos, a página convida a abrir um projeto; os gatilhos de outro projeto aparecem só na aba do contexto dele.
 
 O formulário fica no lugar da linha, sem modal: o nome, o agente, o horário (de hora em hora, todo dia, dias úteis, toda semana, a expressão do cron ou os pull requests), o fuso e os próximos 5 horários (a fila dos pull requests não tem nenhum dos dois: pede as contas que revisam).
 
 ## Pela ponte
 
-`triggers:list` (`project?`), `triggers:save` (sem `slug`, cria; com `cron` e `timezone`, ou com `on: pull-requests`, `reviewers` e, se quiser, `bases`), `triggers:remove`, `triggers:arm` (`on`), `triggers:fire` e `triggers:preview` (`cron`, `timezone`: os próximos 5 horários). Apagar um gatilho tira o arquivo, desliga para a pessoa e esquece o estado dele nesta máquina.
+`triggers:list` (`project?`), `triggers:save` (sem `slug`, cria; com `cron` e `timezone`, ou com `on: pull-requests`, `reviewers` e, se quiser, `bases`), `triggers:remove`, `triggers:arm` (`on` e, se quiser, `scope`: `machine` ou `person`), `triggers:forget` (`project`: esquece o estado desta máquina dos gatilhos daquela pasta exata e devolve quantos, em `forgotten`), `triggers:fire` e `triggers:preview` (`cron`, `timezone`: os próximos 5 horários). Apagar um gatilho tira o arquivo, desliga para a pessoa e esquece o estado dele nesta máquina.
+
+No `triggers:arm`, `on: true` liga as duas portas, com ou sem `scope`; `on: false` com `scope: 'machine'` desliga só nesta máquina, e com `scope: 'person'` (ou sem `scope`, como no app de antes) desliga para a pessoa. Um `scope` fora desses é `invalid-input`. A interface sempre manda o `scope` ao desligar; contra um servidor de versão anterior, que não o conhece, a chamada falha só naquela máquina ([servidor.md](servidor.md)). Cada gatilho devolvido traz `armed` (dispara nesta máquina) e `person` (ligado para a pessoa); um servidor de versão anterior não manda `person`, e a interface o lê como o `armed`.

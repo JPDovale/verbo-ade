@@ -542,8 +542,18 @@ function world(
   accounts.put({ id: 'conta', login });
   const queue = new QueueService(accounts, github, runs, w.transcripts);
   const fire = new FireService(w.files, clock, w.launch, w.call);
-  const arm = (slug: string) => people.arm(w.repo, 'ana-souza', slug, true);
-  return { ...w, arm, github, watch: new WatchService(list, queue, fire, clock) };
+  // `arm` liga as duas portas (a da pessoa e a desta máquina); `person` e `machine`, uma só.
+  const onFor = (slug: string) => people.arm(w.repo, 'ana-souza', slug, true);
+  const onHere = (slug: string) => w.state.arm(w.repo, slug, true, NOW);
+  const arm = (slug: string) => [onFor(slug), onHere(slug)];
+  return {
+    ...w,
+    arm,
+    person: onFor,
+    machine: onHere,
+    github,
+    watch: new WatchService(list, queue, fire, clock),
+  };
 }
 
 describe('WatchService', () => {
@@ -557,7 +567,7 @@ describe('WatchService', () => {
     expect(w.git.fetches).toStrictEqual([{ folder: w.repo, ref: 'refs/pull/12/head' }]);
     expect(w.state.read(w.repo, 'prs')).toStrictEqual({
       ok: true,
-      value: { handled: NOW, runs: [reviewOf('abc123', CHAT)] },
+      value: { armed: true, handled: NOW, runs: [reviewOf('abc123', CHAT)] },
     });
     await vi.waitFor(() => expect(w.turns.isRunning(CHAT)).toBe(false));
   });
@@ -645,7 +655,10 @@ describe('WatchService', () => {
       ok: true,
       value: { fired: [], problems: ['Revisão de PRs: Fora do roteiro.'] },
     });
-    expect(w.state.read(w.repo, 'prs')).toStrictEqual({ ok: true, value: null });
+    expect(w.state.read(w.repo, 'prs')).toStrictEqual({
+      ok: true,
+      value: { armed: true, handled: NOW, runs: [] },
+    });
   });
 
   test('[TGWTCH-BUS-U09] on a machine with no account among the reviewers, the queue does not move', async () => {
@@ -697,6 +710,20 @@ describe('WatchService', () => {
       Promise.resolve([]),
     );
     expect(looks.length).toBe(12);
+    expect(w.github.calls).toStrictEqual([]);
+  });
+
+  test('[TGWTCH-BUS-U14] a pull request trigger on for the person but not on this machine does not look at the queue', async () => {
+    const w = world([[OLDEST]]);
+    w.person('prs');
+    expect(await w.watch.execute()).toStrictEqual({ ok: true, value: { fired: [], problems: [] } });
+    expect(w.github.calls).toStrictEqual([]);
+  });
+
+  test('[TGWTCH-BUS-U15] a pull request trigger on for this machine but not in the file of the person does not look at the queue', async () => {
+    const w = world([[OLDEST]]);
+    w.machine('prs');
+    expect(await w.watch.execute()).toStrictEqual({ ok: true, value: { fired: [], problems: [] } });
     expect(w.github.calls).toStrictEqual([]);
   });
 

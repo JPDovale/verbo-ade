@@ -88,7 +88,7 @@ export function ListComponent({
           <RowComponent
             agent={faces ? agents.find((agent) => agent.slug === trigger.agent) : undefined}
             key={trigger.slug}
-            onArm={(on) => run(library.arm(project, trigger.slug, on))}
+            onArm={(on, scope) => run(library.arm(project, trigger.slug, on, scope))}
             onEdit={() => setEditing(trigger.slug)}
             onFire={() => run(library.fire(project, trigger.slug))}
             onOpen={(chat) => onOpen(chat, project)}

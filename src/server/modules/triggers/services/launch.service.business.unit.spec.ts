@@ -136,7 +136,7 @@ describe('LaunchService', () => {
     expect(w.links.find('2026-12-01-t1')).toStrictEqual({ ok: true, value: 'claude-casa' });
     expect(w.state.read(w.repo, 'revisao')).toStrictEqual({
       ok: true,
-      value: { handled: NOW, runs: [run] },
+      value: { armed: false, handled: NOW, runs: [run] },
     });
   });
 
@@ -168,6 +168,7 @@ describe('LaunchService', () => {
     expect(w.state.read(w.repo, 'revisao')).toStrictEqual({
       ok: true,
       value: {
+        armed: false,
         handled: NOW,
         runs: [{ ...RUN, chat: null, error: 'A cópia de trabalho não foi criada: sem rede' }],
       },
@@ -184,5 +185,16 @@ describe('LaunchService', () => {
     });
     const state = w.state.read(w.repo, 'revisao');
     expect(state.ok && state.value?.runs[0]?.error).toBe(refused);
+  });
+
+  test('[TGLNCS-BUS-U05] a run by hand of a trigger off on this machine is recorded, and the machine stays off', async () => {
+    const w = world();
+    w.state.arm(w.repo, 'revisao', false, '2026-11-30T09:00:00.000Z');
+    const run = { ...RUN, chat: '2026-12-01-t1' };
+    expect(await w.launch.execute(w.start)).toStrictEqual({ ok: true, value: run });
+    expect(w.state.read(w.repo, 'revisao')).toStrictEqual({
+      ok: true,
+      value: { armed: false, handled: '2026-11-30T09:00:00.000Z', runs: [run] },
+    });
   });
 });
