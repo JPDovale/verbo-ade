@@ -71,7 +71,7 @@ const ACCOUNT_CALLS = [
 
 /** O que um servidor mais velho responde a uma operação que ele não tem. */
 function missing(channel: string) {
-  return [fail({ code: 'unknown-operation', message: `O servidor não atende ${channel}.` })];
+  return [fail({ code: 'unknown-channel', message: `O servidor não atende ${channel}.` })];
 }
 
 describe('DetailsService', () => {
@@ -243,5 +243,71 @@ describe('DetailsService', () => {
       on('code-host:list'),
       on('connections:status', { id: 'codex-casa' }),
     ]);
+  });
+
+  test('[DETAIL-BUS-U11] an event that arrives with the question of its part in the air is asked once more when it answers, and the last answer stays', async () => {
+    const fleet = new Fleet({
+      replies: {
+        'forja tests:occupancy': [ok({ running: 0, queued: 1 }), ok({ running: 1, queued: 0 })],
+      },
+      held: ['forja tests:occupancy'],
+    });
+    const details = new DetailsService(fleet, new EndlessMock([5_000]));
+    details.execute({ machine: 'forja', cause: 'tests:changed' });
+    details.execute({ machine: 'forja', cause: 'tests:changed' });
+    details.execute({ machine: 'forja', cause: 'tests:changed' });
+    await settle();
+    const waiting = [...fleet.calls];
+    fleet.release('forja tests:occupancy');
+    await settle();
+    const again = [...fleet.calls];
+    fleet.release('forja tests:occupancy');
+    await settle();
+    expect(waiting).toStrictEqual([on('tests:occupancy')]);
+    expect(again).toStrictEqual([on('tests:occupancy'), on('tests:occupancy')]);
+    expect(fleet.calls).toStrictEqual([on('tests:occupancy'), on('tests:occupancy')]);
+    expect(details.execute({ machine: 'forja', cause: 'none' })).toStrictEqual({
+      jobs: {
+        tests: { limit: null, occupancy: { running: 1, queued: 0 } },
+        sandboxes: { limit: null, occupancy: null },
+      },
+    });
+  });
+
+  test('[DETAIL-BUS-U12] what an older server does not have is not asked again by the sample, only when the connection comes back', async () => {
+    const fleet = forja({
+      'forja machine:limits': missing('machine:limits'),
+      'forja tests:occupancy': missing('tests:occupancy'),
+      'forja sandboxes:occupancy': missing('sandboxes:occupancy'),
+      'forja connections:list': missing('connections:list'),
+      'forja code-host:describe': missing('code-host:describe'),
+      'forja code-host:list': missing('code-host:list'),
+    });
+    const details = new DetailsService(fleet, new EndlessMock([5_000]));
+    details.execute({ machine: 'forja', cause: 'sample' });
+    await settle();
+    details.execute({ machine: 'forja', cause: 'sample' });
+    await settle();
+    const sampled = fleet.calls.length;
+    details.execute({ machine: 'forja', cause: 'host:restored' });
+    await settle();
+    expect([sampled, fleet.calls.length]).toStrictEqual([6, 12]);
+    expect(details.execute({ machine: 'forja', cause: 'sample' })).toStrictEqual({});
+  });
+
+  test('[DETAIL-BUS-U13] the recheck forgets the machines that left the fleet', async () => {
+    const fleet = forja();
+    const details = new DetailsService(fleet, new EndlessMock([5_000]));
+    details.execute({ machine: 'forja', cause: 'machine:changed' });
+    await settle();
+    const known = details.execute({ machine: 'forja', cause: 'none' });
+    details.execute({ machine: 'local', cause: 'recheck' });
+    expect(known).toStrictEqual({
+      jobs: {
+        tests: { limit: 2, occupancy: null },
+        sandboxes: { limit: 3, occupancy: null },
+      },
+    });
+    expect(details.execute({ machine: 'forja', cause: 'none' })).toStrictEqual({});
   });
 });

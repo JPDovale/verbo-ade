@@ -16,6 +16,11 @@ export interface FleetScript {
   readonly replies?: Readonly<Record<string, readonly Result<unknown, AppError>[]>>;
   /** As máquinas (e canais, `<máquina> <canal>`) cuja chamada nunca responde. */
   readonly silent?: readonly string[];
+  /**
+   * Os canais (`<máquina> <canal>`) cuja chamada só responde (com a resposta do roteiro) quando a
+   * spec manda (`release`), uma por vez, na ordem.
+   */
+  readonly held?: readonly string[];
   readonly sync?: Result<FleetSync, AppError>;
   readonly focused?: Result<string, AppError>;
   readonly reconnect?: Result<string, AppError>;
@@ -32,13 +37,17 @@ const HERE: MachineState = {
   focused: true,
 };
 
-/** Uma frota que responde o roteiro e registra o que pediram a ela. */
+/**
+ * Uma frota que responde o roteiro e registra o que pediram a ela; as chamadas seguradas respondem
+ * quando a spec as solta.
+ */
 export class ScriptedMock extends FleetProvider {
   readonly calls: unknown[] = [];
   private current: string = LOCAL_MACHINE;
   private readonly answered = new Map<string, number>();
   private readonly listeners: ((machine: string, channel: string, data: unknown) => void)[] = [];
   private readonly watchers: ((change: FleetChange) => void)[] = [];
+  private readonly holding = new Map<string, (() => void)[]>();
 
   constructor(private readonly script: FleetScript = {}) {
     super();
@@ -59,10 +68,20 @@ export class ScriptedMock extends FleetProvider {
     if (this.script.silent?.includes(key)) return new Promise(() => {});
     const index = this.answered.get(key) ?? 0;
     this.answered.set(key, index + 1);
-    return Promise.resolve(
+    const reply =
       this.script.replies?.[key]?.[index] ??
-        fail({ code: 'no-reply', message: `Sem resposta para ${key}.` }),
-    );
+      fail({ code: 'no-reply', message: `Sem resposta para ${key}.` });
+    if (!this.script.held?.includes(key)) return Promise.resolve(reply);
+    return new Promise((done) => {
+      this.holding.set(key, [...(this.holding.get(key) ?? []), () => done(reply)]);
+    });
+  }
+
+  /** Solta a resposta da chamada mais antiga que espera no canal (`<máquina> <canal>`). */
+  release(key: string): void {
+    const [first, ...rest] = this.holding.get(key) ?? [];
+    this.holding.set(key, rest);
+    first?.();
   }
 
   override focus(machine: string): Result<string, AppError> {

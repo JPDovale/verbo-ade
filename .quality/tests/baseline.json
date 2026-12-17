@@ -5717,6 +5717,18 @@
       "spec": "src/main/modules/remotes/services/details.service.business.unit.spec.ts",
       "assertions": 1
     },
+    "DETAIL-BUS-U11": {
+      "spec": "src/main/modules/remotes/services/details.service.business.unit.spec.ts",
+      "assertions": 4
+    },
+    "DETAIL-BUS-U12": {
+      "spec": "src/main/modules/remotes/services/details.service.business.unit.spec.ts",
+      "assertions": 2
+    },
+    "DETAIL-BUS-U13": {
+      "spec": "src/main/modules/remotes/services/details.service.business.unit.spec.ts",
+      "assertions": 2
+    },
     "DISABL-BUS-U01": {
       "spec": "src/main/shared/providers/updates/adapters/disabled.adapter.business.unit.spec.ts",
       "assertions": 3

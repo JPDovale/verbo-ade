@@ -28,6 +28,9 @@ const DETAILS_MS = 5_000;
 /** A resposta que não chegou no prazo. */
 const LATE: AppError = { code: 'timeout', message: 'A máquina não respondeu a tempo.' };
 
+/** O erro de uma operação que o servidor de lá (mais velho) não tem. */
+const MISSING = 'unknown-channel';
+
 /**
  * O que pede uma releitura: o canal de um evento da máquina (os outros não releem nada), a amostra do
  * overview (`sample`) ou a conferência do login de 5 em 5 minutos (`recheck`).
@@ -47,6 +50,10 @@ export interface Details {
 interface Part<T> {
   value: T | undefined;
   asking: boolean;
+  /** Pediram de novo com a pergunta no ar: quando ela responder, pergunta-se mais uma vez. */
+  again: boolean;
+  /** O servidor de lá (mais velho) não tem a operação: a amostra não pergunta até a conexão voltar. */
+  missing: boolean;
 }
 
 /** O login de uma conta de provedor. */
@@ -89,13 +96,26 @@ const CAUSES: Readonly<Record<string, readonly Reread[]>> = {
 };
 
 function part<T>(): Part<T> {
-  return { value: undefined, asking: false };
+  return { value: undefined, asking: false, again: false, missing: false };
 }
 
-/** Nada lido nem sendo lido: a amostra do overview pode ler tudo. */
+/** Guarda a resposta de uma parte: a leitura, ou nada (e se o servidor não tem a operação). */
+function settle<T>(slot: Part<T>, read: Result<T, AppError>): void {
+  slot.value = read.ok ? read.value : undefined;
+  slot.missing = !read.ok && read.error.code === MISSING;
+}
+
+/** As partes de uma máquina lidas de uma operação (ou duas, na hospedagem), sem os logins. */
+function partsOf(known: Known): Part<unknown>[] {
+  return [known.limits, known.tests, known.sandboxes, known.connections, known.hosted];
+}
+
+/**
+ * Nada lido nem sendo lido (fora as operações que o servidor de lá não tem): a amostra do overview
+ * pode ler tudo.
+ */
 function untouched(known: Known): boolean {
-  const parts = [known.limits, known.tests, known.sandboxes, known.connections, known.hosted];
-  return parts.every((each) => each.value === undefined && !each.asking);
+  return partsOf(known).every((each) => each.value === undefined && !each.asking && !each.missing);
 }
 
 /** Um limite, com a ocupação dele (cada um `null` sem leitura). */
@@ -108,10 +128,12 @@ function jobOf(limit: number | null | undefined, occupancy: MachineOccupancy | u
  * lidos da própria máquina e guardados aqui. Cada evento dela relê só a parte que mudou (a conexão
  * que entra, tudo); a amostra do overview lê tudo quando nada foi lido nem está sendo lido, e a
  * conferência de 5 em 5 minutos pergunta de novo o login de cada conta de provedor já conhecida, sem
- * reler a lista (a conta fica com o status de antes até a resposta). Toda pergunta tem prazo e é
+ * reler a lista (a conta fica com o status de antes até a resposta), e esquece as máquinas que saíram
+ * da frota. Toda pergunta tem prazo e é
  * lida com tolerância a campos novos; uma parte não é perguntada de novo enquanto a pergunta de antes
- * não respondeu (nem depois do prazo); a que falha (ou que o servidor, mais velho, não tem) fica sem
- * leitura, e as outras seguem. As contas aparecem logo, com o login `null` (conferindo), e um login
+ * não respondeu (nem depois do prazo): o pedido que chega nesse meio-tempo fica guardado e vira uma
+ * pergunta só, quando ela responder. A que falha (ou que o servidor, mais velho, não tem) fica sem
+ * leitura, e as outras seguem; a que ele não tem não é perguntada pela amostra até a conexão voltar. As contas aparecem logo, com o login `null` (conferindo), e um login
  * que não se lê vira desconectado, com o motivo.
  */
 export class DetailsService {
@@ -130,10 +152,30 @@ export class DetailsService {
       sandboxes: () => this.load(machine, known.sandboxes, sandboxesContract.occupancy),
       accounts: () => this.accounts(machine, known),
     };
+    if (cause === hostEvents.restored.channel)
+      partsOf(known).forEach((each) => {
+        each.missing = false;
+      });
     const rereads = cause === 'sample' && !untouched(known) ? [] : (CAUSES[cause] ?? []);
     rereads.forEach((reread) => readers[reread]());
-    if (cause === 'recheck') this.recheck(machine, known);
+    if (cause === 'recheck') {
+      this.forget(machine);
+      this.recheck(machine, known);
+    }
     return this.detailsOf(known);
+  }
+
+  /**
+   * Esquece as máquinas que saíram da frota, menos a conferida agora (a conferência de 5 em 5 minutos
+   * limpa o que sobrou).
+   */
+  private forget(machine: string): void {
+    const states = this.fleet.states();
+    if (!states.ok) return;
+    const listed = new Set([machine, ...states.value.map((state) => state.id)]);
+    [...this.machines.keys()]
+      .filter((id) => !listed.has(id))
+      .forEach((id) => this.machines.delete(id));
   }
 
   private knownOf(machine: string): Known {
@@ -151,33 +193,59 @@ export class DetailsService {
     return known;
   }
 
-  /** Relê uma parte de uma operação só (sem pergunta no ar): a resposta, ou nada. */
+  /** Relê uma parte de uma operação só (com uma pergunta no ar, de novo quando ela responder). */
   private load<T>(machine: string, slot: Part<T>, operation: Operation<z.ZodType, z.ZodType<T>>) {
-    if (slot.asking) return;
-    void this.ask(slot, () => this.call(machine, operation, {})).then((read) => {
-      slot.value = read.ok ? read.value : undefined;
+    if (slot.asking) {
+      slot.again = true;
+      return;
+    }
+    const again = (): void => this.load(machine, slot, operation);
+    void this.ask(slot, () => this.call(machine, operation, {}), again).then((read) => {
+      settle(slot, read);
     });
   }
 
   /** Relê as contas: as de provedor (e depois o login de cada uma) e as da hospedagem do código. */
   private accounts(machine: string, known: Known): void {
-    if (!known.connections.asking)
-      void this.ask(known.connections, () =>
-        this.call(machine, connectionsContract.list, {}).then((read) =>
-          read.ok ? ok(read.value.connections) : read,
-        ),
-      ).then((read) => {
-        known.connections.value = read.ok ? read.value : undefined;
-        const ids = new Set((known.connections.value ?? []).map((connection) => connection.id));
-        [...known.statuses.keys()]
-          .filter((id) => !ids.has(id))
-          .forEach((id) => known.statuses.delete(id));
-        this.recheck(machine, known);
-      });
-    if (!known.hosted.asking)
-      void this.ask(known.hosted, () => this.hosted(machine)).then((read) => {
-        known.hosted.value = read.ok ? read.value : undefined;
-      });
+    this.list(machine, known);
+    this.host(machine, known);
+  }
+
+  /** Relê a lista das contas de provedor e, depois dela, o login de cada uma. */
+  private list(machine: string, known: Known): void {
+    const slot = known.connections;
+    if (slot.asking) {
+      slot.again = true;
+      return;
+    }
+    const question = () =>
+      this.call(machine, connectionsContract.list, {}).then((read) =>
+        read.ok ? ok(read.value.connections) : read,
+      );
+    void this.ask(slot, question, () => this.list(machine, known)).then((read) => {
+      settle(slot, read);
+      const ids = new Set((slot.value ?? []).map((connection) => connection.id));
+      [...known.statuses.keys()]
+        .filter((id) => !ids.has(id))
+        .forEach((id) => known.statuses.delete(id));
+      this.recheck(machine, known);
+    });
+  }
+
+  /** Relê a hospedagem do código e as contas dela. */
+  private host(machine: string, known: Known): void {
+    const slot = known.hosted;
+    if (slot.asking) {
+      slot.again = true;
+      return;
+    }
+    void this.ask(
+      slot,
+      () => this.hosted(machine),
+      () => this.host(machine, known),
+    ).then((read) => {
+      settle(slot, read);
+    });
   }
 
   /** A hospedagem do código (o id) e as contas dela, lidas juntas. */
@@ -209,16 +277,21 @@ export class DetailsService {
 
   /**
    * Faz a pergunta com prazo: a parte fica perguntando até a resposta chegar (mesmo depois do prazo,
-   * para as perguntas não se empilharem numa máquina que não responde).
+   * para as perguntas não se empilharem numa máquina que não responde). Se pediram de novo nesse
+   * meio-tempo, `again` pergunta mais uma vez, quando ela responder.
    */
   private ask<T>(
     slot: Part<unknown>,
     question: () => Promise<Result<T, AppError>>,
+    again?: () => void,
   ): Promise<Result<T, AppError>> {
     slot.asking = true;
     const asked = question();
     void asked.finally(() => {
       slot.asking = false;
+      if (!slot.again) return;
+      slot.again = false;
+      again?.();
     });
     return Promise.race([asked, this.timer.sleep(DETAILS_MS).then(() => fail(LATE))]);
   }
