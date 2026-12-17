@@ -143,4 +143,16 @@ describe('useResources', () => {
     await waitFor(() => expect(after.result.current.values.get('k/a')).toBe('novo'));
     expect(reads).toStrictEqual(['a:-', 'a:-']);
   });
+
+  test('[USERES-BUS-U08] the connection giving up on the server reads every key again (for the error to show)', async () => {
+    const bus = bridged();
+    const source = { value: 'um' };
+    const reads: string[] = [];
+    const { result } = renderHook(() => useResources(['k/a'], () => counted(source, reads)));
+    await waitFor(() => expect(reads).toStrictEqual(['a:-']));
+    source.value = 'falhou';
+    act(() => bus.emit(hostEvents.unreachable.channel, {}));
+    await waitFor(() => expect(result.current.values.get('k/a')).toBe('falhou'));
+    expect(reads).toStrictEqual(['a:-', 'a:um']);
+  });
 });
