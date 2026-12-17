@@ -11,6 +11,8 @@ export interface StatusBarProps {
   readonly children?: ReactNode;
   /** As máquinas desta interface (a local e as remotas): o uso de cada uma vai na barra. */
   readonly machines?: MachinesProps['machines'];
+  /** O encolhimento dos quadros das máquinas, de quem não remonta (a casca). */
+  readonly fitting: MachinesProps['fitting'];
 }
 
 /**
@@ -18,7 +20,7 @@ export interface StatusBarProps {
  * dá); à direita, os limites da máquina em foco (somando todos os projetos, com ou sem projeto
  * escolhido), o uso de cada máquina e o do plano de cada conta, que abrem os detalhes em cima.
  */
-export function StatusBarComponent({ children, machines }: StatusBarProps): ReactElement {
+export function StatusBarComponent({ children, machines, fitting }: StatusBarProps): ReactElement {
   const usage = useUsage();
   const occupancy = useOccupancy();
   return (
@@ -26,7 +28,7 @@ export function StatusBarComponent({ children, machines }: StatusBarProps): Reac
       {children}
       <Spacer />
       <LimitsComponent occupancy={occupancy} />
-      <MachinesComponent machines={machines} />
+      <MachinesComponent fitting={fitting} machines={machines} />
       <UsageComponent accounts={usage.accounts} />
     </Bar>
   );

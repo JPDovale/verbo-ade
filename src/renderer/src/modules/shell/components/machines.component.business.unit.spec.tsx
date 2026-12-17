@@ -6,6 +6,7 @@ import { ok } from '../../../../../shared/kernel/result';
 import type { MachineUsage } from '../../../../../shared/schemas/machine.schema';
 import type { MachineJobs } from '../../../../../shared/schemas/remote.schema';
 import type { Machine, Reading } from '../../machines/hooks/use-fleet.hook';
+import { useFit } from '../hooks/use-fit.hook';
 import { MachinesComponent, type MachinesProps } from './machines.component';
 
 const GB = 1024 ** 3;
@@ -109,6 +110,17 @@ function changing(first: ReadonlyMap<string, Reading>) {
   };
 }
 
+/**
+ * Os quadros com o encolhimento de quem os monta (a casca, que não remonta): outra `round` monta
+ * outros quadros, com o mesmo encolhimento.
+ */
+function Fitted({
+  machines,
+  round = 0,
+}: Pick<MachinesProps, 'machines'> & { readonly round?: number }) {
+  return <MachinesComponent fitting={useFit(machines?.list)} key={round} machines={machines} />;
+}
+
 /** O que cada botão da barra mostra, na ordem. */
 function buttonsOf(container: HTMLElement): string[] {
   return within(container)
@@ -119,7 +131,7 @@ function buttonsOf(container: HTMLElement): string[] {
 describe('MachinesComponent', () => {
   test('[MACHIN-BUS-U01] with no machines given, it reads the usage of this machine on its own and shows the meter of always', async () => {
     const calls = mainAnswering();
-    const { container } = render(<MachinesComponent />);
+    const { container } = render(<Fitted />);
     await within(container).findByRole('button', { name: 'Machine usage' });
     expect(buttonsOf(container)).toStrictEqual(['Machine usage|CPU100%40%RAM8.0/8.0 GB2.0/8.0 GB']);
     expect(calls).toStrictEqual(['machine:usage']);
@@ -127,9 +139,7 @@ describe('MachinesComponent', () => {
 
   test('[MACHIN-BUS-U02] with only the local machine on the list, the same meter, with the usage that came with the list: nothing is read apart', async () => {
     const calls = mainAnswering();
-    const { container } = render(
-      <MachinesComponent machines={machinesOf([local], { local: busy })} />,
-    );
+    const { container } = render(<Fitted machines={machinesOf([local], { local: busy })} />);
     await act(() => Promise.resolve());
     expect(buttonsOf(container)).toStrictEqual([
       'Machine usage|CPU100%96%RAM64.0/64.0 GB60.0/64.0 GB',
@@ -139,15 +149,11 @@ describe('MachinesComponent', () => {
 
   test('[MACHIN-BUS-U03] while the machines have not come nothing shows and nothing is read; when nobody tells them (the web mode), the usage of this machine is read apart', async () => {
     const calls = mainAnswering();
-    const waiting = render(
-      <MachinesComponent machines={machinesOf([], {}, { status: 'loading' })} />,
-    );
+    const waiting = render(<Fitted machines={machinesOf([], {}, { status: 'loading' })} />);
     await act(() => Promise.resolve());
     expect(waiting.container.innerHTML).toBe('');
     expect(calls).toStrictEqual([]);
-    const web = render(
-      <MachinesComponent machines={machinesOf([], {}, { status: 'unavailable' })} />,
-    );
+    const web = render(<Fitted machines={machinesOf([], {}, { status: 'unavailable' })} />);
     await within(web.container).findByRole('button', { name: 'Machine usage' });
     expect(calls).toStrictEqual(['machine:usage']);
   });
@@ -160,7 +166,7 @@ describe('MachinesComponent', () => {
       remote('nuvem', 'Nuvem', { state: 'offline', error: 'ssh: timed out' }),
     ];
     const { container } = render(
-      <MachinesComponent
+      <Fitted
         machines={machinesOf(
           list,
           { local: calm, fazenda: busy, nuvem: null },
@@ -193,7 +199,7 @@ describe('MachinesComponent', () => {
       remote('porao', 'Porão'),
     ];
     const { container } = render(
-      <MachinesComponent
+      <Fitted
         machines={machinesOf(
           list,
           { local: calm, fazenda: busy, nuvem: null, porao: calm },
@@ -234,7 +240,7 @@ describe('MachinesComponent', () => {
       ['fazenda', { usage: disked, jobs }],
     ]);
     const { container } = render(
-      <MachinesComponent
+      <Fitted
         machines={{
           ...machinesOf([local, remote('fazenda', 'Fazenda')], {}),
           gauges: { subscribe: () => () => {}, read: () => read },
@@ -291,7 +297,7 @@ describe('MachinesComponent', () => {
       ],
     ]);
     const { container } = render(
-      <MachinesComponent
+      <Fitted
         machines={{
           ...machinesOf([local], {}),
           gauges: { subscribe: () => () => {}, read: () => read },
@@ -310,9 +316,7 @@ describe('MachinesComponent', () => {
     mainAnswering();
     const gauges = changing(new Map([['fazenda', { usage: busy, jobs }]]));
     const { container } = render(
-      <MachinesComponent
-        machines={{ ...machinesOf([local, remote('fazenda', 'Fazenda')], {}), gauges }}
-      />,
+      <Fitted machines={{ ...machinesOf([local, remote('fazenda', 'Fazenda')], {}), gauges }} />,
     );
     const before = buttonsOf(container);
     act(() =>
@@ -347,7 +351,7 @@ describe('MachinesComponent', () => {
     const fire = watching();
     const read = new Map([['local', { usage: disked, jobs }]]);
     const { container } = render(
-      <MachinesComponent
+      <Fitted
         machines={{
           ...machinesOf([local], {}),
           gauges: { subscribe: () => () => {}, read: () => read },
@@ -368,5 +372,28 @@ describe('MachinesComponent', () => {
     expect(buttonsOf(container)).toStrictEqual([
       'Machine usage|CPU100%40%RAM8.0/8.0 GB2.0/8.0 GB991993',
     ]);
+  });
+
+  test('[MACHIN-BUS-U10] frames mounted again with the same fitting, already shrunk, show without the names from the first draw, before any new measure', () => {
+    mainAnswering();
+    const fire = watching();
+    const machines = machinesOf([local, remote('fazenda', 'Fazenda')], {
+      local: calm,
+      fazenda: busy,
+    });
+    const { container, rerender } = render(<Fitted machines={machines} />);
+    const area = container.firstElementChild ?? container;
+    const inner = area.firstElementChild ?? area;
+    area.getBoundingClientRect = () => DOMRect.fromRect({ width: 450, height: 24 });
+    inner.getBoundingClientRect = () => DOMRect.fromRect({ width: 700, height: 24 });
+    fire();
+    const shrunk = buttonsOf(container);
+    rerender(<Fitted machines={machines} round={1} />);
+    expect(area.isConnected).toBe(false);
+    expect(shrunk).toStrictEqual([
+      'Usage of notebook|ConnectedCPU100%40%RAM8.0/8.0 GB2.0/8.0 GB',
+      'Usage of Fazenda|ConnectedCPU100%96%RAM64.0/64.0 GB60.0/64.0 GB',
+    ]);
+    expect(buttonsOf(container)).toStrictEqual(shrunk);
   });
 });
