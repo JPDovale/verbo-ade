@@ -14,7 +14,7 @@ import { testsContract, testsEvents } from '../../../../shared/contracts/tests.c
 import type { Operation } from '../../../../shared/kernel/contract';
 import type { AppError } from '../../../../shared/kernel/error';
 import { fail, ok, type Result } from '../../../../shared/kernel/result';
-import { tolerate } from '../../../../shared/kernel/tolerant';
+import { answerOf } from '../../../../shared/kernel/tolerant';
 import type { CodeHostAccount } from '../../../../shared/schemas/code-host.schema';
 import type { Connection } from '../../../../shared/schemas/connection.schema';
 import type { MachineLimits, MachineOccupancy } from '../../../../shared/schemas/machine.schema';
@@ -302,12 +302,7 @@ export class DetailsService {
     operation: Operation<z.ZodType, z.ZodType<T>>,
     input: unknown,
   ): Promise<Result<T, AppError>> {
-    const answered = await this.fleet.call(machine, operation.channel, input);
-    if (!answered.ok) return answered;
-    const read = tolerate(operation.output, answered.value);
-    return read.success
-      ? ok(read.data)
-      : fail({ code: 'invalid-output', message: `${operation.channel}: resposta que não se lê.` });
+    return answerOf(operation, await this.fleet.call(machine, operation.channel, input));
   }
 
   /** O que já foi lido da máquina: sem nada lido de uma parte, ela não vem. */

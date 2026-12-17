@@ -24,7 +24,7 @@ import { useStatus, type Status } from '../../chats/hooks/use-status.hook';
 import { useTask } from '../../chats/hooks/use-task.hook';
 import type { Chat, ChatAttention } from '../../../../../shared/schemas/chat.schema';
 import { DownComponent } from '../../machines/components/down.component';
-import { useFleet, type Fleet } from '../../machines/hooks/use-fleet.hook';
+import { useFleet, type Fleet, type Machine } from '../../machines/hooks/use-fleet.hook';
 import { useMarks, type Marks } from '../../machines/hooks/use-marks.hook';
 import {
   ContextsComponent,
@@ -396,9 +396,10 @@ function Work(props: WorkProps & ArrivalProps): ReactElement {
 
 /**
  * A moldura sem o trabalho de nenhuma máquina: a barra de título (com a faixa dada), o lugar da barra
- * de atividades, o que vai no palco e, na barra de status, só o uso das máquinas (os limites e as
- * contas são da máquina em foco, que não está sendo lida). Enquanto o trabalho está chegando
- * (`arriving`: o foco trocando), o lugar dos limites e o das contas ficam com um esboço, sem texto.
+ * de atividades, o que vai no palco e, na barra de status, só os quadros das máquinas (a fila de
+ * comandos e o plano das contas são da máquina em foco, que não está sendo lida). Enquanto o trabalho
+ * está chegando (`arriving`: o foco trocando), o lugar da fila e o do plano ficam com um esboço, sem
+ * texto.
  */
 function Bare({
   machines,
@@ -427,6 +428,15 @@ function Bare({
       </Bar>
     </>
   );
+}
+
+/**
+ * Uma remota que não se usa agora: sem conexão, ou presa pela sincronização da versão do servidor
+ * de lá. A local sempre se usa.
+ */
+function unusable(machine: Machine): boolean {
+  if (machine.local) return false;
+  return machine.state !== 'connected' || SYNC_BLOCKING.has(machine.sync?.state ?? 'current');
 }
 
 /**
@@ -462,9 +472,7 @@ function Stage({ machines, appearance, collapsed, onToggle }: WorkProps): ReactE
       </Bare>
     );
   const machine = machines.list.find((one) => one.id === focused);
-  const blocked =
-    machine?.state !== 'connected' || SYNC_BLOCKING.has(machine.sync?.state ?? 'current');
-  if (machine !== undefined && !machine.local && blocked)
+  if (machine !== undefined && unusable(machine))
     return (
       <Bare machines={machines} strip={strip}>
         <DownComponent

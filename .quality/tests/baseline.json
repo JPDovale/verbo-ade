@@ -18485,6 +18485,14 @@
       "spec": "src/shared/kernel/tolerant.business.unit.spec.ts",
       "assertions": 1
     },
+    "TOLERA-BUS-U05": {
+      "spec": "src/shared/kernel/tolerant.business.unit.spec.ts",
+      "assertions": 2
+    },
+    "TOLERA-BUS-U06": {
+      "spec": "src/shared/kernel/tolerant.business.unit.spec.ts",
+      "assertions": 1
+    },
     "TOOL0-BUS-U01": {
       "spec": "src/server/modules/browser/services/tools.service.business.unit.spec.ts",
       "assertions": 1

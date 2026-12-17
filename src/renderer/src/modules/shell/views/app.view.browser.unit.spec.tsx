@@ -341,8 +341,7 @@ describe('AppView in a real browser', () => {
     ).toStrictEqual([
       'DIV:true:',
       'SPAN:true:',
-      'DIV:null:notebookCPU100%40%RAM8.0/8.0 GB2.0/8.0 GB',
-      'DIV:null:FazendaCPU100%40%RAM8.0/8.0 GB2.0/8.0 GB',
+      'DIV:null:ConnectednotebookCPU100%40%RAM8.0/8.0 GB2.0/8.0 GBConnectedFazendaCPU100%40%RAM8.0/8.0 GB2.0/8.0 GB',
       'SPAN:true:',
     ]);
     expect(await boxesOf(container)).toStrictEqual(boxes);

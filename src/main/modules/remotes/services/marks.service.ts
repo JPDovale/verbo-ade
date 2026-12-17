@@ -11,7 +11,7 @@ import { background } from '../../../../shared/kernel/background';
 import type { Operation, OutputOf } from '../../../../shared/kernel/contract';
 import type { AppError } from '../../../../shared/kernel/error';
 import { fail, ok, type Result } from '../../../../shared/kernel/result';
-import { tolerate } from '../../../../shared/kernel/tolerant';
+import { answerOf } from '../../../../shared/kernel/tolerant';
 import {
   chatAttentionSchema,
   type Chat,
@@ -258,7 +258,9 @@ export class MarksService {
     asked: Promise<unknown>[],
   ): Promise<readonly ContextMark[]> {
     const ask = <T>(operation: Operation<z.ZodType, z.ZodType<T>>, input: unknown) => {
-      const question = this.call(machine, operation, input);
+      const question = this.fleet
+        .call(machine, operation.channel, input)
+        .then((answered) => answerOf(operation, answered));
       asked.push(question);
       return Promise.race([question, this.timer.sleep(MARKS_MS).then(() => fail(LATE))]);
     };
@@ -292,19 +294,6 @@ export class MarksService {
       return [[root, here] as const];
     });
     return marksOf(urgent, { ...held, folders: new Map(read) });
-  }
-
-  /** Chama uma operação na máquina e lê a resposta pelo contrato, tolerando campos novos. */
-  private async call<T>(
-    machine: string,
-    operation: Operation<z.ZodType, z.ZodType<T>>,
-    input: unknown,
-  ): Promise<Result<T, AppError>> {
-    const answered = await this.fleet.call(machine, operation.channel, input);
-    if (!answered.ok) return answered;
-    const read = tolerate(operation.output, answered.value);
-    if (read.success) return ok(read.data);
-    return fail({ code: 'invalid-output', message: `${operation.channel}: a resposta não se lê.` });
   }
 
   /** As máquinas dadas (sem elas, as conhecidas) com algum contexto marcado, com o mais urgente. */

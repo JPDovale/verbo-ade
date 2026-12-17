@@ -233,7 +233,18 @@ function fleetOf(machines: readonly Readonly<Record<string, unknown>>[], marks: 
     }),
     bus.subscribe,
   );
-  return { calls, bus, world, held, marks };
+  /** As máquinas passam a ser estas, e o processo principal avisa as janelas. */
+  const place = (next: readonly Readonly<Record<string, unknown>>[]): void => {
+    world.machines = next;
+    act(() => bus.emit(remotesEvents.changed.channel, {}));
+  };
+  return { calls, bus, world, held, marks, place };
+}
+
+/** O app na tela, com as buscas dentro dele. */
+function opened() {
+  const { container } = render(<AppView />);
+  return { container, view: within(container) };
 }
 
 /** A ponte com as máquinas dadas, e só as chamadas anotadas. */
@@ -292,8 +303,7 @@ describe('AppView', () => {
   });
   test('[SHAPPV-BUS-U01] opens on the work section, on the welcome that asks to connect an account, in the saved theme and in English', async () => {
     mainAnswering(answers);
-    const { container } = render(<AppView />);
-    const view = within(container);
+    const { container, view } = opened();
     await waitFor(() => expect(document.documentElement.dataset['theme']).toBe('nord'));
     expect(view.getByRole('button', { name: 'Conversations' }).getAttribute('aria-pressed')).toBe(
       'true',
@@ -311,8 +321,7 @@ describe('AppView', () => {
 
   test('[SHAPPV-BUS-U02] switches to the Settings section and back to the Agents section', async () => {
     mainAnswering(answers);
-    const { container } = render(<AppView />);
-    const view = within(container);
+    const { view } = opened();
     const settings = view.getByRole('button', { name: 'Settings' });
     fireEvent.click(settings);
     expect(await view.findByText('Codex')).toBeInstanceOf(HTMLSpanElement);
@@ -326,8 +335,7 @@ describe('AppView', () => {
 
   test('[SHAPPV-BUS-U03] a theme chosen in Appearance is applied to the page and saved', async () => {
     const calls = mainAnswering(answers);
-    const { container } = render(<AppView />);
-    const view = within(container);
+    const { view } = opened();
     await waitFor(() => expect(document.documentElement.dataset['theme']).toBe('nord'));
     fireEvent.click(view.getByRole('button', { name: 'Settings' }));
     fireEvent.click(view.getByText('Appearance'));
@@ -354,8 +362,7 @@ describe('AppView', () => {
 
   test('[SHAPPV-BUS-U05] choosing Português turns the whole interface to Portuguese and saves it', async () => {
     const calls = mainAnswering(answers);
-    const { container } = render(<AppView />);
-    const view = within(container);
+    const { view } = opened();
     await waitFor(() => expect(document.documentElement.dataset['theme']).toBe('nord'));
     fireEvent.click(view.getByRole('button', { name: 'Settings' }));
     fireEvent.click(view.getByText('Appearance'));
@@ -376,8 +383,7 @@ describe('AppView', () => {
 
   test('[SHAPPV-BUS-U06] the toggle above the sections hides the sidebar and shows it again', async () => {
     mainAnswering(answers);
-    const { container } = render(<AppView />);
-    const view = within(container);
+    const { view } = opened();
     await waitFor(() => expect(document.documentElement.lang).toBe('en'));
     fireEvent.click(view.getByRole('button', { name: 'Conversations' }));
     expect(await view.findByRole('navigation', { name: 'Conversations' })).toBeInstanceOf(
@@ -398,8 +404,7 @@ describe('AppView', () => {
         ],
       }),
     });
-    const { container } = render(<AppView />);
-    const view = within(container);
+    const { view } = opened();
     await waitFor(() => expect(document.documentElement.lang).toBe('en'));
     expect(view.getByRole('button', { name: 'Conversations' }).getAttribute('aria-pressed')).toBe(
       'true',
@@ -457,8 +462,7 @@ describe('AppView', () => {
   test('[SHAPPV-BUS-U09] the browser button of the activity bar opens its window, which stays after a visit to the Settings', async () => {
     const empty = ok({ tabs: [], active: null, driven: 0 });
     mainAnswering({ ...answers, 'browser:state': empty, 'browser:place': empty });
-    const { container } = render(<AppView />);
-    const view = within(container);
+    const { view } = opened();
     const browser = view.getByRole('button', { name: 'Browser' });
     expect(browser.getAttribute('aria-pressed')).toBe('false');
     fireEvent.click(view.getByRole('button', { name: 'Settings' }));
@@ -497,8 +501,7 @@ describe('AppView', () => {
 
   test('[SHAPPV-BUS-U12] switching the tab of the context hides the windows of the other and shows the ones of this one, as they were', async () => {
     withShop([]);
-    const { container } = render(<AppView />);
-    const view = within(container);
+    const { container, view } = opened();
     fireEvent.click(await view.findByRole('button', { name: 'Agents and rooms of Personal' }));
     await waitFor(() => expect(windowsOf(container)).toStrictEqual(['Agents and rooms']));
     fireEvent.click(view.getByTitle('Loja'));
@@ -514,8 +517,7 @@ describe('AppView', () => {
   test('[SHAPPV-BUS-U13] a chat of a sandbox (worktree) of the current context opens in it, and only there', async () => {
     withShop([chatOf('rota', 'Rotas novas', '/home/ana/.verbo-ade/sandboxes/login')]);
     localStorage.setItem('verbo-ade.place', SHOP);
-    const { container } = render(<AppView />);
-    const view = within(container);
+    const { container, view } = opened();
     fireEvent.click(await view.findByText('Rotas novas'));
     await waitFor(() => expect(windowsOf(container)).toStrictEqual(['Rotas novasgpt-6.2-sol']));
     fireEvent.click(view.getByTitle('Personal'));
@@ -533,8 +535,7 @@ describe('AppView', () => {
         ],
       }),
     });
-    const { container } = render(<AppView />);
-    const view = within(container);
+    const { view } = opened();
     const sidebar = within(await view.findByRole('navigation', { name: 'Conversations' }));
     fireEvent.click(await sidebar.findByRole('button', { name: 'New conversation' }));
     fireEvent.change(await view.findByLabelText('Message'), { target: { value: 'Ver a loja' } });
@@ -567,8 +568,7 @@ describe('AppView', () => {
 
   test('[SHAPPV-BUS-U16] each other context shows the most urgent state of its chats on its tab, as the main process says (an approval, then a question, then unread; working marks nothing), and the sign goes as soon as the chat is seen, with nothing stale', async () => {
     const main = fleetOf([HERE], [marked('local', SHOP, 'approval')]);
-    const { container } = render(<AppView />);
-    const view = within(container);
+    const { view } = opened();
     expect(
       (await view.findByRole('img', { name: 'Waiting for your approval' })).closest('button'),
     ).toBe(view.getByTitle('Loja'));
@@ -581,8 +581,7 @@ describe('AppView', () => {
 
   test('[SHAPPV-BUS-U17] pressing a tab of another machine keeps the strip, with the same parts in the same order, takes the work off the screen, tells the main process, and only then mounts it again from that machine, on that context: nothing of one leaks to the other', async () => {
     const { calls, marks } = fleetOf([HERE, FARM], [marked('fazenda', '/srv/api', 'approval')]);
-    const { container } = render(<AppView />);
-    const view = within(container);
+    const { container, view } = opened();
     await view.findByText('Chat daqui');
     const tab = await view.findByTitle('API');
     await waitFor(() => expect(tab.textContent).toBe('APIWaiting for your approval'));
@@ -620,8 +619,7 @@ describe('AppView', () => {
 
   test('[SHAPPV-BUS-U18] the + of a remote machine goes to it and asks the folder of the project in the picker of the app, which browses the folders there, never in the system dialog', async () => {
     const calls = fleetAnswering([HERE, FARM]);
-    const { container } = render(<AppView />);
-    const view = within(container);
+    const { container, view } = opened();
     fireEvent.click(await view.findByRole('button', { name: 'New context on Fazenda' }));
     fireEvent.click(await view.findByRole('button', { name: 'api' }));
     await view.findByDisplayValue('/home/ana/api');
@@ -642,8 +640,7 @@ describe('AppView', () => {
       HERE,
       { ...FARM, state: 'unauthorized', error: 'Permission denied (publickey).', usage: null },
     ]);
-    const { container } = render(<AppView />);
-    const view = within(container);
+    const { container, view } = opened();
     await view.findByText('Chat daqui');
     fireEvent.click((await view.findAllByTitle('Personal'))[1] ?? container);
     await waitFor(() => expect(windowsOf(container)).toStrictEqual(['Machines']));
@@ -683,13 +680,11 @@ describe('AppView', () => {
 
   test('[SHAPPV-BUS-U21] with the machine in focus out of reach, a notice takes the place of its windows, saying which machine, the state and what ssh said; nothing of it is read meanwhile, reconnecting asks the main process, and when it is back its work mounts again', async () => {
     const main = fleetOf([HERE, FARM]);
-    const { container } = render(<AppView />);
-    const view = within(container);
+    const { container, view } = opened();
     fireEvent.click(await view.findByTitle('API'));
     await view.findByText('Chat de lá');
     const before = main.calls.length;
-    main.world.machines = [HERE, FARM_DOWN];
-    act(() => main.bus.emit(remotesEvents.changed.channel, {}));
+    main.place([HERE, FARM_DOWN]);
     expect((await view.findByText('No connection to Fazenda')).tagName).toBe('P');
     expect(view.queryByText('Chat de lá')).toBe(null);
     expect(windowsOf(container)).toStrictEqual(['Fazenda']);
@@ -707,8 +702,7 @@ describe('AppView', () => {
     const read = main.calls.slice(before).map((call) => call.channel);
     expect(read.includes('projects:list')).toBe(false);
     expect(read.includes('chats:list')).toBe(false);
-    main.world.machines = [HERE, FARM];
-    act(() => main.bus.emit(remotesEvents.changed.channel, {}));
+    main.place([HERE, FARM]);
     await view.findByText('Chat de lá');
     expect(view.queryByText('No connection to Fazenda')).toBe(null);
     expect(localStorage.getItem('verbo-ade.machine')).toBe('fazenda');
@@ -716,22 +710,18 @@ describe('AppView', () => {
 
   test('[SHAPPV-BUS-U22] from the notice, going back lands on this machine, and the shortcut lands on it with the machines open in Settings, where the one out of reach shows what to do', async () => {
     const main = fleetOf([HERE, FARM]);
-    const { container } = render(<AppView />);
-    const view = within(container);
+    const { container, view } = opened();
     fireEvent.click(await view.findByTitle('API'));
     await view.findByText('Chat de lá');
-    main.world.machines = [HERE, FARM_DOWN];
-    act(() => main.bus.emit(remotesEvents.changed.channel, {}));
+    main.place([HERE, FARM_DOWN]);
     fireEvent.click(await view.findByText('Back to this machine'));
     await view.findByText('Chat daqui');
     expect(view.queryByText('No connection to Fazenda')).toBe(null);
     expect(localStorage.getItem('verbo-ade.machine')).toBe('local');
-    main.world.machines = [HERE, FARM];
-    act(() => main.bus.emit(remotesEvents.changed.channel, {}));
+    main.place([HERE, FARM]);
     fireEvent.click(await view.findByTitle('API'));
     await view.findByText('Chat de lá');
-    main.world.machines = [HERE, FARM_DOWN];
-    act(() => main.bus.emit(remotesEvents.changed.channel, {}));
+    main.place([HERE, FARM_DOWN]);
     fireEvent.click(await view.findByText('Open Settings → Machines'));
     await waitFor(() => expect(windowsOf(container)).toStrictEqual(['Machines']));
     expect(
@@ -759,8 +749,7 @@ describe('AppView', () => {
   test('[SHAPPV-BUS-U23] opening with the remembered remote out of reach, the app stays on this machine with no notice and does not forget it; once the person chose something here, the remote connecting does not pull them out', async () => {
     const main = fleetOf([HERE, FARM_DOWN]);
     localStorage.setItem('verbo-ade.machine', 'fazenda');
-    const { container } = render(<AppView />);
-    const view = within(container);
+    const { view } = opened();
     await view.findByText('Chat daqui');
     expect(view.queryByText('No connection to Fazenda')).toBe(null);
     expect(localStorage.getItem('verbo-ade.machine')).toBe('fazenda');
@@ -768,8 +757,7 @@ describe('AppView', () => {
       view.getAllByTitle('Personal').map((tab) => tab.getAttribute('aria-current')),
     ).toStrictEqual(['page', null]);
     fireEvent.pointerDown(view.getByText('Chat daqui'));
-    main.world.machines = [HERE, FARM];
-    act(() => main.bus.emit(remotesEvents.changed.channel, {}));
+    main.place([HERE, FARM]);
     await view.findByTitle('API');
     await act(() => Promise.resolve());
     expect(view.getByText('Chat daqui').tagName).toBe('SPAN');
@@ -781,8 +769,7 @@ describe('AppView', () => {
 
   test('[SHAPPV-BUS-U24] switching to a slow machine, the strip and the stage keep their parts in the same order, and the tabs and the areas the same size classes: before, while asked, while its data are held and once they come', async () => {
     const main = fleetOf([HERE, FARM]);
-    const { container } = render(<AppView />);
-    const view = within(container);
+    const { container, view } = opened();
     await view.findByText('Chat daqui');
     await view.findByTitle('API');
     const shape = shapeOf(container);
@@ -824,17 +811,14 @@ describe('AppView', () => {
 
   test('[SHAPPV-BUS-U26] with the machine in focus held by the sync of its version, a notice with the state of the sync takes the place of its windows; up to date, its work mounts again', async () => {
     const main = fleetOf([HERE, FARM]);
-    const { container } = render(<AppView />);
-    const view = within(container);
+    const { view } = opened();
     fireEvent.click(await view.findByTitle('API'));
     await view.findByText('Chat de lá');
     const sync = { version: '0.1.0', received: null, total: null, reason: null };
-    main.world.machines = [HERE, { ...FARM, sync: { ...sync, state: 'waiting' } }];
-    act(() => main.bus.emit(remotesEvents.changed.channel, {}));
+    main.place([HERE, { ...FARM, sync: { ...sync, state: 'waiting' } }]);
     expect((await view.findByText('Fazenda is not on the version of this app')).tagName).toBe('P');
     expect(view.queryByText('Chat de lá')).toBe(null);
-    main.world.machines = [HERE, { ...FARM, sync: { ...sync, state: 'current' } }];
-    act(() => main.bus.emit(remotesEvents.changed.channel, {}));
+    main.place([HERE, { ...FARM, sync: { ...sync, state: 'current' } }]);
     await view.findByText('Chat de lá');
     expect(view.queryByText('Fazenda is not on the version of this app')).toBe(null);
   });

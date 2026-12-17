@@ -90,7 +90,7 @@ export class ScriptedMock extends FleetProvider {
   }
 
   /** Solta a resposta da chamada mais antiga que espera no canal (`<máquina> <canal>`). */
-  release(key: string): void {
+  free(key: string): void {
     const [first, ...rest] = this.holding.get(key) ?? [];
     this.holding.set(key, rest);
     first?.();

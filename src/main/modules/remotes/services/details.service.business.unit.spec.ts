@@ -258,10 +258,10 @@ describe('DetailsService', () => {
     details.execute({ machine: 'forja', cause: 'tests:changed' });
     await settle();
     const waiting = [...fleet.calls];
-    fleet.release('forja tests:occupancy');
+    fleet.free('forja tests:occupancy');
     await settle();
     const again = [...fleet.calls];
-    fleet.release('forja tests:occupancy');
+    fleet.free('forja tests:occupancy');
     await settle();
     expect(waiting).toStrictEqual([on('tests:occupancy')]);
     expect(again).toStrictEqual([on('tests:occupancy'), on('tests:occupancy')]);
