@@ -440,16 +440,21 @@ describe('ContextsComponent', () => {
     const { container } = render(<Fleeted list={[here, farm]} />);
     const view = within(container);
     await view.findByText('Waiting for your approval');
-    const [mine, theirs] = view.getAllByTitle('Loja');
-    expect(mine?.querySelectorAll('svg[role="img"]').length).toBe(1);
-    expect(theirs?.querySelectorAll('svg[role="img"]').length).toBe(0);
-    expect(mine?.parentElement?.className).toBe(
-      'flex h-7 max-w-48 min-w-28 shrink-0 items-center gap-1 rounded-md pr-0.5 pl-2 text-xs transition-colors text-muted hover:bg-line hover:text-text',
-    );
-    expect(theirs?.parentElement?.className).toBe(mine?.parentElement?.className);
-    expect(Array.from(theirs?.children ?? [], (part) => part.className)).toStrictEqual(
-      Array.from(mine?.children ?? [], (part) => part.className),
-    );
+    const tabs = view.getAllByTitle('Loja');
+    const tab =
+      'flex h-7 max-w-48 min-w-28 shrink-0 items-center gap-1 rounded-md pr-0.5 pl-2 text-xs transition-colors text-muted hover:bg-line hover:text-text';
+    const [mine, theirs] = tabs.map((one) => Array.from(one.children, (part) => part.className));
+    expect(tabs.map((one) => one.textContent)).toStrictEqual([
+      'LojaWaiting for your approval',
+      'Loja',
+    ]);
+    expect(tabs.map((one) => one.querySelectorAll('svg[role="img"]').length)).toStrictEqual([1, 0]);
+    expect(tabs.map((one) => one.parentElement?.className)).toStrictEqual([tab, tab]);
+    expect(theirs).toStrictEqual(mine);
+    expect(mine?.slice(1)).toStrictEqual([
+      'truncate',
+      'flex size-5 shrink-0 items-center justify-center gap-0.5',
+    ]);
   });
 
   test('[CONT1-BUS-U15] while the focus goes to another machine, every group shows its tabs, and the group it goes to is highlighted with the tab of the context asked', async () => {

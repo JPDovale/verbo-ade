@@ -352,7 +352,8 @@ describe('AppView in a real browser', () => {
     expect(sidebar.querySelectorAll('[aria-hidden="true"]').length).toBe(1);
     expect(within(sidebar).queryByText('Chat daqui')).toBe(null);
     expect(within(sidebar).queryByText('Chat de lá')).toBe(null);
-    expect(within(areasOf(container).stage ?? container).queryByText('Chat daqui')).toBe(null);
+    expect(stageText(container)?.includes('Chat daqui')).toBe(false);
+    expect(stageText(container)?.includes('Chat de lá')).toBe(false);
     expect(await boxesOf(container)).toStrictEqual(boxes);
     held.world.resolve();
     expect((await within(sidebar).findByText('Chat de lá')).tagName).toBe('SPAN');

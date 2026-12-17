@@ -98,7 +98,6 @@ function TilesView({
   readonly tiles: Tiles;
   /** Escondida, mas montada: a mesa de outro contexto. */
   readonly hidden: boolean;
-  /** Os quadros que nascem agora nascem parados, sem a entrada (a mesa chegando de uma troca). */
   readonly still: boolean;
   /** Arrastar janelas e abas (sem ele, com uma aba só, nada se arrasta). */
   readonly dragging: Dragging | undefined;
@@ -108,8 +107,7 @@ function TilesView({
 }): ReactElement {
   const text = useText();
   const labels = useLabels();
-  const { alone } = tiles;
-  const split = alone === undefined;
+  const split = tiles.alone === undefined;
   // Toda janela tem a faixa das abas, mesmo com uma só: o que ela mostra tem o mesmo ícone e nome.
   // No modo foco, a da janela sozinha mostra as abas de todas: é por ela que se troca de janela.
   const movesOf = (tile: Tile): Moves => ({
@@ -119,7 +117,7 @@ function TilesView({
         dragging={dragging}
         labels={labels}
         markOf={markOf}
-        tile={tiles.single && tile.id === alone ? { ...tile, tabs: tiles.tabs } : tile}
+        tile={tiles.single && tile.id === tiles.alone ? { ...tile, tabs: tiles.tabs } : tile}
         tiles={tiles}
       />
     ),
@@ -138,7 +136,7 @@ function TilesView({
             />
           )}
           <Area
-            hidden={!split && !column.some((tile) => tile.id === alone)}
+            hidden={!split && !column.some((tile) => tile.id === tiles.alone)}
             weight={SCALE * (tiles.widths[index] ?? 1)}
           >
             {column.map((tile, row) => (
@@ -154,7 +152,7 @@ function TilesView({
                 )}
                 <Area
                   frame
-                  hidden={!split && tile.id !== alone}
+                  hidden={!split && tile.id !== tiles.alone}
                   still={still}
                   weight={SCALE * tiles.heightOf(tile.id)}
                 >

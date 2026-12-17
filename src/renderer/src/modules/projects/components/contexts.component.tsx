@@ -176,56 +176,81 @@ export function ContextsComponent({
   onManage = () => {},
 }: ContextsProps): ReactElement {
   const wording = useWording();
+  if (machines?.several === true)
+    return (
+      <Groups
+        browsing={browsing}
+        contexts={contexts}
+        machines={machines}
+        markOf={markOf}
+        onManage={onManage}
+        place={place}
+      />
+    );
+  if (place === undefined || contexts === undefined || place.loading) return <></>;
+  return (
+    <Strip label={wording.contexts} variant="title">
+      <Own
+        browsing={browsing}
+        contexts={contexts}
+        listed={undefined}
+        markOf={markOf}
+        place={place}
+      />
+    </Strip>
+  );
+}
+
+/**
+ * A faixa com máquinas remotas: um grupo por máquina, com o rótulo dela e as abas, as da em foco
+ * (`Own`) ou as de fora (`Elsewhere`). Lê a listagem de cada máquina mostrada com abas: as de fora e,
+ * com o lugar dela (a árvore dela está montada), a em foco, para as abas dela enquanto o lugar carrega;
+ * a em foco sem lugar (sem conexão) não é lida. Durante a troca, o destino (`arriving`) fica
+ * destacado, com a aba do contexto pedido.
+ */
+function Groups({
+  place,
+  contexts,
+  markOf,
+  browsing,
+  machines,
+  onManage,
+}: Omit<ContextsProps, 'machines' | 'onManage'> & {
+  readonly machines: NonNullable<ContextsProps['machines']>;
+  readonly onManage: () => void;
+}): ReactElement {
+  const wording = useWording();
   const signal = useSignal();
-  const grouped = machines?.several === true;
-  // A listagem de cada máquina mostrada com abas: as de fora e, com o lugar dela (a árvore dela está
-  // montada), a em foco, para as abas dela enquanto o lugar carrega. A em foco sem lugar (sem conexão)
-  // não é lida.
-  const read = grouped
-    ? machines.list.filter((machine) => machine.id !== machines.focused || place !== undefined)
-    : [];
+  const read = machines.list.filter(
+    (machine) => machine.id !== machines.focused || place !== undefined,
+  );
   const elsewhere = useElsewhere(
     read.map((machine) => machine.id),
     read.filter((machine) => machine.state === 'connected').map((machine) => machine.id),
   );
-  if (!grouped)
-    return place === undefined || contexts === undefined || place.loading ? (
-      <></>
-    ) : (
-      <Strip label={wording.contexts} variant="title">
-        <Own
-          browsing={browsing}
-          contexts={contexts}
-          listed={undefined}
-          markOf={markOf}
-          place={place}
-        />
-      </Strip>
-    );
-  const target = machines.focused ?? machines.arriving;
   const { entry } = machines;
   const chosen = entry?.kind === 'context' ? entry.key : undefined;
+  const own = place !== undefined && contexts !== undefined && (
+    <Own
+      browsing={browsing}
+      contexts={contexts}
+      listed={elsewhere(machines.focused ?? '')}
+      markOf={markOf}
+      place={place}
+    />
+  );
   return (
     <Strip label={wording.contexts} variant="title">
       {machines.list.map((machine, index) => (
         <Fragment key={machine.id}>
           <GroupLabel
-            active={machine.id === target}
+            active={machine.id === (machines.focused ?? machines.arriving)}
             divided={index > 0}
             label={machine.name}
             mark={<Dot {...signal(machine.state)} />}
           />
           {machine.id === machines.focused ? (
-            place !== undefined &&
-            contexts !== undefined && (
-              <Own
-                browsing={browsing}
-                contexts={contexts}
-                listed={elsewhere(machine.id)}
-                markOf={markOf}
-                place={place}
-              />
-            )
+            own
           ) : (
             <Elsewhere
               chosen={machine.id === machines.arriving ? chosen : undefined}

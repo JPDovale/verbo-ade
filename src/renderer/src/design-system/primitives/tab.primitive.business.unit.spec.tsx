@@ -5,6 +5,11 @@ import { Tab } from './tab.primitive';
 const BASE =
   'flex h-7 max-w-48 min-w-28 shrink-0 items-center gap-1 rounded-md pr-0.5 pl-2 text-xs transition-colors';
 
+/** As classes das partes do botão da aba: o nome e o lugar do sinal. */
+function partsOf(container: HTMLElement): string[] {
+  return Array.from(container.querySelectorAll('button > span'), (part) => part.className);
+}
+
 describe('Tab', () => {
   test('[TAB-BUS-U01] the name with its icon picks the tab, and the corner button closes it', () => {
     const pressed: string[] = [];
@@ -99,10 +104,8 @@ describe('Tab', () => {
     );
     const bare = render(<Tab active={false} dim icon="folder" label="API" onPress={() => {}} />);
     const slot = 'flex size-5 shrink-0 items-center justify-center gap-0.5';
-    const parts = (container: HTMLElement) =>
-      Array.from(container.querySelectorAll('button > span'), (part) => part.className);
-    expect(parts(marked.container)).toStrictEqual(['truncate', slot]);
-    expect(parts(bare.container)).toStrictEqual(['truncate', slot]);
+    expect(partsOf(marked.container)).toStrictEqual(['truncate', slot]);
+    expect(partsOf(bare.container)).toStrictEqual(['truncate', slot]);
     expect(marked.container.querySelector('button > span:last-child')?.innerHTML).toBe(
       '<i>ponto</i>',
     );

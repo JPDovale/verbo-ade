@@ -191,9 +191,10 @@ const FOLDERS: Record<string, unknown> = {
 /**
  * A ponte com várias máquinas: o processo principal diz as máquinas (trocáveis em `world`, cada uma
  * com o foco que ele guarda), as chamadas dos outros contratos respondem o que é da em foco (e a
- * troca empurra `host:restored`), e os projetos de cada uma vêm sem trocar o foco. Começa sem nenhum
- * app na tela: os dos casos de antes dividiriam com este os recursos já lidos, e o que é de uma
- * máquina não sairia da memória na troca.
+ * troca empurra `host:restored`), e os projetos de cada uma vêm sem trocar o foco. A latência é a de
+ * `held` (sem espera, até um caso trocá-la): `remotes:focus` espera `held.focus`, e as respostas da em
+ * foco, `held.world`. Começa sem nenhum app na tela: os dos casos de antes dividiriam com este os
+ * recursos já lidos, e o que é de uma máquina não sairia da memória na troca.
  */
 function fleetOf(machines: readonly Readonly<Record<string, unknown>>[]) {
   cleanup();
@@ -202,6 +203,7 @@ function fleetOf(machines: readonly Readonly<Record<string, unknown>>[]) {
   const bus = new Bus();
   const world = { machines };
   const main = { focused: 'local' };
+  const held = { focus: Promise.resolve(), world: Promise.resolve() };
   const own: Record<string, (input: unknown) => unknown> = {
     'remotes:overview': () =>
       ok({
@@ -210,11 +212,12 @@ function fleetOf(machines: readonly Readonly<Record<string, unknown>>[]) {
           focused: machine['id'] === main.focused,
         })),
       }),
-    'remotes:focus': (input) => {
-      main.focused = remotesContract.focus.input.parse(input).machine;
-      bus.emit(hostEvents.restored.channel, {});
-      return ok({ machine: main.focused });
-    },
+    'remotes:focus': (input) =>
+      held.focus.then(() => {
+        main.focused = remotesContract.focus.input.parse(input).machine;
+        bus.emit(hostEvents.restored.channel, {});
+        return ok({ machine: main.focused });
+      }),
     'remotes:reconnect': (input) => ok(remotesContract.reconnect.input.parse(input)),
     'remotes:projects': (input) =>
       WORLDS[remotesContract.projects.input.parse(input).machine]?.['projects:list'],
@@ -224,14 +227,12 @@ function fleetOf(machines: readonly Readonly<Record<string, unknown>>[]) {
     verboContracts,
     ScriptedMock.answering((channel, input) => {
       calls.push({ channel, input });
-      return Promise.resolve(
-        own[channel]?.(input) ??
-          { ...HARNESSES, ...QUIET, ...answers, ...WORLDS[main.focused] }[channel],
-      );
+      const answer = { ...HARNESSES, ...QUIET, ...answers, ...WORLDS[main.focused] }[channel];
+      return Promise.resolve(own[channel]?.(input) ?? held.world.then(() => answer));
     }),
     bus.subscribe,
   );
-  return { calls, bus, world };
+  return { calls, bus, world, held };
 }
 
 /** A ponte com as máquinas dadas, e só as chamadas anotadas. */
@@ -239,95 +240,32 @@ function fleetAnswering(machines: readonly Readonly<Record<string, unknown>>[]):
   return fleetOf(machines).calls;
 }
 
-/** O que uma troca lenta segura: a confirmação do foco e o mundo da máquina que entra. */
-interface Held {
-  focus: PromiseWithResolvers<void>;
-  world: PromiseWithResolvers<void>;
-}
-
-/**
- * Como `fleetOf`, com a latência do que está em `held`: `remotes:focus` espera `held.focus`, e o mundo
- * da máquina em foco (os projetos, os chats e o resto), `held.world`. Começa com tudo solto.
- */
-function slowFleetOf(machines: readonly Readonly<Record<string, unknown>>[]) {
-  cleanup();
-  localStorage.clear();
-  const bus = new Bus();
-  const main = { focused: 'local' };
-  const focus = Promise.withResolvers<void>();
-  const world = Promise.withResolvers<void>();
-  focus.resolve();
-  world.resolve();
-  const state: { held: Held } = { held: { focus, world } };
-  const own: Record<string, (input: unknown) => Promise<unknown>> = {
-    'remotes:overview': () =>
-      Promise.resolve(
-        ok({ machines: machines.map((one) => ({ ...one, focused: one['id'] === main.focused })) }),
-      ),
-    'remotes:focus': (input) =>
-      state.held.focus.promise.then(() => {
-        main.focused = remotesContract.focus.input.parse(input).machine;
-        bus.emit(hostEvents.restored.channel, {});
-        return ok({ machine: main.focused });
-      }),
-    'remotes:projects': (input) =>
-      Promise.resolve(
-        WORLDS[remotesContract.projects.input.parse(input).machine]?.['projects:list'],
-      ),
-  };
-  window.verbo = bridgeOf(
-    verboContracts,
-    ScriptedMock.answering(
-      (channel, input) =>
-        own[channel]?.(input) ??
-        state.held.world.promise.then(
-          () => ({ ...HARNESSES, ...QUIET, ...answers, ...WORLDS[main.focused] })[channel],
-        ),
-    ),
-    bus.subscribe,
-  );
-  return state;
-}
+/** As classes do destaque de uma aba (e da apagada): o resto é o tamanho dela. */
+const HIGHLIGHT = 'bg-line text-text text-muted hover:bg-line hover:text-text opacity-50'.split(
+  ' ',
+);
 
 /**
  * A forma da faixa e do palco, na ordem: o tipo e o nome de cada parte da faixa (o rótulo de um grupo
- * e uma aba pelo título; o + pelo ícone) e o tipo de cada filho do palco.
+ * e uma aba pelo título; o + pelo ícone), as classes de tamanho de cada aba e o tipo e as classes de
+ * cada filho do palco (a barra lateral e a área das janelas).
  */
 function shapeOf(container: HTMLElement) {
   const strip = within(container).getByRole('group', { name: 'Contexts' });
-  const stage = container.firstElementChild?.children[1]?.children[1];
+  const stage = Array.from(container.firstElementChild?.children[1]?.children[1]?.children ?? []);
   return {
     strip: Array.from(
       strip.children,
       (part) =>
         `${part.tagName}:${part.querySelector('button')?.getAttribute('title') ?? part.querySelector('[data-icon]')?.getAttribute('data-icon') ?? part.getAttribute('title')}`,
     ),
-    stage: Array.from(stage?.children ?? [], (part) => part.tagName),
-  };
-}
-
-/** As classes do destaque de uma aba (e da apagada): o resto é o tamanho dela. */
-const HIGHLIGHT = [
-  'bg-line',
-  'text-text',
-  'text-muted',
-  'hover:bg-line',
-  'hover:text-text',
-  'opacity-50',
-];
-
-/** As classes de tamanho de cada aba da faixa e as de cada filho do palco, na ordem. */
-function sizesOf(container: HTMLElement) {
-  const strip = within(container).getByRole('group', { name: 'Contexts' });
-  const stage = container.firstElementChild?.children[1]?.children[1];
-  return {
     tabs: Array.from(strip.querySelectorAll(':scope > div'), (tab) =>
       tab.className
         .split(' ')
         .filter((name) => !HIGHLIGHT.includes(name))
         .join(' '),
     ),
-    stage: Array.from(stage?.children ?? [], (part) => part.className),
+    stage: stage.map((part) => `${part.tagName}:${part.className}`),
   };
 }
 
@@ -844,45 +782,34 @@ describe('AppView', () => {
   });
 
   test('[SHAPPV-BUS-U24] switching to a slow machine, the strip and the stage keep their parts in the same order, and the tabs and the areas the same size classes: before, while asked, while its data are held and once they come', async () => {
-    const state = slowFleetOf([HERE, FARM]);
+    const main = fleetOf([HERE, FARM]);
     const { container } = render(<AppView />);
     const view = within(container);
     await view.findByText('Chat daqui');
     await view.findByTitle('API');
     const shape = shapeOf(container);
-    const sizes = sizesOf(container);
-    expect(shape).toStrictEqual({
-      strip: [
-        'SPAN:notebook',
-        'DIV:Personal',
-        'DIV:Loja',
-        'BUTTON:add',
-        'SPAN:Fazenda',
-        'DIV:Personal',
-        'DIV:API',
-        'BUTTON:add',
-      ],
-      stage: ['NAV', 'DIV'],
-    });
-    expect(sizes.stage).toStrictEqual([
-      'flex shrink-0 overflow-hidden transition-all duration-200 ease-out mr-2 w-80 opacity-100',
-      'flex min-h-0 min-w-0 basis-0 grow-48 flex-row',
+    expect(shape.strip.length).toBe(8);
+    expect(shape.stage).toStrictEqual([
+      'NAV:flex shrink-0 overflow-hidden transition-all duration-200 ease-out mr-2 w-80 opacity-100',
+      'DIV:flex min-h-0 min-w-0 basis-0 grow-48 flex-row',
     ]);
-    const held = { focus: Promise.withResolvers<void>(), world: Promise.withResolvers<void>() };
-    state.held = held;
+    const focus = Promise.withResolvers<void>();
+    const world = Promise.withResolvers<void>();
+    main.held.focus = focus.promise;
+    main.held.world = world.promise;
     fireEvent.click(view.getByTitle('API'));
     expect(shapeOf(container)).toStrictEqual(shape);
-    expect(sizesOf(container)).toStrictEqual(sizes);
     expect(view.getByTitle('API').getAttribute('aria-current')).toBe('page');
-    await act(() => held.focus.resolve());
-    await view.findByRole('navigation', { name: 'Conversations' });
+    expect(container.firstElementChild?.children[1]?.children[1]?.textContent).toBe('');
+    await act(() => focus.resolve());
+    const sidebar = await view.findByRole('navigation', { name: 'Conversations' });
     expect(shapeOf(container)).toStrictEqual(shape);
-    expect(sizesOf(container)).toStrictEqual(sizes);
+    expect(sidebar.querySelectorAll('[aria-hidden="true"]').length).toBe(1);
     expect(view.queryByText('Chat daqui')).toBe(null);
-    await act(() => held.world.resolve());
+    expect(view.queryByText('Chat de lá')).toBe(null);
+    await act(() => world.resolve());
     await view.findByText('Chat de lá');
     expect(shapeOf(container)).toStrictEqual(shape);
-    expect(sizesOf(container)).toStrictEqual(sizes);
     expect(view.getByTitle('API').getAttribute('aria-current')).toBe('page');
   });
 });
