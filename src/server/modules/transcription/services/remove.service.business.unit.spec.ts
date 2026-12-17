@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { afterEach, describe, expect, test } from 'vitest';
 import { fail, ok } from '../../../../shared/kernel/result';
 import { FsAdapter } from '../../../shared/providers/documents/adapters/fs.adapter';
+import { HeardRepository } from '../repositories/heard.repository';
 import { ModelRepository } from '../repositories/model.repository';
 import { RecordingsRepository } from '../repositories/recordings.repository';
 import { RemoveService } from './remove.service';
@@ -49,7 +50,7 @@ describe('RemoveService', () => {
     const w = recorded(world());
     expect([
       w.recordings.save({ version: 1, ...RECORDING, status: 'transcribing' }).ok,
-      new RemoveService(w.recordings).execute('rec-t1'),
+      new RemoveService(w.recordings, new HeardRepository()).execute('rec-t1'),
     ]).toStrictEqual([
       true,
       fail({ code: 'busy', message: 'Essa gravação está sendo transcrita: espere terminar.' }),
@@ -58,9 +59,19 @@ describe('RemoveService', () => {
 
   test('[REMO0-BUS-U02] deletes a recording that is not being transcribed', () => {
     const w = recorded(world());
-    expect([new RemoveService(w.recordings).execute('rec-t1'), w.recordings.list()]).toStrictEqual([
+    expect([
+      new RemoveService(w.recordings, new HeardRepository()).execute('rec-t1'),
+      w.recordings.list(),
+    ]).toStrictEqual([ok('rec-t1'), ok([])]);
+  });
+
+  test('[REMO0-BUS-U03] deleting forgets what was heard of the recording', () => {
+    const w = recorded(world());
+    const heard = new HeardRepository();
+    heard.join('rec-t1', 0, Int16Array.of(1, 2));
+    expect([new RemoveService(w.recordings, heard).execute('rec-t1'), heard.size()]).toStrictEqual([
       ok('rec-t1'),
-      ok([]),
+      0,
     ]);
   });
 });

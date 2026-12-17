@@ -72,17 +72,27 @@ function quietest(samples: Int16Array, from: number, to: number, window: number)
 }
 
 /**
- * A fala cortada em trechos de até 25 s: cada corte cai na parte mais quieta entre 15 s e 25 s do
- * começo do trecho, para não partir uma palavra no meio.
+ * Onde fecha o trecho que começa em `start`: na parte mais quieta entre 15 s e 25 s do começo dele,
+ * para não partir uma palavra no meio. Enquanto o áudio depois do começo não passa de 25 s (25 s
+ * exatos não cortam), não há corte (`undefined`). O corte só olha o áudio até 25 s depois do começo:
+ * decidir aos poucos, conforme o áudio chega, dá o mesmo lugar que decidir com o áudio inteiro.
  */
-export function speechSegments(samples: Int16Array, rate: number): readonly Int16Array[] {
+export function speechCut(samples: Int16Array, start: number, rate: number): number | undefined {
   const longest = LONGEST * rate;
-  const shortest = SHORTEST * rate;
+  if (samples.length - start <= longest) return undefined;
   const window = Math.max(1, Math.round(WINDOW * rate));
+  return quietest(samples, start + SHORTEST * rate, start + longest, window);
+}
+
+/** A fala cortada em trechos de até 25 s, cada corte onde `speechCut` o põe. */
+export function speechSegments(samples: Int16Array, rate: number): readonly Int16Array[] {
   const segments: Int16Array[] = [];
   let start = 0;
-  while (samples.length - start > longest) {
-    const cut = quietest(samples, start + shortest, start + longest, window);
+  for (
+    let cut = speechCut(samples, 0, rate);
+    cut !== undefined;
+    cut = speechCut(samples, cut, rate)
+  ) {
     segments.push(samples.subarray(start, cut));
     start = cut;
   }
