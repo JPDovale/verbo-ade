@@ -56,6 +56,13 @@ const shop = '/home/ana/loja';
 const API = { remote: 'git@github.com:ana/api.git', name: 'api', path: '/home/ana/api' };
 const WEB = { remote: 'git@github.com:ana/web.git', name: 'web', path: null };
 const offline = { code: 'server-offline', message: 'O servidor do Verbo não está respondendo.' };
+/** O que a conexão recusada devolve a cada chamada: a recusa do servidor, com o código dela. */
+const linkRefused = { code: 'protocol-mismatch', message: 'O servidor fala o protocolo 1-1.' };
+/** O que a conexão devolve depois de desistir de esperar o servidor. */
+const unreachable = {
+  code: 'server-unreachable',
+  message: 'O servidor do Verbo não está respondendo.',
+};
 
 describe('useFolders', () => {
   test('[PJFLDR-BUS-U01] lists the folders of the context, and here only the ones found on this machine; the personal folder has none and asks nothing', async () => {
@@ -194,7 +201,6 @@ describe('useFolders', () => {
   });
 
   test('[PJFLDR-BUS-U07] once read, losing the server keeps the folders, and another failure is the failed state', async () => {
-    const refused = { code: 'no-origin', message: 'O repositório não tem origin.' };
     const main = mainDeferring();
     const { result } = renderHook(() => useFolders(shop));
     await waitFor(() => expect(main.calls).toStrictEqual(['projects:folders']));
@@ -217,10 +223,29 @@ describe('useFolders', () => {
       primary: null,
     });
     expect(result.current.here).toStrictEqual([{ name: 'api', path: '/home/ana/api' }]);
-    act(() => main.answer(2, fail(refused)));
+    act(() => main.answer(2, fail(linkRefused)));
     await waitFor(() =>
-      expect(result.current.state).toStrictEqual({ status: 'failed', error: refused }),
+      expect(result.current.state).toStrictEqual({ status: 'failed', error: linkRefused }),
     );
     expect(main.calls).toStrictEqual(['projects:folders', 'projects:folders', 'projects:folders']);
+  });
+
+  test('[PJFLDR-BUS-U08] a server that does not come back: the connection giving up reads the list again and shows its error, not loading', async () => {
+    const answers: Record<string, unknown> = { 'projects:folders': fail(offline) };
+    const calls = mainAnswering(answers);
+    const { result } = renderHook(() => useFolders(shop));
+    await waitFor(() =>
+      expect(calls.map((call) => call.channel)).toStrictEqual(['projects:folders']),
+    );
+    expect(result.current.state).toStrictEqual({ status: 'loading' });
+    answers['projects:folders'] = fail(unreachable);
+    act(() => bus.emit(hostEvents.unreachable.channel, {}));
+    await waitFor(() =>
+      expect(result.current.state).toStrictEqual({ status: 'failed', error: unreachable }),
+    );
+    expect(calls.map((call) => call.channel)).toStrictEqual([
+      'projects:folders',
+      'projects:folders',
+    ]);
   });
 });

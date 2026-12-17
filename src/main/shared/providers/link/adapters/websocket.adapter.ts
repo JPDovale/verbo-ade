@@ -26,6 +26,12 @@ export interface LinkOptions {
    * o lugar do serviço.
    */
   readonly reviveAfter?: number | undefined;
+  /**
+   * Depois de quantas tentativas sem o servidor as chamadas deixam de esperar por ele e falham com
+   * `server-unreachable` (48, perto de 45 s). A conexão segue tentando: o servidor que vier depois é
+   * achado do mesmo jeito.
+   */
+  readonly giveUpAfter?: number;
   /** Quanto uma chamada espera a conexão voltar antes de falhar. */
   readonly waitMs?: number;
   /** Quem este cliente é e o que ele sabe fazer (o piloto do navegador), dito no `hello`. */
@@ -49,6 +55,13 @@ const REVIVE_AFTER = 3;
  */
 const RETRY_STEP_MS = 250;
 const RETRY_MAX_MS = 1000;
+/**
+ * Depois de quantas tentativas sem o servidor as chamadas desistem dele: as esperas somam perto de
+ * 45 s, o teto da espera da interface pelo servidor que sobe (o `revive` do serviço, perto de 20 s,
+ * e a subida). Até lá, uma chamada que falha é `server-offline` (ele está voltando, e a tela espera o
+ * `host:restored`); depois, `server-unreachable`, um erro que a tela mostra.
+ */
+const GIVE_UP_AFTER = 48;
 
 function afterTimeout(run: () => void, ms: number): void {
   setTimeout(run, ms);
@@ -63,7 +76,9 @@ function parse(raw: RawData): ServerFrame | undefined {
   }
 }
 
-function offline(message = 'O servidor do Verbo não está respondendo.'): Result<never, AppError> {
+const SILENT = 'O servidor do Verbo não está respondendo.';
+
+function offline(message = SILENT): Result<never, AppError> {
   return fail({ code: 'server-offline', message });
 }
 
@@ -79,6 +94,10 @@ export class WebsocketAdapter extends LinkProvider {
   private state: LinkState = 'offline';
   private server: ServerInfo | null = null;
   private error: string | null = null;
+  /** A recusa do servidor (o erro dela), enquanto a conexão está recusada. */
+  private refusal: AppError | null = null;
+  /** Se as tentativas sem o servidor passaram de `giveUpAfter` (as chamadas não esperam mais). */
+  private exhausted = false;
   private generation = 0;
   private attempts = 0;
   private next = 0;
@@ -102,12 +121,13 @@ export class WebsocketAdapter extends LinkProvider {
     this.attempts = 0;
     this.server = null;
     this.error = null;
+    this.refusal = null;
+    this.exhausted = false;
     return this.open(this.generation);
   }
 
   override async call(channel: string, input: unknown): Promise<Result<unknown, AppError>> {
-    if (this.state !== 'connected' && !(await this.ready()))
-      return offline(this.error ?? undefined);
+    if (this.state !== 'connected' && !(await this.ready())) return this.unavailable();
     const socket = this.socket;
     if (!socket) return offline();
     const id = this.next;
@@ -150,9 +170,20 @@ export class WebsocketAdapter extends LinkProvider {
     socket.send(JSON.stringify(frame));
   }
 
-  /** Espera a conexão (até `waitMs`); `false` quando ela não veio ou foi recusada. */
+  /**
+   * Por que a chamada não foi: a recusa do servidor (com o código dela), as tentativas esgotadas
+   * (`server-unreachable`) ou, enquanto a conexão ainda tenta voltar, `server-offline`. Só o último
+   * é passageiro: quem mostra espera o `host:restored`; os outros são o erro a mostrar.
+   */
+  private unavailable(): Result<never, AppError> {
+    if (this.refusal) return fail(this.refusal);
+    if (this.exhausted) return fail({ code: 'server-unreachable', message: this.error ?? SILENT });
+    return offline(this.error ?? undefined);
+  }
+
+  /** Espera a conexão (até `waitMs`); `false` quando ela não veio, foi recusada ou desistiu. */
   private ready(): Promise<boolean> {
-    if (this.state === 'refused' || !this.wanted) return Promise.resolve(false);
+    if (this.state === 'refused' || this.exhausted || !this.wanted) return Promise.resolve(false);
     return new Promise((resolve) => {
       const done = (): void => resolve(this.state === 'connected');
       const timer = setTimeout(() => {
@@ -216,6 +247,7 @@ export class WebsocketAdapter extends LinkProvider {
       this.server = frame.server;
       this.error = null;
       this.attempts = 0;
+      this.exhausted = false;
       this.wake();
       resolve(ok(frame.server));
       return this.tell(hostEvents.restored.channel, {});
@@ -223,6 +255,7 @@ export class WebsocketAdapter extends LinkProvider {
     if (frame.type === 'refused') {
       this.state = 'refused';
       this.error = frame.error.message;
+      this.refusal = frame.error;
       this.wake();
       return resolve(fail(frame.error));
     }
@@ -231,6 +264,16 @@ export class WebsocketAdapter extends LinkProvider {
       this.pending.get(frame.id)?.(frame.result);
       this.pending.delete(frame.id);
     }
+  }
+
+  /**
+   * O servidor não voltou: quem espera a conexão falha na hora, e quem mostra relê
+   * (`host:unreachable`) e mostra o erro. A volta dele, depois, é um `host:restored` como outro.
+   */
+  private exhaust(): void {
+    this.exhausted = true;
+    this.wake();
+    this.tell(hostEvents.unreachable.channel, {});
   }
 
   /** A conexão caiu: as chamadas em voo falham e, sem recusa, ela tenta voltar. */
@@ -243,6 +286,7 @@ export class WebsocketAdapter extends LinkProvider {
     this.state = 'connecting';
     this.attempts += 1;
     if (this.attempts === (this.options.reviveAfter ?? REVIVE_AFTER)) this.options.revive?.();
+    if (this.attempts === (this.options.giveUpAfter ?? GIVE_UP_AFTER)) this.exhaust();
     const delay = Math.min(RETRY_MAX_MS, RETRY_STEP_MS * this.attempts);
     (this.options.later ?? afterTimeout)(() => {
       if (generation === this.generation) void this.open(generation);

@@ -81,6 +81,13 @@ const draft: Sandbox = {
 };
 const broken = { code: 'io-failed', message: 'sem sandboxes.yaml' };
 const offline = { code: 'server-offline', message: 'O servidor do Verbo não está respondendo.' };
+/** O que a conexão recusada devolve a cada chamada: a recusa do servidor, com o código dela. */
+const linkRefused = { code: 'protocol-mismatch', message: 'O servidor fala o protocolo 1-1.' };
+/** O que a conexão devolve depois de desistir de esperar o servidor. */
+const unreachable = {
+  code: 'server-unreachable',
+  message: 'O servidor do Verbo não está respondendo.',
+};
 
 describe('useSandboxes', () => {
   test('[USESAN-BUS-U01] starts loading, then lists the sandboxes; of picks those of a project and find the one of an id', async () => {
@@ -285,10 +292,10 @@ describe('useSandboxes', () => {
     answers['sandboxes:list'] = fail(offline);
     expect(await act(() => result.current.stop('login'))).toBe(undefined);
     expect(result.current.state).toStrictEqual(ready);
-    answers['sandboxes:list'] = fail(broken);
+    answers['sandboxes:list'] = fail(linkRefused);
     act(() => bus.emit(hostEvents.restored.channel, {}));
     await waitFor(() =>
-      expect(result.current.state).toStrictEqual({ status: 'failed', error: broken }),
+      expect(result.current.state).toStrictEqual({ status: 'failed', error: linkRefused }),
     );
     expect(calls).toStrictEqual([
       { channel: 'sandboxes:list', input: {} },
@@ -296,5 +303,21 @@ describe('useSandboxes', () => {
       { channel: 'sandboxes:list', input: {} },
       { channel: 'sandboxes:list', input: {} },
     ]);
+  });
+
+  test('[USESAN-BUS-U11] a server that does not come back: the connection giving up reads the list again and shows its error, not loading', async () => {
+    const answers: Record<string, unknown> = { 'sandboxes:list': fail(offline) };
+    const calls = mainAnswering(answers);
+    const { result } = renderHook(() => useSandboxes());
+    await waitFor(() =>
+      expect(calls.map((call) => call.channel)).toStrictEqual(['sandboxes:list']),
+    );
+    expect(result.current.state).toStrictEqual({ status: 'loading' });
+    answers['sandboxes:list'] = fail(unreachable);
+    act(() => bus.emit(hostEvents.unreachable.channel, {}));
+    await waitFor(() =>
+      expect(result.current.state).toStrictEqual({ status: 'failed', error: unreachable }),
+    );
+    expect(calls.map((call) => call.channel)).toStrictEqual(['sandboxes:list', 'sandboxes:list']);
   });
 });

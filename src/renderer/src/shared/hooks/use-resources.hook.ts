@@ -18,7 +18,10 @@ export type Watch = {
 export interface Resource<T> {
   /** Lê o recurso; recebe o valor que já se tem (para ler só o que veio depois, com um cursor). */
   readonly load: (current: T | undefined) => Promise<T>;
-  /** Os eventos que fazem o recurso ser relido (a volta da conexão sempre faz). */
+  /**
+   * Os eventos que fazem o recurso ser relido (a volta da conexão sempre faz, e a desistência dela
+   * também: a leitura sem o servidor passa a falhar com um erro a mostrar).
+   */
   readonly watch: readonly Watch[];
   /** Se dois valores são o mesmo (sem mudança, ninguém redesenha); por padrão, o mesmo JSON. */
   readonly same?: (one: T, other: T) => boolean;
@@ -117,7 +120,11 @@ function attach(
     alive: true,
   };
   store.set(key, entry);
-  const watches: readonly Watch[] = [...resource.watch, { channel: hostEvents.restored.channel }];
+  const watches: readonly Watch[] = [
+    ...resource.watch,
+    { channel: hostEvents.restored.channel },
+    { channel: hostEvents.unreachable.channel },
+  ];
   for (const watch of watches) {
     const when = watch.when as ((data: unknown) => boolean) | undefined;
     entry.off.push(

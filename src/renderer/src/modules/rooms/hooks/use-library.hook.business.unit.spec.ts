@@ -63,6 +63,13 @@ const review: Room = {
 };
 const refused = { code: 'invalid-room', message: 'o agente vega não existe.' };
 const offline = { code: 'server-offline', message: 'O servidor do Verbo não está respondendo.' };
+/** O que a conexão recusada devolve a cada chamada: a recusa do servidor, com o código dela. */
+const linkRefused = { code: 'protocol-mismatch', message: 'O servidor fala o protocolo 1-1.' };
+/** O que a conexão devolve depois de desistir de esperar o servidor. */
+const unreachable = {
+  code: 'server-unreachable',
+  message: 'O servidor do Verbo não está respondendo.',
+};
 const list = { channel: 'rooms:list', input: {} } as const;
 
 describe('useLibrary (rooms)', () => {
@@ -238,10 +245,10 @@ describe('useLibrary (rooms)', () => {
     answers['rooms:list'] = fail(offline);
     await act(() => result.current.remove('review'));
     expect(result.current.state).toStrictEqual(ready);
-    answers['rooms:list'] = fail(refused);
+    answers['rooms:list'] = fail(linkRefused);
     act(() => bus.emit(hostEvents.restored.channel, {}));
     await waitFor(() =>
-      expect(result.current.state).toStrictEqual({ status: 'failed', error: refused }),
+      expect(result.current.state).toStrictEqual({ status: 'failed', error: linkRefused }),
     );
     expect(calls).toStrictEqual([
       list,
@@ -249,5 +256,19 @@ describe('useLibrary (rooms)', () => {
       list,
       list,
     ]);
+  });
+
+  test('[RMLIBK-BUS-U12] a server that does not come back: the connection giving up reads the list again and shows its error, not loading', async () => {
+    const answers: Record<string, unknown> = { 'rooms:list': fail(offline) };
+    const calls = mainAnswering(answers);
+    const { result } = renderHook(() => useLibrary());
+    await waitFor(() => expect(calls).toStrictEqual([list]));
+    expect(result.current.state).toStrictEqual({ status: 'loading' });
+    answers['rooms:list'] = fail(unreachable);
+    act(() => bus.emit(hostEvents.unreachable.channel, {}));
+    await waitFor(() =>
+      expect(result.current.state).toStrictEqual({ status: 'failed', error: unreachable }),
+    );
+    expect(calls).toStrictEqual([list, list]);
   });
 });

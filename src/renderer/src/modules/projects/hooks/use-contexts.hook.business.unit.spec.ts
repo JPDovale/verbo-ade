@@ -95,6 +95,8 @@ const FOLDERS = {
 };
 
 const offline = { code: 'server-offline', message: 'O servidor do Verbo não está respondendo.' };
+/** O que a conexão recusada devolve a cada chamada: a recusa do servidor, com o código dela. */
+const linkRefused = { code: 'protocol-mismatch', message: 'O servidor fala o protocolo 1-1.' };
 
 /** A pasta da loja nas respostas das pastas. */
 const SHOP = JSON.stringify({ path: shop.path });
@@ -268,7 +270,7 @@ describe('useContexts', () => {
     act(() => bus.emit(hostEvents.restored.channel, {}));
     await waitFor(() => expect(foldersAsked(calls)).toHaveLength(3));
     expect(result.current.ownerOf(ROTAS)).toBe(shop.path);
-    act(() => refusing.answer(fail({ code: 'io-failed', message: 'sem yaml' })));
+    act(() => refusing.answer(fail(linkRefused)));
     await waitFor(() => expect(result.current.ownerOf(ROTAS)).toBe(undefined));
   });
 });

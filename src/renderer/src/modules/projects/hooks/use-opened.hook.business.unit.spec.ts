@@ -55,6 +55,13 @@ function mainDeferring(): {
 const shop: Project = { path: '/home/ana/loja', name: 'Loja', person: 'ana' };
 const refused = { code: 'not-a-repository', message: '/tmp não está num repositório git.' };
 const offline = { code: 'server-offline', message: 'O servidor do Verbo não está respondendo.' };
+/** O que a conexão recusada devolve a cada chamada: a recusa do servidor, com o código dela. */
+const linkRefused = { code: 'protocol-mismatch', message: 'O servidor fala o protocolo 1-1.' };
+/** O que a conexão devolve depois de desistir de esperar o servidor. */
+const unreachable = {
+  code: 'server-unreachable',
+  message: 'O servidor do Verbo não está respondendo.',
+};
 
 describe('useOpened', () => {
   test('[PJOPNK-BUS-U01] starts loading, then lists the open projects and the paths of those that did not describe; a failure is the failed state', async () => {
@@ -187,10 +194,10 @@ describe('useOpened', () => {
     answers['projects:list'] = fail(offline);
     await act(() => result.current.remove(shop.path));
     expect(result.current.state).toStrictEqual({ status: 'ready', projects: [shop], invalid: [] });
-    answers['projects:list'] = fail(refused);
+    answers['projects:list'] = fail(linkRefused);
     act(() => bus.emit(hostEvents.restored.channel, {}));
     await waitFor(() =>
-      expect(result.current.state).toStrictEqual({ status: 'failed', error: refused }),
+      expect(result.current.state).toStrictEqual({ status: 'failed', error: linkRefused }),
     );
     expect(calls.map((call) => call.channel)).toStrictEqual([
       'projects:list',
@@ -198,5 +205,19 @@ describe('useOpened', () => {
       'projects:list',
       'projects:list',
     ]);
+  });
+
+  test('[PJOPNK-BUS-U08] a server that does not come back: the connection giving up reads the list again and shows its error, not loading', async () => {
+    const answers: Record<string, unknown> = { 'projects:list': fail(offline) };
+    const calls = mainAnswering(answers);
+    const { result } = renderHook(() => useOpened());
+    await waitFor(() => expect(calls.map((call) => call.channel)).toStrictEqual(['projects:list']));
+    expect(result.current.state).toStrictEqual({ status: 'loading' });
+    answers['projects:list'] = fail(unreachable);
+    act(() => bus.emit(hostEvents.unreachable.channel, {}));
+    await waitFor(() =>
+      expect(result.current.state).toStrictEqual({ status: 'failed', error: unreachable }),
+    );
+    expect(calls.map((call) => call.channel)).toStrictEqual(['projects:list', 'projects:list']);
   });
 });

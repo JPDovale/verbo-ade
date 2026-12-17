@@ -60,6 +60,13 @@ const personal = {
 const work = { id: 'work', provider: 'codex', label: 'Trabalho', auth: 'api-key' } as const;
 const refused = { code: 'connection-invalid', message: 'Rótulo repetido.' };
 const offline = { code: 'server-offline', message: 'O servidor do Verbo não está respondendo.' };
+/** O que a conexão recusada devolve a cada chamada: a recusa do servidor, com o código dela. */
+const linkRefused = { code: 'protocol-mismatch', message: 'O servidor fala o protocolo 1-1.' };
+/** O que a conexão devolve depois de desistir de esperar o servidor. */
+const unreachable = {
+  code: 'server-unreachable',
+  message: 'O servidor do Verbo não está respondendo.',
+};
 
 describe('useConnections', () => {
   test('[STCONK-BUS-U01] starts loading, lists the accounts once and keeps them', async () => {
@@ -183,15 +190,34 @@ describe('useConnections', () => {
       status: 'ready',
       connections: [personal, work],
     });
-    answers['connections:list'] = fail(refused);
+    answers['connections:list'] = fail(linkRefused);
     act(() => bus.emit(hostEvents.restored.channel, {}));
     await waitFor(() =>
-      expect(result.current.state).toStrictEqual({ status: 'failed', error: refused }),
+      expect(result.current.state).toStrictEqual({ status: 'failed', error: linkRefused }),
     );
     expect(calls).toStrictEqual([
       { channel: 'connections:list', input: {} },
       { channel: 'connections:list', input: {} },
       { channel: 'connections:list', input: {} },
+    ]);
+  });
+
+  test('[STCONK-BUS-U09] a server that does not come back: the connection giving up reads the list again and shows its error, not loading', async () => {
+    const answers: Record<string, unknown> = { 'connections:list': fail(offline) };
+    const calls = mainAnswering(answers);
+    const { result } = renderHook(() => useConnections());
+    await waitFor(() =>
+      expect(calls.map((call) => call.channel)).toStrictEqual(['connections:list']),
+    );
+    expect(result.current.state).toStrictEqual({ status: 'loading' });
+    answers['connections:list'] = fail(unreachable);
+    act(() => bus.emit(hostEvents.unreachable.channel, {}));
+    await waitFor(() =>
+      expect(result.current.state).toStrictEqual({ status: 'failed', error: unreachable }),
+    );
+    expect(calls.map((call) => call.channel)).toStrictEqual([
+      'connections:list',
+      'connections:list',
     ]);
   });
 });

@@ -102,6 +102,7 @@ function adapter(
     revive?: () => void;
     reviveAfter?: number;
     waitMs?: number;
+    giveUpAfter?: number;
     later?: (run: () => void, ms: number) => void;
   } = {},
 ): WebsocketAdapter {
@@ -189,7 +190,7 @@ describe('WebsocketAdapter', () => {
     });
   });
 
-  test('[WEBSOC-BUS-U05] a refusal fails the connection and the calls, without retrying', async () => {
+  test('[WEBSOC-BUS-U05] a refusal fails the connection and the calls with the refusal itself, not server-offline, without retrying', async () => {
     const server = await fake({
       hello: (_frame, socket) => {
         send(socket, { type: 'refused', error: { code: 'protocol-mismatch', message: 'velho' } });
@@ -207,7 +208,7 @@ describe('WebsocketAdapter', () => {
     });
     expect(await link.call('chats:list', {})).toStrictEqual({
       ok: false,
-      error: { code: 'server-offline', message: 'velho' },
+      error: { code: 'protocol-mismatch', message: 'velho' },
     });
   });
 
@@ -425,6 +426,58 @@ describe('WebsocketAdapter', () => {
     expect(heard).toStrictEqual([
       { channel: 'host:restored', data: {} },
       { channel: 'chats:changed', data: { id: 'c1' } },
+    ]);
+  });
+
+  test('[WEBSOC-BUS-U26] a server that does not come back: after giveUpAfter tries the calls stop waiting and fail with server-unreachable, and a server that comes later is still found', async () => {
+    const path = join(tempFolder(), 's.sock');
+    const heard: string[] = [];
+    // As tentativas de voltar se anotam e rodam quando a spec manda.
+    const retries: (() => void)[] = [];
+    const link = adapter(path, {
+      giveUpAfter: 2,
+      waitMs: 60_000,
+      later: (run) => retries.push(run),
+    });
+    link.listen((channel) => heard.push(channel));
+    void link.connect();
+    const waiting = link.call('chats:list', {});
+    await expect.poll(() => retries.length).toBe(1);
+    expect(heard).toStrictEqual([]);
+    retries[0]?.();
+    const unreachable = {
+      ok: false,
+      error: { code: 'server-unreachable', message: `connect ENOENT ${path}` },
+    };
+    expect(await waiting).toStrictEqual(unreachable);
+    expect(heard).toStrictEqual(['host:unreachable']);
+    expect(await link.call('chats:get', {})).toStrictEqual(unreachable);
+    expect(link.status()).toStrictEqual({
+      ok: true,
+      value: { state: 'connecting', server: null, error: `connect ENOENT ${path}` },
+    });
+    await expect.poll(() => retries.length).toBe(2);
+    await fake({ hello: welcoming, call: echoing }, path);
+    retries[1]?.();
+    await expect.poll(() => heard.length).toBe(2);
+    expect(heard).toStrictEqual(['host:unreachable', 'host:restored']);
+    expect(await link.call('chats:list', { a: 1 })).toStrictEqual({
+      ok: true,
+      value: { type: 'call', id: 0, channel: 'chats:list', input: { a: 1 } },
+    });
+  });
+
+  test('[WEBSOC-BUS-U27] by default the calls give up after 48 tries, the waits between them adding up to about 45 s', async () => {
+    const waits: number[] = [];
+    const link = adapter(join(tempFolder(), 'none.sock'), { later: instant(waits) });
+    const gaveUp = new Promise<readonly unknown[]>((resolve) => {
+      link.listen((channel) => resolve([channel, [...waits]]));
+    });
+    void link.connect();
+    // 45,5 s de espera antes da 48ª tentativa: o teto da espera da interface pelo servidor.
+    expect(await gaveUp).toStrictEqual([
+      'host:unreachable',
+      [250, 500, 750, ...Array<number>(44).fill(1000)],
     ]);
   });
 });
