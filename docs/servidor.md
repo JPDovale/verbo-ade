@@ -39,6 +39,8 @@ A versão do protocolo (`PROTOCOL`) sobe quando uma ponta deixa de entender a ou
 
 O mesmo servidor roda numa máquina sem o app (um servidor Linux, uma VM): sem janela, sem Electron e sem display, com o Node comum. Quem o usa é a interface de outro computador, pelo `ssh` ([Máquinas remotas](#máquinas-remotas)). O modo liga com `VERBO_HEADLESS=1`, que o comando do pacote já põe no ambiente.
 
+O login de uma conta do Codex por assinatura, sem interface, é por dispositivo: o navegador da pessoa não alcança o `localhost` da máquina remota, onde o `codex login` esperaria a volta. O servidor roda `codex login --device-auth` e devolve, em `connections:login`, o link da página (`needsCode: false`) e o código de uso único (`userCode`) que o CLI mostrou; a interface abre o link no navegador, mostra o código na janela de conexão e fecha quando o CLI termina (fechar antes cancela e encerra o CLI). Se o CLI não mostrar o código em 30 segundos, ele é encerrado e o login falha; se ninguém digitar o código no prazo do CLI (15 minutos), o login falha com o motivo dele. Na máquina com o app, o login fica como antes (`codex login`, que volta sozinho pelo `localhost`), e o do Claude Code não muda em nenhuma das duas.
+
 ### O pacote
 
 `pnpm package:server` (o `pnpm build` e depois `build/server/pack.mjs`) gera `dist/verbo-ade-server-<versão>-linux-x64.tar.gz` e, ao lado, o `.sha256` dele, só no Linux x64 com glibc. Cada release leva os dois ([atualizacao.md](atualizacao.md#publicar-uma-versão)).

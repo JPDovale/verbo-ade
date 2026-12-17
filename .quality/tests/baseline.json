@@ -3765,6 +3765,30 @@
       "spec": "src/shared/kernel/command.business.unit.spec.ts",
       "assertions": 2
     },
+    "CMD-BUS-U19": {
+      "spec": "src/shared/kernel/command.business.unit.spec.ts",
+      "assertions": 2
+    },
+    "CMD-BUS-U20": {
+      "spec": "src/shared/kernel/command.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "CMD-BUS-U21": {
+      "spec": "src/shared/kernel/command.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "CMD-BUS-U22": {
+      "spec": "src/shared/kernel/command.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "CMD-BUS-U23": {
+      "spec": "src/shared/kernel/command.business.unit.spec.ts",
+      "assertions": 2
+    },
+    "CMD-BUS-U24": {
+      "spec": "src/shared/kernel/command.business.unit.spec.ts",
+      "assertions": 1
+    },
     "CMGATS-BUS-U01": {
       "spec": "src/server/modules/commands/services/gate.service.business.unit.spec.ts",
       "assertions": 1
@@ -4457,6 +4481,10 @@
       "spec": "src/server/modules/connections/handlers/login.handler.contract.unit.spec.ts",
       "assertions": 1
     },
+    "CNLOGH-CTR-U03": {
+      "spec": "src/server/modules/connections/handlers/login.handler.contract.unit.spec.ts",
+      "assertions": 1
+    },
     "CNLOGH-VAL-U01": {
       "spec": "src/server/modules/connections/handlers/login.handler.validation.unit.spec.ts",
       "assertions": 1
@@ -4466,6 +4494,10 @@
       "assertions": 1
     },
     "CNLOGH-VAL-U03": {
+      "spec": "src/server/modules/connections/handlers/login.handler.validation.unit.spec.ts",
+      "assertions": 1
+    },
+    "CNLOGH-VAL-U04": {
       "spec": "src/server/modules/connections/handlers/login.handler.validation.unit.spec.ts",
       "assertions": 1
     },
@@ -4492,6 +4524,10 @@
     "CNLOGS-BUS-U03": {
       "spec": "src/server/modules/connections/services/login.service.business.unit.spec.ts",
       "assertions": 3
+    },
+    "CNLOGS-BUS-U04": {
+      "spec": "src/server/modules/connections/services/login.service.business.unit.spec.ts",
+      "assertions": 2
     },
     "CNMCPH-BUS-U01": {
       "spec": "src/server/modules/connections/handlers/mcps.handler.business.unit.spec.ts",
@@ -4980,6 +5016,22 @@
     "CODEX-CTR-U20": {
       "spec": "src/server/shared/providers/harness/adapters/openai-sdk.adapter.contract.unit.spec.ts",
       "assertions": 1
+    },
+    "CODEX-CTR-U21": {
+      "spec": "src/server/shared/providers/harness/adapters/openai-sdk.adapter.contract.unit.spec.ts",
+      "assertions": 3
+    },
+    "CODEX-CTR-U22": {
+      "spec": "src/server/shared/providers/harness/adapters/openai-sdk.adapter.contract.unit.spec.ts",
+      "assertions": 1
+    },
+    "CODEX-CTR-U23": {
+      "spec": "src/server/shared/providers/harness/adapters/openai-sdk.adapter.contract.unit.spec.ts",
+      "assertions": 2
+    },
+    "CODEX-CTR-U24": {
+      "spec": "src/server/shared/providers/harness/adapters/openai-sdk.adapter.contract.unit.spec.ts",
+      "assertions": 2
     },
     "CODEX-VAL-U01": {
       "spec": "src/server/shared/providers/harness/adapters/openai-sdk.adapter.validation.unit.spec.ts",

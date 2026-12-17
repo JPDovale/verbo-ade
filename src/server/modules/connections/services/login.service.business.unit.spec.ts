@@ -20,7 +20,7 @@ afterEach(() => {
   dirs.splice(0).forEach((dir) => rmSync(dir, { recursive: true, force: true }));
 });
 
-/** Uma conta por assinatura no Claude Code e uma com API key no Codex. */
+/** Uma conta por assinatura no Claude Code, uma com API key no Codex e uma por assinatura nele. */
 function accounts(): { dir: string; service: AccountService } {
   const dir = mkdtempSync(join(tmpdir(), 'verbo-login-'));
   dirs.push(dir);
@@ -33,6 +33,7 @@ function accounts(): { dir: string; service: AccountService } {
     auth: 'subscription',
   });
   registry.add({ id: 'codex-trabalho', provider: 'codex', label: 'Trabalho', auth: 'api-key' });
+  registry.add({ id: 'codex-pessoal', provider: 'codex', label: 'Pessoal', auth: 'subscription' });
   return {
     dir,
     service: new AccountService(
@@ -113,5 +114,32 @@ describe('LoginService', () => {
     });
     expect([...claude.calls, ...codex.calls]).toStrictEqual([]);
     expect(logins.find('codex-fantasma')).toBe(undefined);
+  });
+
+  test('[CNLOGS-BUS-U04] a login by device answers with the one-time code of the flow, and keeps it', async () => {
+    const { service: accountService } = accounts();
+    const device: SignInFlow = {
+      ...FLOW,
+      url: 'https://auth.example/device',
+      needsCode: false,
+      userCode: 'ABCD-12345',
+    };
+    const codex = new HarnessMock({ harness: 'codex', login: ok(device) });
+    const logins = new LoginsRepository();
+    const service = new LoginService(
+      accountService,
+      new RuntimeService(new HarnessMock(), codex),
+      logins,
+    );
+    expect(await service.execute('codex-pessoal')).toStrictEqual({
+      ok: true,
+      value: {
+        id: 'codex-pessoal',
+        url: 'https://auth.example/device',
+        needsCode: false,
+        userCode: 'ABCD-12345',
+      },
+    });
+    expect(logins.find('codex-pessoal')).toBe(device);
   });
 });

@@ -84,4 +84,13 @@ describe('LoginHandler (validation)', () => {
       },
     });
   });
+
+  test('[CNLOGH-VAL-U04] the input is still only the id: a one-time code in it is refused', async () => {
+    expect(
+      await dispatch(handler(), { id: 'codex-trabalho', userCode: 'ABCD-1234' }),
+    ).toStrictEqual({
+      ok: false,
+      error: { code: 'invalid-input', message: '(raiz): Unrecognized key: "userCode"' },
+    });
+  });
 });
