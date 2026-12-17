@@ -278,9 +278,12 @@ describe('AgentSdkAdapter.converse (contract)', () => {
     const {
       abortController: _controller,
       canUseTool: permit,
+      hooks,
       ...options
     } = params[0]?.options ?? {};
     expect(typeof permit).toBe('function');
+    // Sem a fila de comandos, só o hook que recusa o Bash em background.
+    expect(Object.keys(hooks ?? {})).toStrictEqual(['PreToolUse']);
     expect(options).toStrictEqual({
       cwd: '/work',
       env: ISOLATED,
@@ -290,7 +293,7 @@ describe('AgentSdkAdapter.converse (contract)', () => {
       effort: 'xhigh',
       permissionMode: 'default',
       allowedTools: ['Read'],
-      disallowedTools: ['Bash', 'Agent', 'Task'],
+      disallowedTools: ['Bash', 'Agent', 'Task', 'TaskStop'],
       includePartialMessages: true,
     });
     const prompt = params[0]?.prompt;

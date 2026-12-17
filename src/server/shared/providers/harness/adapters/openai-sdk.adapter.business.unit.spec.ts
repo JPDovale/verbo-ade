@@ -642,7 +642,10 @@ describe('OpenaiSdkAdapter.converse (app tools)', () => {
     expect(fresh.written[2]).toStrictEqual({
       method: 'thread/start',
       id: 2,
-      params: { ...THREAD, config: { mcp_servers: { docs, ...VERBO } } },
+      params: {
+        ...THREAD,
+        config: { features: { unified_exec: false }, mcp_servers: { docs, ...VERBO } },
+      },
     });
     const resumed = appServer(
       turnScript([ended('completed')], {
@@ -659,7 +662,11 @@ describe('OpenaiSdkAdapter.converse (app tools)', () => {
     expect(resumed.written[2]).toStrictEqual({
       method: 'thread/resume',
       id: 2,
-      params: { ...THREAD, config: { mcp_servers: VERBO }, threadId: 'th-9' },
+      params: {
+        ...THREAD,
+        config: { features: { unified_exec: false }, mcp_servers: VERBO },
+        threadId: 'th-9',
+      },
     });
     expect(host.exposed).toStrictEqual([['delegate'], ['delegate']]);
     expect(host.closes).toStrictEqual(['close', 'close']);
@@ -679,7 +686,7 @@ describe('OpenaiSdkAdapter.converse (app tools)', () => {
     expect(bare.written[2]).toStrictEqual({
       method: 'thread/start',
       id: 2,
-      params: { ...THREAD, config: { mcp_servers: {} } },
+      params: { ...THREAD, config: { features: { unified_exec: false }, mcp_servers: {} } },
     });
     const hidden = appServer(turnScript([ended('completed')]));
     await exposingAdapter(hidden.runner).converse(
@@ -690,7 +697,7 @@ describe('OpenaiSdkAdapter.converse (app tools)', () => {
     expect(hidden.written[2]).toStrictEqual({
       method: 'thread/start',
       id: 2,
-      params: { ...THREAD, config: { mcp_servers: {} } },
+      params: { ...THREAD, config: { features: { unified_exec: false }, mcp_servers: {} } },
     });
     expect(host.closes).toStrictEqual([]);
   });

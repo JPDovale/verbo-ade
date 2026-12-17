@@ -276,7 +276,11 @@ describe('OpenaiSdkAdapter.converse (contract)', () => {
     expect(server.written).toStrictEqual([
       HELLO,
       { method: 'initialized' },
-      { method: 'thread/start', id: 2, params: { ...thread, config: { mcp_servers: mcp } } },
+      {
+        method: 'thread/start',
+        id: 2,
+        params: { ...thread, config: { features: { unified_exec: false }, mcp_servers: mcp } },
+      },
       { method: 'turn/start', id: 3, params: { threadId: 'th-1', input, effort: 'xhigh' } },
     ]);
     expect(emitted).toStrictEqual([
@@ -325,6 +329,7 @@ describe('OpenaiSdkAdapter.converse (contract)', () => {
     const config = {
       sandbox_workspace_write: { network_access: true },
       web_search: 'live',
+      features: { unified_exec: false },
       mcp_servers: {},
     };
     const thread = {
@@ -660,10 +665,15 @@ describe('OpenaiSdkAdapter.converse (contract)', () => {
       sandbox_workspace_write: {
         writable_roots: [join(common, 'objects'), join(common, 'refs'), join(common, 'logs'), own],
       },
+      features: { unified_exec: false },
       mcp_servers: {},
     });
-    expect(await configOf(copy, 'read-only')).toStrictEqual({ mcp_servers: {} });
+    expect(await configOf(copy, 'read-only')).toStrictEqual({
+      features: { unified_exec: false },
+      mcp_servers: {},
+    });
     expect(await configOf(join(root, 'repo'), 'workspace-write')).toStrictEqual({
+      features: { unified_exec: false },
       mcp_servers: {},
     });
     rmSync(root, { recursive: true, force: true });
