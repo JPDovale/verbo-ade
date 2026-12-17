@@ -25,6 +25,12 @@ export interface Wording {
   readonly ram: string;
   readonly memory: string;
   readonly cores: (count: number) => string;
+  /** O disco na barra (o mais cheio) e nos detalhes. */
+  readonly disk: string;
+  /** Cada disco nos detalhes: o da pasta privada e o dos contêineres, quando é outro. */
+  readonly volumes: Readonly<Record<'private' | 'containers', string>>;
+  /** O título das contas conectadas na máquina, nos detalhes. */
+  readonly accounts: string;
   /** A memória usada e a total, já escritas em GB. */
   readonly gigabytes: (used: string, total: string) => string;
   /** O botão dos limites da máquina e o título dos detalhes. */
@@ -45,8 +51,8 @@ export interface Wording {
   readonly unread: string;
   /** Quantos esperam a vez. */
   readonly queuedCount: (queued: number) => string;
-  /** O que o botão dos limites diz a quem não o vê: o uso de cada limite. */
-  readonly limitsSpoken: (tests: string, sandboxes: string, commands: string) => string;
+  /** O que o botão dos limites diz a quem não o vê: o uso da fila de comandos. */
+  readonly limitsSpoken: (commands: string) => string;
 }
 
 export const enCatalog: Wording = {
@@ -71,6 +77,9 @@ export const enCatalog: Wording = {
   ram: 'RAM',
   memory: 'Memory',
   cores: (count) => (count === 1 ? '1 core' : `${String(count)} cores`),
+  disk: 'Disk',
+  volumes: { private: 'Private folder', containers: 'Containers' },
+  accounts: 'Accounts',
   gigabytes: (used, total) => `${used}/${total} GB`,
   limits: 'Machine limits',
   limitsSummed: 'summing every project',
@@ -81,6 +90,5 @@ export const enCatalog: Wording = {
   limitOnly: (limit) => `Limit of ${String(limit)}`,
   unread: '–',
   queuedCount: (queued) => `${String(queued)} queued`,
-  limitsSpoken: (tests, sandboxes, commands) =>
-    `Machine limits: tests ${tests}, sandboxes ${sandboxes}, commands ${commands}`,
+  limitsSpoken: (commands) => `Machine limits: commands ${commands}`,
 };

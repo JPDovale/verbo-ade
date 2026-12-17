@@ -6,14 +6,19 @@ import { Spacer } from '../../../design-system/primitives/spacer.primitive';
 import { Stack } from '../../../design-system/primitives/stack.primitive';
 import { Text } from '../../../design-system/primitives/text.primitive';
 import { CountComponent } from '../../projects/components/count.component';
-import type { Limit, LimitKind, Occupancy } from '../hooks/use-occupancy.hook';
+import type { Limit, Occupancy } from '../hooks/use-occupancy.hook';
 import { useWording, type Wording } from '../hooks/use-wording.hook';
 
-/** Os limites, na ordem da barra: os testes, os sandboxes e os comandos. */
-const KINDS: readonly LimitKind[] = ['tests', 'sandboxes', 'commands'];
+/**
+ * Os limites deste item: só os comandos da fila (os testes e os sandboxes ficam no quadro de cada
+ * máquina).
+ */
+const KINDS = ['commands'] as const;
+
+type Kind = (typeof KINDS)[number];
 
 /** O ícone de cada limite, o mesmo do item dele na barra. */
-const ICONS = { tests: 'lab', sandboxes: 'sandbox', commands: 'queued' } as const;
+const ICONS = { commands: 'queued' } as const;
 
 /** O tom de um limite: há vaga, a máquina está cheia, ou o limite baixou com trabalhos no ar. */
 type Tone = 'ok' | 'warning' | 'limited';
@@ -47,7 +52,7 @@ function markOf(count: string, limit: number | null): string {
  * Um limite no botão: o ícone no tom dele e o em uso, do limite (sem limite, só o em uso), na largura
  * de um em uso de dois dígitos.
  */
-function Mark({ kind, limit }: { readonly kind: LimitKind; readonly limit: Limit }): ReactElement {
+function Mark({ kind, limit }: { readonly kind: Kind; readonly limit: Limit }): ReactElement {
   const text = useWording();
   const count = limit.occupancy === null ? text.unread : String(limit.occupancy.running);
   return (
@@ -63,7 +68,7 @@ function Mark({ kind, limit }: { readonly kind: LimitKind; readonly limit: Limit
  * Um limite nos detalhes: o ícone, o nome e o uso; com limite e contagem, a barra no mesmo tom do
  * botão; e quantos esperam, se algum.
  */
-function Line({ kind, limit }: { readonly kind: LimitKind; readonly limit: Limit }): ReactElement {
+function Line({ kind, limit }: { readonly kind: Kind; readonly limit: Limit }): ReactElement {
   const text = useWording();
   const tone = toneOf(limit);
   const { occupancy } = limit;
@@ -97,10 +102,10 @@ function Line({ kind, limit }: { readonly kind: LimitKind; readonly limit: Limit
 }
 
 /**
- * Os limites da máquina na barra de status, ao lado do uso dela: para as execuções de testes, os
- * sandboxes no ar e os comandos da fila, quantos estão em uso, do limite, no tom de cada um; passar o
- * mouse abre os detalhes, com quantos esperam na fila. Tudo somando todos os projetos. Nada antes da
- * primeira leitura dos limites.
+ * O limite da fila de comandos da máquina em foco na barra de status, ao lado dos quadros das
+ * máquinas (que mostram os testes e os sandboxes de cada uma): quantos estão em uso, do limite, no
+ * tom dele; passar o mouse abre os detalhes, com quantos esperam na fila. Somando todos os projetos.
+ * Nada antes da primeira leitura dos limites.
  */
 export function LimitsComponent({
   occupancy,
@@ -109,14 +114,9 @@ export function LimitsComponent({
 }): ReactElement | null {
   const text = useWording();
   if (occupancy === null) return null;
-  const { tests, sandboxes, commands } = occupancy;
   return (
     <Popover
-      label={text.limitsSpoken(
-        usageOf(tests, text),
-        usageOf(sandboxes, text),
-        usageOf(commands, text),
-      )}
+      label={text.limitsSpoken(usageOf(occupancy.commands, text))}
       trigger={KINDS.map((kind) => (
         <Mark key={kind} kind={kind} limit={occupancy[kind]} />
       ))}

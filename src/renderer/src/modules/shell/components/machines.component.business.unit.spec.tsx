@@ -1,10 +1,11 @@
 import { act, fireEvent, render, within } from '@testing-library/react';
-import { describe, expect, test } from 'vitest';
+import { afterEach, describe, expect, test } from 'vitest';
 import { verboContracts } from '../../../../../shared/bridge/verbo.bridge';
 import { bridgeOf } from '../../../../../shared/kernel/bridge';
 import { ok } from '../../../../../shared/kernel/result';
 import type { MachineUsage } from '../../../../../shared/schemas/machine.schema';
-import type { Machine } from '../../machines/hooks/use-fleet.hook';
+import type { MachineJobs } from '../../../../../shared/schemas/remote.schema';
+import type { Machine, Reading } from '../../machines/hooks/use-fleet.hook';
 import { MachinesComponent, type MachinesProps } from './machines.component';
 
 const GB = 1024 ** 3;
@@ -44,7 +45,7 @@ function machinesOf(
   usage: Readonly<Record<string, MachineUsage | null>>,
   extra: Partial<NonNullable<MachinesProps['machines']>> = {},
 ): NonNullable<MachinesProps['machines']> {
-  const read = new Map(Object.entries(usage));
+  const read = new Map(Object.entries(usage).map(([id, used]) => [id, { usage: used }]));
   return {
     status: 'ready',
     list,
@@ -52,6 +53,59 @@ function machinesOf(
     focused: 'local',
     gauges: { subscribe: () => () => {}, read: () => read },
     ...extra,
+  };
+}
+
+/** Os testes (1 de 2) e os sandboxes (sem limite, 3 no ar) de uma máquina. */
+const jobs: MachineJobs = {
+  tests: { limit: 2, occupancy: { running: 1, queued: 0 } },
+  sandboxes: { limit: null, occupancy: { running: 3, queued: 0 } },
+};
+
+/** O uso com o disco da pasta privada, pela metade. */
+const disked: MachineUsage = {
+  ...calm,
+  disk: [{ kind: 'private', used: 50 * GB, free: 50 * GB, total: 100 * GB }],
+};
+
+/** O `ResizeObserver` do navegador, de volta ao fim de cada caso. */
+const ORIGINAL = globalThis.ResizeObserver;
+
+afterEach(() => {
+  globalThis.ResizeObserver = ORIGINAL;
+});
+
+/** Um `ResizeObserver` de mentira: a spec diz quando o tamanho mudou. */
+function watching(): () => void {
+  const callbacks: ResizeObserverCallback[] = [];
+  class Watcher implements ResizeObserver {
+    constructor(callback: ResizeObserverCallback) {
+      callbacks.push(callback);
+    }
+    observe(): void {}
+    unobserve(): void {}
+    disconnect(): void {}
+  }
+  globalThis.ResizeObserver = Watcher;
+  return () => act(() => callbacks[0]?.([], new Watcher(() => {})));
+}
+
+/** Medidores que a spec troca: avisam quem assina a cada leitura nova. */
+function changing(first: ReadonlyMap<string, Reading>) {
+  const listeners = new Set<() => void>();
+  const held = { readings: first };
+  return {
+    subscribe: (listener: () => void) => {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+    read: () => held.readings,
+    put: (readings: ReadonlyMap<string, Reading>) => {
+      held.readings = readings;
+      listeners.forEach((listener) => listener());
+    },
   };
 }
 
@@ -115,8 +169,8 @@ describe('MachinesComponent', () => {
       />,
     );
     expect(buttonsOf(container)).toStrictEqual([
-      'Usage of notebook|notebookCPU100%40%RAM8.0/8.0 GB2.0/8.0 GB',
-      'Usage of Fazenda de build|Fazenda de …CPU100%96%RAM64.0/64.0 GB60.0/64.0 GB',
+      'Usage of notebook|ConnectednotebookCPU100%40%RAM8.0/8.0 GB2.0/8.0 GB',
+      'Usage of Fazenda de build|ConnectedFazenda de …CPU100%96%RAM64.0/64.0 GB60.0/64.0 GB',
       'Usage of Nuvem|No answerNuvem',
     ]);
     const view = within(container);
@@ -148,7 +202,7 @@ describe('MachinesComponent', () => {
       />,
     );
     expect(buttonsOf(container)).toStrictEqual([
-      'Usage of Fazenda|FazendaCPU100%96%RAM64.0/64.0 GB60.0/64.0 GB',
+      'Usage of Fazenda|ConnectedFazendaCPU100%96%RAM64.0/64.0 GB60.0/64.0 GB',
       'Other machines|+3',
     ]);
     const view = within(container);
@@ -167,5 +221,121 @@ describe('MachinesComponent', () => {
     expect(view.getByText('Server stopped', { selector: 'p' }).className).toBe(
       'text-xs text-muted',
     );
+  });
+
+  test('[MACHIN-BUS-U06] when the frames do not fit they shrink in order, without the names, the maxima and the disk, and only then the ones out of focus go to the popover', () => {
+    mainAnswering();
+    const fire = watching();
+    const read = new Map([
+      ['local', { usage: calm, jobs }],
+      ['fazenda', { usage: disked, jobs }],
+    ]);
+    const { container } = render(
+      <MachinesComponent
+        machines={{
+          ...machinesOf([local, remote('fazenda', 'Fazenda')], {}),
+          gauges: { subscribe: () => () => {}, read: () => read },
+        }}
+      />,
+    );
+    const area = container.firstElementChild ?? container;
+    const inner = area.firstElementChild ?? area;
+    area.getBoundingClientRect = () => DOMRect.fromRect({ width: 450, height: 24 });
+    const full = buttonsOf(container);
+    inner.getBoundingClientRect = () => DOMRect.fromRect({ width: 700, height: 24 });
+    fire();
+    const nameless = buttonsOf(container);
+    inner.getBoundingClientRect = () => DOMRect.fromRect({ width: 600, height: 24 });
+    fire();
+    const countless = buttonsOf(container);
+    inner.getBoundingClientRect = () => DOMRect.fromRect({ width: 550, height: 24 });
+    fire();
+    const diskless = buttonsOf(container);
+    inner.getBoundingClientRect = () => DOMRect.fromRect({ width: 500, height: 24 });
+    fire();
+    expect(full).toStrictEqual([
+      'Usage of notebook|ConnectednotebookCPU100%40%RAM8.0/8.0 GB2.0/8.0 GB99/21/2993',
+      'Usage of Fazenda|ConnectedFazendaCPU100%40%RAM8.0/8.0 GB2.0/8.0 GBDisk100%50%99/21/2993',
+    ]);
+    expect(nameless).toStrictEqual([
+      'Usage of notebook|ConnectedCPU100%40%RAM8.0/8.0 GB2.0/8.0 GB99/21/2993',
+      'Usage of Fazenda|ConnectedCPU100%40%RAM8.0/8.0 GB2.0/8.0 GBDisk100%50%99/21/2993',
+    ]);
+    expect(countless).toStrictEqual([
+      'Usage of notebook|ConnectedCPU100%40%RAM8.0/8.0 GB2.0/8.0 GB991993',
+      'Usage of Fazenda|ConnectedCPU100%40%RAM8.0/8.0 GB2.0/8.0 GBDisk100%50%991993',
+    ]);
+    expect(diskless).toStrictEqual([
+      'Usage of notebook|ConnectedCPU100%40%RAM8.0/8.0 GB2.0/8.0 GB991993',
+      'Usage of Fazenda|ConnectedCPU100%40%RAM8.0/8.0 GB2.0/8.0 GB991993',
+    ]);
+    expect(buttonsOf(container)).toStrictEqual([
+      'Usage of notebook|ConnectednotebookCPU100%40%RAM8.0/8.0 GB2.0/8.0 GB99/21/2993',
+      'Other machines|+1',
+    ]);
+  });
+
+  test('[MACHIN-BUS-U07] with only the local machine, its frame without the name, with the limits and the accounts that came with the list', async () => {
+    const calls = mainAnswering();
+    const read = new Map([
+      [
+        'local',
+        {
+          usage: calm,
+          jobs,
+          accounts: [{ kind: 'code-host', id: 'github-t1', host: 'github', login: 'ana' }] as const,
+        },
+      ],
+    ]);
+    const { container } = render(
+      <MachinesComponent
+        machines={{
+          ...machinesOf([local], {}),
+          gauges: { subscribe: () => () => {}, read: () => read },
+        }}
+      />,
+    );
+    await act(() => Promise.resolve());
+    expect(buttonsOf(container)).toStrictEqual([
+      'Machine usage|CPU100%40%RAM8.0/8.0 GB2.0/8.0 GB99/21/2993',
+    ]);
+    expect(within(container).getByRole('img', { name: 'GitHub' }).tagName).toBe('svg');
+    expect(calls).toStrictEqual([]);
+  });
+
+  test('[MACHIN-BUS-U08] a reading that changes the limits or the accounts of a machine draws its frame again', () => {
+    mainAnswering();
+    const gauges = changing(new Map([['fazenda', { usage: busy, jobs }]]));
+    const { container } = render(
+      <MachinesComponent
+        machines={{ ...machinesOf([local, remote('fazenda', 'Fazenda')], {}), gauges }}
+      />,
+    );
+    const before = buttonsOf(container);
+    act(() =>
+      gauges.put(
+        new Map([
+          [
+            'fazenda',
+            {
+              usage: busy,
+              jobs: { ...jobs, tests: { limit: 2, occupancy: { running: 2, queued: 1 } } },
+              accounts: [
+                { kind: 'code-host', id: 'github-t1', host: 'github', login: 'ana' },
+              ] as const,
+            },
+          ],
+        ]),
+      ),
+    );
+    expect(before).toStrictEqual([
+      'Usage of notebook|Connectednotebook',
+      'Usage of Fazenda|ConnectedFazendaCPU100%96%RAM64.0/64.0 GB60.0/64.0 GB99/21/2993',
+    ]);
+    expect(buttonsOf(container)).toStrictEqual([
+      'Usage of notebook|Connectednotebook',
+      'Usage of Fazenda|ConnectedFazendaCPU100%96%RAM64.0/64.0 GB60.0/64.0 GB99/22/2993',
+    ]);
+    expect(within(container).getByRole('img', { name: 'GitHub' }).tagName).toBe('svg');
   });
 });

@@ -910,8 +910,26 @@
       },
       "level": "unit"
     },
+    "src/renderer/src/design-system/primitives/fit.primitive.tsx": {
+      "code": "FIT",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
     "src/renderer/src/design-system/primitives/footer.primitive.tsx": {
       "code": "FOOTER",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/renderer/src/design-system/primitives/frame.primitive.tsx": {
+      "code": "FRAME",
       "categories": {
         "business": true,
         "validation": false,
@@ -3682,6 +3700,15 @@
       },
       "level": "unit"
     },
+    "src/renderer/src/modules/shell/hooks/use-fit.hook.ts": {
+      "code": "USEFIT",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
     "src/renderer/src/modules/shell/hooks/use-machine.hook.ts": {
       "code": "SHMCHH",
       "categories": {
@@ -3729,6 +3756,15 @@
     },
     "src/renderer/src/modules/shell/hooks/use-wording.hook.ts": {
       "code": "SHWRDH",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/renderer/src/modules/shell/reducers/fit.reducer.ts": {
+      "code": "FIT0",
       "categories": {
         "business": true,
         "validation": false,
