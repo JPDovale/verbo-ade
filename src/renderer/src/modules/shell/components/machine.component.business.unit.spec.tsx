@@ -260,7 +260,7 @@ describe('MachineComponent', () => {
     ).container;
     const out = render(<MachineComponent jobs={jobs} machine={FORJA} usage={calm} />).container;
     expect(focused.firstElementChild?.className).toBe(
-      'flex shrink-0 items-center rounded-lg border border-line-strong bg-surface',
+      'flex shrink-0 items-center rounded-lg border border-line-strong bg-line',
     );
     expect(out.firstElementChild?.className).toBe(
       'flex shrink-0 items-center rounded-lg border border-line',
@@ -362,5 +362,49 @@ describe('MachineComponent', () => {
       'CPU100%25%RAM32.0/32.0 GB12.0/32.0 GBDisk100%92%99/21/299/22/2',
     );
     expect(within(button).getByRole('img', { name: 'GitHub' }).tagName).toBe('svg');
+  });
+
+  test('[SHMCHC-BUS-U19] opened, the tests and the sandboxes are the line of each limit: the use in the width of two digits and the bar in its tone', () => {
+    document.documentElement.lang = 'pt';
+    const { container } = render(<MachineComponent jobs={jobs} usage={calm} />);
+    const view = within(container);
+    fireEvent.click(view.getByRole('button', { name: 'Uso da máquina' }));
+    expect(
+      Array.from(container.querySelectorAll('svg[viewBox="0 0 100 4"] rect:last-child'), (bar) => [
+        bar.getAttribute('class'),
+        bar.getAttribute('width'),
+      ]),
+    ).toStrictEqual([
+      ['fill-positive', '25'],
+      ['fill-positive', '38'],
+      ['fill-positive', '50'],
+      ['fill-accent', '100'],
+    ]);
+    expect(view.getByText('2 de 2 em uso').outerHTML).toBe(
+      '<span class="inline-block shrink-0 text-right whitespace-nowrap text-xs text-muted tabular-nums"><span aria-hidden="true" class="invisible block h-0 overflow-hidden">99 de 2 em uso</span>2 de 2 em uso</span>',
+    );
+    document.documentElement.lang = 'en';
+  });
+
+  test('[SHMCHC-BUS-U20] an account out keeps its whole name, with the reason in a line of its own below, in the danger tone', () => {
+    document.documentElement.lang = 'pt';
+    const out: readonly MachineAccount[] = [
+      {
+        kind: 'provider',
+        id: 'codex-trabalho',
+        provider: 'codex',
+        label: 'Codex trabalho',
+        status: { signedIn: false, detail: 'Login expirado: entre de novo' },
+      },
+    ];
+    const { container } = render(<MachineComponent accounts={out} usage={calm} />);
+    const view = within(container);
+    fireEvent.click(view.getByRole('button', { name: 'Uso da máquina' }));
+    expect(view.getByText('Codex trabalho').getAttribute('title')).toBe('Codex trabalho');
+    expect(view.getByText('Login expirado: entre de novo', { selector: 'p' }).className).toBe(
+      'text-xs text-danger',
+    );
+    expect(view.queryByText('Login expirado: entre de novo', { selector: 'span' })).toBe(null);
+    document.documentElement.lang = 'en';
   });
 });

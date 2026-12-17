@@ -10,8 +10,8 @@ const LAYOUTS = {
 const TONES = {
   /** Uma entre as outras. */
   plain: 'border-line',
-  /** A em destaque (a máquina em foco). */
-  focused: 'border-line-strong bg-surface',
+  /** A em destaque (a máquina em foco), com o fundo do item ativo do app. */
+  focused: 'border-line-strong bg-line',
 } as const;
 
 export interface FrameProps {

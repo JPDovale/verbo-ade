@@ -3646,6 +3646,15 @@
       },
       "level": "unit"
     },
+    "src/renderer/src/modules/shell/components/limit.component.tsx": {
+      "code": "LIMI0",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
     "src/renderer/src/modules/shell/components/limits.component.tsx": {
       "code": "LIMITS",
       "categories": {

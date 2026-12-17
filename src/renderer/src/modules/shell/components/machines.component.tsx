@@ -99,6 +99,7 @@ function Several({
       {rest.length > 0 && (
         <Popover
           label={text.otherMachinesSpoken}
+          width="wide"
           trigger={
             <>
               <Icon name="machines" size="tiny" tone="faint" />

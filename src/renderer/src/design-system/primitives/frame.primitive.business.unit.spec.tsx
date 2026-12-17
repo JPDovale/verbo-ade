@@ -18,10 +18,10 @@ describe('Frame', () => {
       </Frame>,
     ).container.firstElementChild;
     expect(bar?.className).toBe(
-      'flex shrink-0 items-center rounded-lg border border-line-strong bg-surface',
+      'flex shrink-0 items-center rounded-lg border border-line-strong bg-line',
     );
     expect(panel?.className).toBe(
-      'flex flex-col gap-3 rounded-lg border p-2 border-line-strong bg-surface',
+      'flex flex-col gap-3 rounded-lg border p-2 border-line-strong bg-line',
     );
   });
 });

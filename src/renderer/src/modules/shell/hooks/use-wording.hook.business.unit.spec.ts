@@ -39,4 +39,18 @@ describe('useWording (shell)', () => {
     expect(result.current.gigabytes(6.5 * 1024 ** 3, 16 * 1024 ** 3)).toBe('6,5/16,0 GB');
     document.documentElement.lang = 'en';
   });
+
+  test('[SHWRDH-BUS-U04] says the use of a limit: in use of the limit, in use without a limit, only the limit, or no limit at all', () => {
+    document.documentElement.lang = 'pt';
+    const { result } = renderHook(() => useWording());
+    expect(
+      [
+        { limit: 4, occupancy: { running: 2, queued: 1 } },
+        { limit: null, occupancy: { running: 3, queued: 0 } },
+        { limit: 4, occupancy: null },
+        { limit: null, occupancy: null },
+      ].map((limit) => result.current.limitUsage(limit)),
+    ).toStrictEqual(['2 de 4 em uso', '3 em uso · Sem limite', 'Limite de 4', 'Sem limite']);
+    document.documentElement.lang = 'en';
+  });
 });

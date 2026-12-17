@@ -2,7 +2,6 @@ import type { ReactElement } from 'react';
 import { Brand } from '../../../design-system/primitives/brand.primitive';
 import { Dot } from '../../../design-system/primitives/dot.primitive';
 import { Frame } from '../../../design-system/primitives/frame.primitive';
-import { Icon } from '../../../design-system/primitives/icon.primitive';
 import { Meter } from '../../../design-system/primitives/meter.primitive';
 import { Popover } from '../../../design-system/primitives/popover.primitive';
 import { Spacer } from '../../../design-system/primitives/spacer.primitive';
@@ -16,10 +15,10 @@ import type {
 } from '../../../../../shared/schemas/remote.schema';
 import { useText } from '../../language/hooks/use-text.hook';
 import { useSignal } from '../../machines/hooks/use-signal.hook';
-import { CountComponent } from '../../projects/components/count.component';
 import type { Step } from '../hooks/use-fit.hook';
-import type { Limit, LimitKind } from '../hooks/use-occupancy.hook';
+import type { LimitKind } from '../hooks/use-occupancy.hook';
 import { useWording } from '../hooks/use-wording.hook';
+import { LimitComponent } from './limit.component';
 
 /** A cor de um uso da máquina: quase toda tomada (90%), apertada (75%) ou tudo bem. */
 function toneOf(used: number): 'ok' | 'warning' | 'limited' {
@@ -54,19 +53,6 @@ type Shows = (typeof SHOWS)[Step];
 type JobKind = Exclude<LimitKind, 'commands'>;
 
 const JOB_KINDS: readonly JobKind[] = ['tests', 'sandboxes'];
-
-/** O ícone de cada limite, o mesmo do item dele na barra. */
-const JOB_ICONS = { tests: 'lab', sandboxes: 'sandbox' } as const;
-
-/**
- * A cor do ícone de um limite: há vaga (ou não há limite, ou contagem), a máquina está cheia, ou o
- * limite baixou com trabalhos no ar.
- */
-function jobToneOf({ limit, occupancy }: Limit): 'positive' | 'accent' | 'danger' {
-  const running = occupancy?.running ?? 0;
-  if (limit === null || occupancy === null || running < limit) return 'positive';
-  return running === limit ? 'accent' : 'danger';
-}
 
 /** Um uso na barra: o nome curto, o valor (na largura do mais largo) e a barrinha em pé, na cor do estado. */
 function Gauge({
@@ -181,30 +167,16 @@ function Gauges({
   );
 }
 
-/** Um em uso de dois dígitos: o mais largo que os números guardam (de 0 a 99, a mesma largura). */
-const TWO_DIGITS = 99;
-
 /**
  * Os testes e os sandboxes na barra: o ícone no tom de cada um e o em uso, do limite (sem limite, ou
- * sem os máximos, só o em uso), na largura de um em uso de dois dígitos.
+ * sem os máximos, só o em uso).
  */
 function Jobs({ jobs, max }: { readonly jobs: MachineJobs; readonly max: boolean }): ReactElement {
-  const text = useWording();
   return (
     <>
-      {JOB_KINDS.map((kind) => {
-        const job = jobs[kind];
-        const shown = max ? job.limit : null;
-        const of = shown === null ? '' : `/${String(shown)}`;
-        return (
-          <CountComponent
-            key={kind}
-            mark={<Icon name={JOB_ICONS[kind]} size="tiny" tone={jobToneOf(job)} />}
-            value={`${job.occupancy === null ? text.unread : String(job.occupancy.running)}${of}`}
-            widest={`${String(TWO_DIGITS)}${of}`}
-          />
-        );
-      })}
+      {JOB_KINDS.map((kind) => (
+        <LimitComponent key={kind} kind={kind} limit={jobs[kind]} max={max} />
+      ))}
     </>
   );
 }
@@ -279,37 +251,12 @@ function Rows({ usage }: { readonly usage: MachineUsage }): ReactElement {
   );
 }
 
-/** O uso de um limite por extenso: quantos em uso, de quantos; sem contagem, só o limite. */
-function spokenOf({ limit, occupancy }: Limit, text: ReturnType<typeof useWording>): string {
-  if (occupancy === null) return limit === null ? text.unlimited : text.limitOnly(limit);
-  return limit === null
-    ? text.inUseUnlimited(occupancy.running)
-    : text.inUseOf(occupancy.running, limit);
-}
-
-/** Os testes e os sandboxes nos detalhes: o ícone, o nome, o uso e quantos esperam, se algum. */
+/** Os testes e os sandboxes nos detalhes, como a linha de cada limite: o uso, a barra e a fila. */
 function JobLines({ jobs }: { readonly jobs: MachineJobs }): ReactElement {
-  const text = useWording();
   return (
     <>
       {JOB_KINDS.map((kind) => (
-        <Stack align="stretch" gap="tiny" key={kind}>
-          <Stack direction="row" gap="small">
-            <Icon name={JOB_ICONS[kind]} size="small" tone={jobToneOf(jobs[kind])} />
-            <Text inline size="small">
-              {text.limitKinds[kind]}
-            </Text>
-            <Spacer />
-            <Text inline size="small" tone="muted">
-              {spokenOf(jobs[kind], text)}
-            </Text>
-          </Stack>
-          {(jobs[kind].occupancy?.queued ?? 0) > 0 && (
-            <Text size="small" tone="faint">
-              {text.queuedCount(jobs[kind].occupancy?.queued ?? 0)}
-            </Text>
-          )}
-        </Stack>
+        <LimitComponent key={kind} kind={kind} limit={jobs[kind]} place="details" />
       ))}
     </>
   );
@@ -324,38 +271,52 @@ function stateOf(account: MachineAccount, text: ReturnType<typeof useText>) {
     : ({ tone: 'danger', label: account.status.detail } as const);
 }
 
-/** As contas nos detalhes: a marca, o nome (o login, na hospedagem) e o estado de cada uma. */
+/**
+ * Uma conta nos detalhes: a marca, o nome inteiro (o login, na hospedagem) e o estado no ponto;
+ * conferindo ou conectada, o estado ao lado; fora, o motivo numa linha embaixo.
+ */
+function AccountLine({ account }: { readonly account: MachineAccount }): ReactElement {
+  const state = stateOf(account, useText());
+  const out = state.tone === 'danger';
+  return (
+    <Stack align="stretch" gap="hair">
+      <Stack direction="row" gap="small">
+        <Brand name={account.kind === 'provider' ? account.provider : account.host} size="small" />
+        <Text inline size="small" whole>
+          {account.kind === 'provider' ? account.label : account.login}
+        </Text>
+        <Spacer />
+        <Dot label={state.label} tone={state.tone} />
+        {!out && (
+          <Text inline size="small" tone="faint">
+            {state.label}
+          </Text>
+        )}
+      </Stack>
+      {out && (
+        <Text size="small" tone="danger">
+          {state.label}
+        </Text>
+      )}
+    </Stack>
+  );
+}
+
+/** As contas nos detalhes, cada uma na sua linha. */
 function AccountLines({
   accounts,
 }: {
   readonly accounts: readonly MachineAccount[];
 }): ReactElement {
-  const text = useText();
   const wording = useWording();
   return (
     <Stack align="stretch" gap="tiny">
       <Text inline size="small" tone="muted">
         {wording.accounts}
       </Text>
-      {accounts.map((account) => {
-        const state = stateOf(account, text);
-        return (
-          <Stack direction="row" gap="small" key={`${account.kind}/${account.id}`}>
-            <Brand
-              name={account.kind === 'provider' ? account.provider : account.host}
-              size="small"
-            />
-            <Text inline size="small">
-              {account.kind === 'provider' ? account.label : account.login}
-            </Text>
-            <Spacer />
-            <Dot label={state.label} tone={state.tone} />
-            <Text inline size="small" tone="faint">
-              {state.label}
-            </Text>
-          </Stack>
-        );
-      })}
+      {accounts.map((account) => (
+        <AccountLine account={account} key={`${account.kind}/${account.id}`} />
+      ))}
     </Stack>
   );
 }
@@ -495,6 +456,7 @@ export function MachineComponent({
       <Frame focused={machine.focused}>
         <Popover
           label={text.machineOf(machine.name)}
+          width="wide"
           trigger={<Badge details={details} machine={machine} shows={shows} usage={usage} />}
         >
           {named}
@@ -508,6 +470,7 @@ export function MachineComponent({
       <Popover
         label={text.machine}
         trigger={<Meters details={details} shows={shows} usage={usage} />}
+        width="wide"
       >
         <Text inline>{text.machine}</Text>
         <Body details={details} usage={usage} />

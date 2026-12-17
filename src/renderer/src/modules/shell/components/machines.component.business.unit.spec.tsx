@@ -210,6 +210,9 @@ describe('MachinesComponent', () => {
     expect(others.querySelector('svg')?.getAttribute('data-icon')).toBe('machines');
     fireEvent.click(others);
     const panel = others.nextElementSibling;
+    expect(panel?.firstElementChild?.className).toBe(
+      'flex w-80 flex-col gap-3 rounded-xl border border-line bg-canvas p-3',
+    );
     expect(
       Array.from(panel?.querySelectorAll('svg[role="img"]') ?? [], (dot) =>
         dot.getAttribute('aria-label'),
