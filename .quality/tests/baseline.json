@@ -6945,6 +6945,10 @@
       "spec": "src/renderer/src/modules/shell/reducers/fit.reducer.business.unit.spec.ts",
       "assertions": 3
     },
+    "FIT0-BUS-U10": {
+      "spec": "src/renderer/src/modules/shell/reducers/fit.reducer.business.unit.spec.ts",
+      "assertions": 3
+    },
     "FOCU0-BUS-U01": {
       "spec": "src/main/modules/remotes/services/focus.service.business.unit.spec.ts",
       "assertions": 3

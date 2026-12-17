@@ -135,4 +135,11 @@ describe('fitReducer', () => {
       widths: {},
     });
   });
+
+  test('[FIT0-BUS-U10] a measure with no frames (the area that left the screen on a machine switch) changes nothing: the step and the widths stay', () => {
+    const shrunk = fitReducer(KNOWN, measured(540, 500));
+    expect(fitReducer(shrunk, measured(0, 0))).toBe(shrunk);
+    expect(fitReducer(shrunk, measured(540, 0))).toBe(shrunk);
+    expect(shrunk.step).toBe('diskless');
+  });
 });

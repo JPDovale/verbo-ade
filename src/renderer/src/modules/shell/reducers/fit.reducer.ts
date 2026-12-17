@@ -48,6 +48,14 @@ function same(one: readonly Named[], other: readonly Named[]): boolean {
 }
 
 /**
+ * A ação não muda nada: a mesma lista de máquinas, ou uma medida sem quadros (a área que sai da tela na
+ * troca de máquina ainda avisa, já sem tamanho, antes de parar de medir).
+ */
+function idle(state: FitState, action: FitAction): boolean {
+  return action.type === 'machines' ? same(state.machines, action.machines) : action.width <= 0;
+}
+
+/**
  * O passo: com mais de três máquinas, ou sem nenhum passo que caiba, o popover; sem medida, nada se
  * esconde; senão, o primeiro passo que cabe na largura que há (um passo ainda não medido é tentado).
  */
@@ -81,10 +89,11 @@ function widthsOf(
  * O encolhimento dos quadros das máquinas na barra de status: recebe a largura que há e a natural dos
  * quadros no passo mostrado, e devolve o passo, na ordem nomes → máximos → disco → popover. Uma lista
  * com as mesmas máquinas, com os mesmos nomes (o que mudou foi a conexão, a sincronização da versão, o
- * foco), devolve o mesmo estado: uma largura que mudou de fato chega pela próxima medida.
+ * foco), devolve o mesmo estado: uma largura que mudou de fato chega pela próxima medida. Uma medida
+ * sem quadros (a da área que saiu da tela) também.
  */
 export function fitReducer(state: FitState, action: FitAction): FitState {
-  if (action.type === 'machines' && same(state.machines, action.machines)) return state;
+  if (idle(state, action)) return state;
   const next =
     action.type === 'machines'
       ? { room: state.room, machines: action.machines, widths: {} }
