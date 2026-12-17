@@ -282,8 +282,12 @@ describe('AgentSdkAdapter.converse (contract)', () => {
       ...options
     } = params[0]?.options ?? {};
     expect(typeof permit).toBe('function');
-    // Sem a fila de comandos, só o hook que recusa o Bash em background.
-    expect(Object.keys(hooks ?? {})).toStrictEqual(['PreToolUse']);
+    // Os hooks do Bash: recusam o Bash em background (sem a fila de comandos, só isso).
+    expect(Object.keys(hooks ?? {})).toStrictEqual([
+      'PreToolUse',
+      'PostToolUse',
+      'PostToolUseFailure',
+    ]);
     expect(options).toStrictEqual({
       cwd: '/work',
       env: ISOLATED,

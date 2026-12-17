@@ -240,6 +240,9 @@ async function configOf(cwd: string, sandbox: 'workspace-write' | 'read-only'): 
   return startedSchema.parse(server.written[2]).params.config;
 }
 
+/** Os terminais em background do próprio Codex, desligados em toda thread. */
+const OFF = { features: { unified_exec: false } };
+
 describe('OpenaiSdkAdapter.converse (contract)', () => {
   test('[CODEX-CTR-U01] opens a thread with the model, permissions, MCPs and instructions of the chat, starts the turn with the effort and the images, and translates each item', async () => {
     const image = {
@@ -268,6 +271,7 @@ describe('OpenaiSdkAdapter.converse (contract)', () => {
       approvalPolicy: 'on-request',
       sandbox: 'read-only',
       developerInstructions: 'Ag.',
+      config: { ...OFF, mcp_servers: mcp },
     };
     const input = [
       { type: 'text', text: 'Liste os arquivos' },
@@ -276,11 +280,7 @@ describe('OpenaiSdkAdapter.converse (contract)', () => {
     expect(server.written).toStrictEqual([
       HELLO,
       { method: 'initialized' },
-      {
-        method: 'thread/start',
-        id: 2,
-        params: { ...thread, config: { features: { unified_exec: false }, mcp_servers: mcp } },
-      },
+      { method: 'thread/start', id: 2, params: thread },
       { method: 'turn/start', id: 3, params: { threadId: 'th-1', input, effort: 'xhigh' } },
     ]);
     expect(emitted).toStrictEqual([
@@ -329,7 +329,7 @@ describe('OpenaiSdkAdapter.converse (contract)', () => {
     const config = {
       sandbox_workspace_write: { network_access: true },
       web_search: 'live',
-      features: { unified_exec: false },
+      ...OFF,
       mcp_servers: {},
     };
     const thread = {
@@ -665,17 +665,12 @@ describe('OpenaiSdkAdapter.converse (contract)', () => {
       sandbox_workspace_write: {
         writable_roots: [join(common, 'objects'), join(common, 'refs'), join(common, 'logs'), own],
       },
-      features: { unified_exec: false },
+      ...OFF,
       mcp_servers: {},
     });
-    expect(await configOf(copy, 'read-only')).toStrictEqual({
-      features: { unified_exec: false },
-      mcp_servers: {},
-    });
-    expect(await configOf(join(root, 'repo'), 'workspace-write')).toStrictEqual({
-      features: { unified_exec: false },
-      mcp_servers: {},
-    });
+    const plain = { ...OFF, mcp_servers: {} };
+    expect(await configOf(copy, 'read-only')).toStrictEqual(plain);
+    expect(await configOf(join(root, 'repo'), 'workspace-write')).toStrictEqual(plain);
     rmSync(root, { recursive: true, force: true });
   });
 

@@ -122,6 +122,9 @@ const unavailable = (why: string) => ({
   error: { code: 'status-unavailable', message: `O Codex não disse a conta: ${why}` },
 });
 
+/** Os terminais em background do próprio Codex, desligados em toda thread. */
+const OFF = { features: { unified_exec: false } };
+
 describe('OpenaiSdkAdapter.status', () => {
   test('[CODEX-BUS-U01] asks the app-server for the account in the isolated environment of the account: signed in, with the email', async () => {
     const server = appServer(
@@ -642,10 +645,7 @@ describe('OpenaiSdkAdapter.converse (app tools)', () => {
     expect(fresh.written[2]).toStrictEqual({
       method: 'thread/start',
       id: 2,
-      params: {
-        ...THREAD,
-        config: { features: { unified_exec: false }, mcp_servers: { docs, ...VERBO } },
-      },
+      params: { ...THREAD, config: { ...OFF, mcp_servers: { docs, ...VERBO } } },
     });
     const resumed = appServer(
       turnScript([ended('completed')], {
@@ -662,11 +662,7 @@ describe('OpenaiSdkAdapter.converse (app tools)', () => {
     expect(resumed.written[2]).toStrictEqual({
       method: 'thread/resume',
       id: 2,
-      params: {
-        ...THREAD,
-        config: { features: { unified_exec: false }, mcp_servers: VERBO },
-        threadId: 'th-9',
-      },
+      params: { ...THREAD, config: { ...OFF, mcp_servers: VERBO }, threadId: 'th-9' },
     });
     expect(host.exposed).toStrictEqual([['delegate'], ['delegate']]);
     expect(host.closes).toStrictEqual(['close', 'close']);
@@ -686,7 +682,7 @@ describe('OpenaiSdkAdapter.converse (app tools)', () => {
     expect(bare.written[2]).toStrictEqual({
       method: 'thread/start',
       id: 2,
-      params: { ...THREAD, config: { features: { unified_exec: false }, mcp_servers: {} } },
+      params: { ...THREAD, config: { ...OFF, mcp_servers: {} } },
     });
     const hidden = appServer(turnScript([ended('completed')]));
     await exposingAdapter(hidden.runner).converse(
@@ -697,7 +693,7 @@ describe('OpenaiSdkAdapter.converse (app tools)', () => {
     expect(hidden.written[2]).toStrictEqual({
       method: 'thread/start',
       id: 2,
-      params: { ...THREAD, config: { features: { unified_exec: false }, mcp_servers: {} } },
+      params: { ...THREAD, config: { ...OFF, mcp_servers: {} } },
     });
     expect(host.closes).toStrictEqual([]);
   });

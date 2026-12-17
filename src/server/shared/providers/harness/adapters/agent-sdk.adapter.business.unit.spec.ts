@@ -751,12 +751,9 @@ function bashCall(toolInput: Record<string, unknown>): PreToolUseHookInput {
 
 /** O que o modelo ouve ao pedir um Bash em background. */
 const REFUSED_BACKGROUND = {
-  hookSpecificOutput: {
-    hookEventName: 'PreToolUse',
-    permissionDecision: 'deny',
-    permissionDecisionReason:
-      'O Bash em background está desligado no Verbo ADE: ele morreria com o turno. Para um comando que segue rodando (um dev server, um watcher, um build longo), use a ferramenta background_start do servidor verbo, e leia e pare com background_output e background_stop. Sem ela nesta conversa, rode o comando sem run_in_background.',
-  },
+  decision: 'block',
+  reason:
+    'O Bash em background está desligado no Verbo ADE: ele morreria com o turno. Para um comando que segue rodando (um dev server, um watcher, um build longo), use a ferramenta background_start do servidor verbo, e leia e pare com background_output e background_stop. Sem ela nesta conversa, rode o comando sem run_in_background.',
 };
 
 describe('AgentSdkAdapter (background)', () => {
@@ -808,6 +805,6 @@ describe('AgentSdkAdapter (background)', () => {
       options?.disallowedTools,
       Object.keys(options?.hooks ?? {}),
       options?.hooks?.PreToolUse?.map((matcher) => matcher.matcher),
-    ]).toStrictEqual([[], ['PreToolUse'], ['Bash']]);
+    ]).toStrictEqual([[], ['PreToolUse', 'PostToolUse', 'PostToolUseFailure'], ['Bash']]);
   });
 });

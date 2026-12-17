@@ -508,25 +508,17 @@ function chatOptions(runtime: ClaudeRuntime, session: string | undefined): Optio
  * Os subagentes próprios do Claude Code (a ferramenta `Agent`, antes `Task`) vivem no processo do
  * turno: os que rodam em segundo plano somem quando o turno acaba, sem ninguém saber. Ficam de fora,
  * menos para o líder de uma sala, que chama os agentes dela por eles; os subagentes do Verbo ADE
- * (a `run_subagents`) rodam no servidor.
+ * (a `run_subagents`) rodam no servidor. Com eles sai o `TaskStop`, que para os shells que o Claude
+ * Code deixa em background (o `Bash` com `run_in_background`, recusado nos hooks do Bash; a saída
+ * deles se lê do arquivo, com o `Read`): os comandos em background rodam pelo servidor
+ * (`background_start`), e o líder de uma sala o mantém para os agentes dele.
  */
-const NATIVE_SUBAGENTS = ['Agent', 'Task'];
+const NATIVE_SUBAGENTS = ['Agent', 'Task', 'TaskStop'];
 
-/**
- * O que o Claude Code tem para os shells que ele deixa em background (o `Bash` com
- * `run_in_background`), que também morrem com o turno: o `TaskStop`, que os para (a saída deles se lê
- * do arquivo, com o `Read`). Os comandos em background rodam pelo servidor (`background_start`), e
- * isto sai com os subagentes próprios: o líder de uma sala o mantém, para os agentes dele.
- */
-const NATIVE_BACKGROUND = ['TaskStop'];
-
-/** O que o turno não usa: o que o chat recusou e, fora de uma sala, os subagentes e o background próprios. */
+/** O que o turno não usa: o que o chat recusou e, fora de uma sala, os subagentes próprios. */
 function refused(runtime: ClaudeRuntime, turn: Turn): string[] {
   const leads = (turn.crew?.length ?? 0) > 0;
-  return [
-    ...runtime.disallowedTools,
-    ...(leads ? [] : [...NATIVE_SUBAGENTS, ...NATIVE_BACKGROUND]),
-  ];
+  return [...runtime.disallowedTools, ...(leads ? [] : NATIVE_SUBAGENTS)];
 }
 
 /** O fim do turno: se deu certo e, se não, o porquê. */
@@ -636,30 +628,21 @@ function turnOptions(turn: Turn, allowed: readonly string[], longWait: number): 
 }
 
 /** O texto do comando de uma chamada da ferramenta Bash e se ela pede para rodar em background. */
-const bashInputSchema = z.object({
-  command: z.string(),
-  run_in_background: z.boolean().optional(),
-});
+const bashSchema = z.object({ command: z.string(), run_in_background: z.boolean().optional() });
 
 /** O que o hook diz ao SDK: siga (a fila só atrasa o comando, não o recusa). */
 const GO_ON = { continue: true } as const;
 
-/** O que o modelo ouve ao pedir um Bash em background: o caminho do Verbo ADE, que sobrevive ao turno. */
+/**
+ * O que o modelo ouve ao pedir um Bash em background (recusado: `block` é o `deny` do PreToolUse): o
+ * caminho do Verbo ADE, que sobrevive ao turno.
+ */
 const NO_BACKGROUND_BASH =
   'O Bash em background está desligado no Verbo ADE: ele morreria com o turno. Para um comando que segue rodando (um dev server, um watcher, um build longo), use a ferramenta background_start do servidor verbo, e leia e pare com background_output e background_stop. Sem ela nesta conversa, rode o comando sem run_in_background.';
 
-/** O Bash em background recusado, com o porquê e o caminho certo. */
-const REFUSED_BACKGROUND = {
-  hookSpecificOutput: {
-    hookEventName: 'PreToolUse',
-    permissionDecision: 'deny',
-    permissionDecisionReason: NO_BACKGROUND_BASH,
-  },
-} as const;
-
-/** Um hook só para o Bash, com tempo (em segundos) para esperar a vez na fila. */
-function onBash(hook: HookCallback, seconds: number): HookCallbackMatcher[] {
-  return [{ matcher: 'Bash', hooks: [hook], timeout: seconds }];
+/** Um hook só para o Bash, com tempo (o de uma espera longa, em segundos) para esperar a vez na fila. */
+function onBash(hook: HookCallback, longWait: number): HookCallbackMatcher[] {
+  return [{ matcher: 'Bash', hooks: [hook], timeout: Math.ceil(longWait / 1000) }];
 }
 
 /**
@@ -669,24 +652,23 @@ function onBash(hook: HookCallback, seconds: number): HookCallbackMatcher[] {
  * subagentes do turno; o `Agent` não passa por aqui.
  */
 function commandHooks(gate: CommandGate | undefined, longWait: number): Pick<Options, 'hooks'> {
-  const seconds = Math.ceil(longWait / 1000);
   const before: HookCallback = async (input, id) => {
-    const bash = bashInputSchema.safeParse('tool_input' in input ? input.tool_input : undefined);
-    if (bash.success && bash.data.run_in_background === true) return REFUSED_BACKGROUND;
-    if (gate !== undefined && bash.success && id !== undefined)
-      await gate.before({ id, command: bash.data.command, cwd: input.cwd });
+    const bash = bashSchema.safeParse('tool_input' in input ? input.tool_input : undefined);
+    if (bash.success && bash.data.run_in_background === true)
+      return { decision: 'block', reason: NO_BACKGROUND_BASH };
+    if (bash.success && id !== undefined)
+      await gate?.before({ id, command: bash.data.command, cwd: input.cwd });
     return GO_ON;
   };
-  if (gate === undefined) return { hooks: { PreToolUse: onBash(before, seconds) } };
   const after: HookCallback = (_input, id) => {
-    if (id !== undefined) gate.after(id);
+    if (id !== undefined) gate?.after(id);
     return Promise.resolve(GO_ON);
   };
   return {
     hooks: {
-      PreToolUse: onBash(before, seconds),
-      PostToolUse: onBash(after, seconds),
-      PostToolUseFailure: onBash(after, seconds),
+      PreToolUse: onBash(before, longWait),
+      PostToolUse: onBash(after, longWait),
+      PostToolUseFailure: onBash(after, longWait),
     },
   };
 }
