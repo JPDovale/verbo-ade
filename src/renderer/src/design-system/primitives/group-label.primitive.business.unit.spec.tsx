@@ -2,6 +2,11 @@ import { render } from '@testing-library/react';
 import { describe, expect, test } from 'vitest';
 import { GroupLabel } from './group-label.primitive';
 
+/** As classes de cada parte de um rótulo, na ordem (`null`, a de uma parte sem classe). */
+function classesOf(label: Element | null): (string | null)[] {
+  return Array.from(label?.children ?? [], (part) => part.getAttribute('class'));
+}
+
 describe('GroupLabel', () => {
   test('[GROUPL-BUS-U01] the small name of a group, cut when long and whole as the tooltip, that never shrinks', () => {
     const { container } = render(<GroupLabel label="Fazenda" />);
@@ -34,8 +39,6 @@ describe('GroupLabel', () => {
     const signed = render(
       <GroupLabel divided label="Fazenda" mark={<i>ponto</i>} sign={<b>urgente</b>} />,
     ).container;
-    const classesOf = (label: Element | null) =>
-      Array.from(label?.children ?? [], (part) => part.getAttribute('class'));
     expect(classesOf(bare.firstElementChild)).toStrictEqual([
       'mr-1.5 h-4 w-px bg-line-strong',
       null,
