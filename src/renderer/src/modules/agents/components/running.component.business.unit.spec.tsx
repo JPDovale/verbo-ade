@@ -119,20 +119,56 @@ describe('RunningComponent', () => {
     const { container, unmount } = render(<Harness />);
     await act(() => Promise.resolve());
     expect(container.querySelectorAll('button')).toHaveLength(0);
+    expect(within(container).queryByText('In this project')).toBe(null);
     unmount();
   });
 
-  test('[AGRUNC-BUS-U04] the status items go together in a row that gives way to the rest of the bar, cutting at its end', async () => {
+  test('[AGRUNC-BUS-U04] the status items are a section of the details, stacked below its title', async () => {
     document.documentElement.lang = 'en';
     mainAnswering([running]);
     const { container, unmount } = render(<Harness root="/loja" />);
     const item = await within(container).findByRole('button', {
       name: 'Tests 1 running · 1 suite left',
     });
-    const row = container.firstElementChild;
-    expect(row?.className).toBe('flex items-center scrollbar-none min-w-0 gap-1 overflow-x-auto');
-    expect(row?.contains(item)).toBe(true);
+    const section = container.firstElementChild;
+    expect(section?.className).toBe('flex flex-col gap-1 items-start');
+    expect(section?.firstElementChild?.textContent).toBe('In this project');
+    expect(section?.contains(item)).toBe(true);
     expect(item.parentElement?.className).toBe('inline-flex');
+    unmount();
+  });
+
+  test('[AGRUNC-BUS-U05] with nothing going on, the queue of tests, the command queue and the sandboxes are still there, each opening its window', async () => {
+    document.documentElement.lang = 'pt';
+    mainAnswering();
+    const { container, unmount } = render(<Harness root="/loja" />);
+    const view = within(container);
+    await act(() => Promise.resolve());
+    const asked = container.querySelector('output[data-asked]');
+    fireEvent.click(view.getByRole('button', { name: 'Testes' }));
+    const tests = asked?.textContent;
+    fireEvent.click(view.getByRole('button', { name: 'Fila de comandos' }));
+    const commands = asked?.textContent;
+    fireEvent.click(view.getByRole('button', { name: 'Sandboxes' }));
+    expect(view.getByText('Neste projeto').tagName).toBe('SPAN');
+    expect([tests, commands, asked?.textContent]).toStrictEqual([
+      '{"kind":"tests","slug":"/loja"}',
+      '{"kind":"commands","slug":"/loja"}',
+      '{"kind":"gallery","project":"/loja"}',
+    ]);
+    document.documentElement.lang = 'en';
+    unmount();
+  });
+
+  test('[AGRUNC-BUS-U06] a port of a sandbox up opens in the browser', async () => {
+    document.documentElement.lang = 'en';
+    mainAnswering([], [up]);
+    const { container, unmount } = render(<Harness root="/loja" />);
+    const view = within(container);
+    fireEvent.focus(await view.findByRole('button', { name: 'Sandboxes 1 up' }));
+    const card = within(await view.findByRole('tooltip'));
+    fireEvent.click(card.getByRole('button', { name: 'Open port 4100 in the browser' }));
+    expect(container.querySelector('output[data-asked]')?.textContent).toBe('{"kind":"browser"}');
     unmount();
   });
 });

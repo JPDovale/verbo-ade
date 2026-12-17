@@ -369,4 +369,51 @@ describe('MachinesComponent', () => {
       'Machine usage|CPU100%40%RAM8.0/8.0 GB2.0/8.0 GB991993',
     ]);
   });
+
+  test('[MACHIN-BUS-U10] what goes on in the project goes only to the details of the machine in focus: not to the ones out of focus, nor to the list of the other machines', () => {
+    mainAnswering();
+    const running = <p>Neste projeto</p>;
+    const list = [local, remote('fazenda', 'Fazenda'), remote('porao', 'Porão')];
+    const usage = { local: calm, fazenda: busy, porao: calm };
+    const side = render(
+      <MachinesComponent
+        machines={machinesOf(list, usage, { focused: 'fazenda' })}
+        running={running}
+      />,
+    ).container;
+    const crowded = render(
+      <MachinesComponent
+        machines={machinesOf([...list, remote('nuvem', 'Nuvem')], usage, { focused: 'fazenda' })}
+        running={running}
+      />,
+    ).container;
+    fireEvent.click(within(side).getByRole('button', { name: 'Usage of notebook' }));
+    fireEvent.click(within(side).getByRole('button', { name: 'Usage of Porão' }));
+    const outOfFocus = within(side).queryByText('Neste projeto');
+    fireEvent.click(within(crowded).getByRole('button', { name: 'Other machines' }));
+    const others = within(crowded).queryByText('Neste projeto');
+    fireEvent.click(within(side).getByRole('button', { name: 'Usage of Fazenda' }));
+    fireEvent.click(within(crowded).getByRole('button', { name: 'Usage of Fazenda' }));
+    expect([outOfFocus, others]).toStrictEqual([null, null]);
+    expect(
+      within(side)
+        .getByRole('button', { name: 'Usage of Fazenda' })
+        .parentElement?.contains(within(side).getByText('Neste projeto')),
+    ).toBe(true);
+    expect(within(crowded).getAllByText('Neste projeto').length).toBe(1);
+  });
+
+  test('[MACHIN-BUS-U11] with only the local machine, what goes on in the project goes in the details of its frame', () => {
+    mainAnswering();
+    const { container } = render(
+      <MachinesComponent
+        machines={machinesOf([local], { local: calm })}
+        running={<p>Neste projeto</p>}
+      />,
+    );
+    const view = within(container);
+    expect(view.queryByText('Neste projeto')).toBe(null);
+    fireEvent.click(view.getByRole('button', { name: 'Machine usage' }));
+    expect(view.getByText('Neste projeto').tagName).toBe('P');
+  });
 });

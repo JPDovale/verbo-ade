@@ -360,16 +360,19 @@ function Frame({
           <Picker machines={machines} picking={picking} />
         </Layout>
       </Layout>
-      <StatusBarComponent machines={machines}>
-        <RunningComponent
-          chats={chats}
-          group={place.group}
-          onOpen={(context) => {
-            work();
-            desk.tiles.open(context);
-          }}
-        />
-      </StatusBarComponent>
+      <StatusBarComponent
+        machines={machines}
+        running={
+          <RunningComponent
+            chats={chats}
+            group={place.group}
+            onOpen={(context) => {
+              work();
+              desk.tiles.open(context);
+            }}
+          />
+        }
+      />
     </>
   );
 }

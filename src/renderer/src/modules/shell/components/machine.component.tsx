@@ -1,4 +1,4 @@
-import type { ReactElement } from 'react';
+import type { ReactElement, ReactNode } from 'react';
 import { Brand } from '../../../design-system/primitives/brand.primitive';
 import { Dot } from '../../../design-system/primitives/dot.primitive';
 import { Frame } from '../../../design-system/primitives/frame.primitive';
@@ -10,13 +10,13 @@ import { Text } from '../../../design-system/primitives/text.primitive';
 import type { MachineUsage, MachineVolume } from '../../../../../shared/schemas/machine.schema';
 import type {
   MachineAccount,
+  MachineJobKind,
   MachineJobs,
   RemoteState,
 } from '../../../../../shared/schemas/remote.schema';
 import { useText } from '../../language/hooks/use-text.hook';
 import { useSignal } from '../../machines/hooks/use-signal.hook';
 import type { Step } from '../hooks/use-fit.hook';
-import type { LimitKind } from '../hooks/use-occupancy.hook';
 import { useWording } from '../hooks/use-wording.hook';
 import { LimitComponent } from './limit.component';
 
@@ -50,10 +50,16 @@ const SHOWS: Readonly<
 
 type Shows = (typeof SHOWS)[Step];
 
-/** Os limites que o quadro de cada máquina mostra (a fila de comandos fica no item ao lado). */
-type JobKind = Exclude<LimitKind, 'commands'>;
+/** Os limites que o quadro de cada máquina mostra, nesta ordem. */
+const JOB_KINDS: readonly MachineJobKind[] = ['tests', 'sandboxes', 'commands'];
 
-const JOB_KINDS: readonly JobKind[] = ['tests', 'sandboxes'];
+/** Os limites lidos da máquina, na ordem do quadro (sem a leitura dos comandos, um servidor mais velho, sem eles). */
+function limitsOf(jobs: MachineJobs) {
+  return JOB_KINDS.flatMap((kind) => {
+    const limit = jobs[kind];
+    return limit === undefined ? [] : [{ kind, limit }];
+  });
+}
 
 /** Um uso na barra: o nome curto, o valor (na largura do mais largo) e a barrinha em pé, na cor do estado. */
 function Gauge({
@@ -169,14 +175,14 @@ function Gauges({
 }
 
 /**
- * Os testes e os sandboxes na barra: o ícone no tom de cada um e o em uso, do limite (sem limite, ou
- * sem os máximos, só o em uso).
+ * Os testes, os sandboxes e os comandos da fila na barra: o ícone no tom de cada um e o em uso, do
+ * limite (sem limite, ou sem os máximos, só o em uso).
  */
 function Jobs({ jobs, max }: { readonly jobs: MachineJobs; readonly max: boolean }): ReactElement {
   return (
     <>
-      {JOB_KINDS.map((kind) => (
-        <LimitComponent key={kind} kind={kind} limit={jobs[kind]} max={max} />
+      {limitsOf(jobs).map(({ kind, limit }) => (
+        <LimitComponent key={kind} kind={kind} limit={limit} max={max} />
       ))}
     </>
   );
@@ -252,12 +258,12 @@ function Rows({ usage }: { readonly usage: MachineUsage }): ReactElement {
   );
 }
 
-/** Os testes e os sandboxes nos detalhes, como a linha de cada limite: o uso, a barra e a fila. */
+/** Os testes, os sandboxes e os comandos da fila nos detalhes, como a linha de cada limite: o uso, a barra e a fila. */
 function JobLines({ jobs }: { readonly jobs: MachineJobs }): ReactElement {
   return (
     <>
-      {JOB_KINDS.map((kind) => (
-        <LimitComponent key={kind} kind={kind} limit={jobs[kind]} place="details" />
+      {limitsOf(jobs).map(({ kind, limit }) => (
+        <LimitComponent key={kind} kind={kind} limit={limit} place="details" />
       ))}
     </>
   );
@@ -322,18 +328,24 @@ function AccountLines({
   );
 }
 
-/** Os detalhes do que se sabe de uma máquina: o uso (com os discos), os limites e as contas. */
+/**
+ * Os detalhes do que se sabe de uma máquina: o uso (com os discos), os limites, o que anda no projeto
+ * escolhido (só na máquina em foco, quando quem chama dá) e as contas.
+ */
 function Body({
   usage,
   details,
+  running,
 }: {
   readonly usage: MachineUsage | null;
   readonly details: Details;
+  readonly running: ReactNode;
 }): ReactElement {
   return (
     <>
       {usage !== null && <Rows usage={usage} />}
       {details.jobs !== undefined && <JobLines jobs={details.jobs} />}
+      {running}
       {details.accounts !== undefined && details.accounts.length > 0 && (
         <AccountLines accounts={details.accounts} />
       )}
@@ -349,10 +361,12 @@ function Named({
   machine,
   usage,
   details,
+  running,
 }: {
   readonly machine: Metered;
   readonly usage: MachineUsage | null;
   readonly details: Details;
+  readonly running: ReactNode;
 }): ReactElement {
   const text = useWording();
   const signal = useSignal()(machine.state);
@@ -364,7 +378,7 @@ function Named({
           {machine.name}
         </Text>
       </Stack>
-      <Body details={details} usage={usage} />
+      <Body details={details} running={running} usage={usage} />
       {usage === null && (
         <Text size="small" tone="muted">
           {machine.state === 'connected' ? text.noReading : signal.label}
@@ -417,19 +431,25 @@ export interface MachineProps {
   readonly machine?: Metered | undefined;
   /** Só os detalhes, no quadro, sem o botão (uma máquina no popover das outras). */
   readonly bare?: boolean;
-  /** Os limites de testes e de sandboxes da máquina, com a ocupação (sem leitura, nada). */
+  /** Os limites de testes, de sandboxes e de comandos da máquina, com a ocupação (sem leitura, nada). */
   readonly jobs?: MachineJobs | undefined;
   /** As contas conectadas na máquina (sem leitura, nada). */
   readonly accounts?: readonly MachineAccount[] | undefined;
   /** O passo do encolhimento da barra: o que o quadro deixa de mostrar para caber. */
   readonly step?: Step;
+  /**
+   * O que anda no projeto escolhido (quem chama dá, só à máquina em foco): vai nos detalhes, depois
+   * dos limites (no quadro só com os detalhes, não).
+   */
+  readonly running?: ReactNode;
 }
 
 /**
  * O quadro de uma máquina na barra de status: a CPU, a memória (usada e total) e o disco mais cheio,
- * cada um com a barrinha em pé na cor do estado; os testes e os sandboxes, com o em uso e o limite;
- * e a marca de cada conta conectada. Passar o mouse abre os detalhes: o uso, cada disco, os limites
- * com quantos esperam e as contas, no estado de cada uma. Nada antes da primeira leitura. Com
+ * cada um com a barrinha em pé na cor do estado; os testes, os sandboxes e os comandos da fila, com o
+ * em uso e o limite; e a marca de cada conta conectada. Passar o mouse abre os detalhes: o uso, cada
+ * disco, os limites com quantos esperam, o que anda no projeto escolhido (`running`, na máquina em
+ * foco) e as contas, no estado de cada uma. Nada antes da primeira leitura. Com
  * máquinas remotas ligadas, um quadro por máquina, com o ponto da conexão e o nome (a em foco, em
  * destaque); sem conexão, os detalhes dizem o estado e o erro. Para caber, o quadro deixa, nesta
  * ordem, o nome, os máximos dos limites e o disco (`step`).
@@ -441,16 +461,16 @@ export function MachineComponent({
   jobs,
   accounts,
   step = 'full',
+  running,
 }: MachineProps): ReactElement | null {
   const text = useWording();
   const details: Details = { jobs, accounts };
   const shows = SHOWS[step];
   if (machine !== undefined) {
-    const named = <Named details={details} machine={machine} usage={usage} />;
     if (bare)
       return (
         <Frame focused={machine.focused} layout="panel">
-          {named}
+          <Named details={details} machine={machine} running={null} usage={usage} />
         </Frame>
       );
     return (
@@ -460,7 +480,7 @@ export function MachineComponent({
           width="wide"
           trigger={<Badge details={details} machine={machine} shows={shows} usage={usage} />}
         >
-          {named}
+          <Named details={details} machine={machine} running={running} usage={usage} />
         </Popover>
       </Frame>
     );
@@ -474,7 +494,7 @@ export function MachineComponent({
         width="wide"
       >
         <Text inline>{text.machine}</Text>
-        <Body details={details} usage={usage} />
+        <Body details={details} running={running} usage={usage} />
       </Popover>
     </Frame>
   );

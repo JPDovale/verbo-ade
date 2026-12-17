@@ -4,6 +4,7 @@ export const ptCatalog: Wording = {
   gallery: 'Agentes e salas',
   galleryOf: (name) => `Agentes e salas de ${name}`,
   testsOf: (name) => `Testes de ${name}`,
+  inThisProject: 'Neste projeto',
   noAgentsYet: 'Nenhum agente ainda.',
   noRoomsYet: 'Nenhuma sala ainda.',
   mcp: 'Servidores MCP',
