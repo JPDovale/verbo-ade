@@ -3,7 +3,6 @@ import type { AppTool, Chat } from '../../../../shared/schemas/chat.schema';
 import type { BackgroundCommand } from '../../../../shared/schemas/command.schema';
 import {
   autonomyOf,
-  settingOf,
   type HarnessDescriptor,
   type Runtime,
 } from '../../../../shared/schemas/harness.schema';
@@ -108,27 +107,11 @@ function listOf(commands: readonly BackgroundCommand[]): string {
 const FREE: readonly string[] = ['auto', 'full'];
 
 /**
- * O runtime tem exatamente as escolhas de um nível livre do harness (as que um runtime traduzido para
- * ele recebe): no Codex, sem aprovação no `workspace-write` é o `auto`, mesmo que a leitura do nível
- * o conte como `edits` (a entrada dele, sem condição, vem antes).
- */
-function chosen(harness: HarnessDescriptor, runtime: Runtime): boolean {
-  return harness.autonomy.some(
-    (entry) =>
-      FREE.includes(entry.level) &&
-      Object.entries(entry.settings).every(([key, value]) => {
-        const setting = harness.settings.find((one) => one.key === key);
-        return setting !== undefined && settingOf(runtime, setting) === value;
-      }),
-  );
-}
-
-/**
- * O chat roda shell sem perguntar: a autonomia dele é `auto` ou `full` no harness (ou ele tem as
- * escolhas de um desses níveis), e a ferramenta de shell do harness não está entre as que ele recusa.
+ * O chat roda shell sem perguntar: a autonomia dele é `auto` ou `full` no harness, e a ferramenta de
+ * shell do harness não está entre as que ele recusa.
  */
 function free(harness: HarnessDescriptor, runtime: Runtime): boolean {
-  if (!FREE.includes(autonomyOf(harness, runtime)) && !chosen(harness, runtime)) return false;
+  if (!FREE.includes(autonomyOf(harness, runtime))) return false;
   const denied = harness.rules === undefined ? undefined : runtime[harness.rules.deny];
   return !harness.shell.some((tool) => Array.isArray(denied) && denied.includes(tool));
 }
