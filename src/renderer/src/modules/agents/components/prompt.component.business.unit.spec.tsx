@@ -18,7 +18,7 @@ describe('PromptComponent', () => {
     expect(view.getByDisplayValue('# Revisora - bugs primeiro')).toBe(
       view.getByRole('textbox', { name: 'What this agent does' }),
     );
-    const box = view.getByRole('textbox').parentElement;
+    const box = view.getByRole('textbox').parentElement?.parentElement;
     expect(view.getByText('Opus 5.5').parentElement?.parentElement).toBe(box);
     expect(container.firstElementChild).toBe(box);
     expect(view.queryByRole('button')).toBeNull();

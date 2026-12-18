@@ -4,8 +4,8 @@ import { Meter } from '../../../design-system/primitives/meter.primitive';
 import { Spacer } from '../../../design-system/primitives/spacer.primitive';
 import { Stack } from '../../../design-system/primitives/stack.primitive';
 import { Text } from '../../../design-system/primitives/text.primitive';
+import type { MachineJob, MachineJobKind } from '../../../../../shared/schemas/remote.schema';
 import { CountComponent } from '../../projects/components/count.component';
-import type { Limit, LimitKind } from '../hooks/use-occupancy.hook';
 import { useWording } from '../hooks/use-wording.hook';
 
 /** O ícone de cada limite, o mesmo do item dele na barra. */
@@ -20,29 +20,30 @@ const ICON_TONES = { ok: 'positive', warning: 'accent', limited: 'danger' } as c
 /** Um em uso de dois dígitos: o mais largo que os números guardam (de 0 a 99, a mesma largura). */
 const TWO_DIGITS = 99;
 
-/** Compara o em uso com o limite: sem limite (ou sem contagem), sempre há vaga. */
-function toneOf({ limit, occupancy }: Limit): Tone {
-  if (limit === null || occupancy === null) return 'ok';
+/** Compara o em uso com o limite: sem limite (ou sem o limite lido, ou sem contagem), sempre há vaga. */
+function toneOf({ limit, occupancy }: MachineJob): Tone {
+  if (typeof limit !== 'number' || occupancy === null) return 'ok';
   if (occupancy.running > limit) return 'limited';
   return occupancy.running === limit ? 'warning' : 'ok';
 }
 
-/** O em uso no botão, do limite (sem limite, só o em uso). */
-function markOf(count: string, limit: number | null): string {
-  return limit === null ? count : `${count}/${String(limit)}`;
+/** O em uso no botão, do limite (sem limite, só o em uso; sem o limite lido, o traço no lugar dele). */
+function markOf(count: string, limit: number | null | undefined, unread: string): string {
+  if (limit === null) return count;
+  return `${count}/${limit === undefined ? unread : String(limit)}`;
 }
 
 /**
  * Um limite no botão: o ícone no tom dele e o em uso, do limite (sem limite, ou sem o máximo, só o
- * em uso), na largura de um em uso de dois dígitos.
+ * em uso; sem o limite lido, `1/–`), na largura de um em uso de dois dígitos.
  */
 function Mark({
   kind,
   limit,
   max,
 }: {
-  readonly kind: LimitKind;
-  readonly limit: Limit;
+  readonly kind: MachineJobKind;
+  readonly limit: MachineJob;
   readonly max: boolean;
 }): ReactElement {
   const text = useWording();
@@ -51,8 +52,8 @@ function Mark({
   return (
     <CountComponent
       mark={<Icon name={ICONS[kind]} size="tiny" tone={ICON_TONES[toneOf(limit)]} />}
-      value={markOf(count, shown)}
-      widest={markOf(String(TWO_DIGITS), shown)}
+      value={markOf(count, shown, text.unread)}
+      widest={markOf(String(TWO_DIGITS), shown, text.unread)}
     />
   );
 }
@@ -61,7 +62,13 @@ function Mark({
  * Um limite nos detalhes: o ícone, o nome e o uso (na largura de um em uso de dois dígitos); com
  * limite e contagem, a barra no mesmo tom do botão; e quantos esperam, se algum.
  */
-function Line({ kind, limit }: { readonly kind: LimitKind; readonly limit: Limit }): ReactElement {
+function Line({
+  kind,
+  limit,
+}: {
+  readonly kind: MachineJobKind;
+  readonly limit: MachineJob;
+}): ReactElement {
   const text = useWording();
   const tone = toneOf(limit);
   const { occupancy } = limit;
@@ -82,7 +89,7 @@ function Line({ kind, limit }: { readonly kind: LimitKind; readonly limit: Limit
           {text.limitUsage(limit)}
         </Text>
       </Stack>
-      {occupancy !== null && limit.limit !== null && (
+      {occupancy !== null && typeof limit.limit === 'number' && (
         <Meter tone={tone} used={Math.min(100, (occupancy.running / limit.limit) * 100)} />
       )}
       {occupancy !== null && occupancy.queued > 0 && (
@@ -95,8 +102,8 @@ function Line({ kind, limit }: { readonly kind: LimitKind; readonly limit: Limit
 }
 
 export interface LimitProps {
-  readonly kind: LimitKind;
-  readonly limit: Limit;
+  readonly kind: MachineJobKind;
+  readonly limit: MachineJob;
   /** Na barra (o ícone e o em uso, do limite) ou nos detalhes (a linha com o nome, o uso e a barra). */
   readonly place?: 'bar' | 'details';
   /** Na barra, com o máximo do limite (`1/2`); sem ele (um quadro encolhido), só o em uso. */

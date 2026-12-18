@@ -1,8 +1,8 @@
 import type { ReactElement, ReactNode } from 'react';
 
 const LAYOUTS = {
-  /** Na barra de status: numa linha, da altura de um botão dela. */
-  bar: 'flex shrink-0 items-center rounded-lg border',
+  /** Na barra de status: numa linha, da altura de um botão dela (com a borda: o botão cabe dentro). */
+  bar: 'flex h-7 shrink-0 items-center rounded-lg border',
   /** Num painel (os detalhes de uma máquina no popover das outras): o que tem, empilhado. */
   panel: 'flex flex-col gap-3 rounded-lg border p-2',
 } as const;

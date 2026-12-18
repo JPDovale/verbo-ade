@@ -48,8 +48,9 @@ export function Popover({
     setOpen(true);
   };
   return (
+    // Da altura de todo item da barra; dentro de um quadro, encolhe para a borda dele caber na mesma altura.
     <div
-      className="no-drag relative"
+      className="no-drag relative flex h-7 max-h-full"
       onPointerEnter={show}
       onPointerLeave={() => setOpen(false)}
       ref={root}
@@ -57,7 +58,7 @@ export function Popover({
       <button
         aria-expanded={open}
         aria-label={label}
-        className="flex h-6 items-center gap-1.5 rounded-md px-1.5 transition-colors hover:bg-line"
+        className="flex items-center gap-2 rounded-md px-2 transition-colors hover:bg-line"
         onClick={() => (open ? setOpen(false) : show())}
         onKeyDown={(event) => event.key === 'Escape' && setOpen(false)}
         type="button"

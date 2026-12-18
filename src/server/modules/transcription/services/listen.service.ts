@@ -25,9 +25,12 @@ function samplesOf(data: string): Result<Int16Array, AppError> {
  * Ouve a gravação no ar enquanto ela grava, para que parar só espere o último trecho: cada pedaço
  * que chega (já gravado no disco) entra no fim do trecho em aberto, e o trecho que passa de 25 s
  * fecha no ponto mais quieto, como no áudio inteiro, e vai ao modelo em segundo plano, um de cada
- * vez. Cada pedaço também mantém o modelo na memória. Uma gravação que não está no ar, ou sem o
- * modelo pronto, não é ouvida; um erro do modelo faz a transcrição ouvir tudo de novo, ao parar.
- * Devolve `true` quando o pedaço entrou no que se ouve.
+ * vez. Sem trecho fechado esperando nem com o modelo, o trecho em aberto inteiro vai como prévia,
+ * só para o texto provisório aparecer cedo: no máximo uma por vez, e os pedaços que chegam com ela no
+ * ar não pedem outra (quando ela volta, sai uma nova, se o trecho cresceu). Cada pedaço também mantém
+ * o modelo na memória. Uma gravação que não está no ar, ou sem o modelo pronto, não é ouvida; um erro
+ * do modelo num trecho fechado faz a transcrição ouvir tudo de novo, ao parar (um erro na prévia não:
+ * o texto final não depende dela). Devolve `true` quando o pedaço entrou no que se ouve.
  */
 export class ListenService {
   constructor(
@@ -79,10 +82,16 @@ export class ListenService {
     if (!loaded.ok) this.heard.invalidate(id);
   }
 
-  /** Manda ao modelo o próximo trecho fechado, se nenhum outro está com ele; quando volta, o seguinte. */
+  /**
+   * Manda ao modelo o próximo trecho fechado, se nenhum outro está com ele; quando volta, o seguinte.
+   * Sem nenhum para mandar, a prévia do trecho em aberto.
+   */
   private hear(id: string, files: SpeechFiles): void {
     const segment = this.heard.next(id);
-    if (segment === undefined) return;
+    if (segment === undefined) {
+      this.foresee(id, files);
+      return;
+    }
     const hearing = this.speech.transcribe(files, [segment], SAMPLE_RATE);
     this.heard.hear(id, hearing);
     background(
@@ -93,10 +102,33 @@ export class ListenService {
           return;
         }
         this.heard.keep(id, heard.value);
-        const still = this.files(id);
-        if (still.ok && still.value !== null) this.hear(id, still.value);
+        this.again(id);
       },
       () => this.heard.invalidate(id),
     );
+  }
+
+  /**
+   * Manda ao modelo o trecho em aberto inteiro, como prévia, quando ele pode ir (no máximo uma no ar);
+   * quando ela volta, o que vier depois. Uma prévia que falha não invalida o que se ouviu.
+   */
+  private foresee(id: string, files: SpeechFiles): void {
+    const tail = this.heard.tail(id);
+    if (tail === undefined) return;
+    background(
+      async () => {
+        const seen = await this.speech.transcribe(files, [tail], SAMPLE_RATE);
+        if (seen.ok) this.heard.preview(id, seen.value);
+        else this.heard.unseen(id);
+        this.again(id);
+      },
+      () => this.heard.unseen(id),
+    );
+  }
+
+  /** Com a gravação ainda no ar, manda ao modelo o que vier depois (um trecho fechado ou a prévia). */
+  private again(id: string): void {
+    const still = this.files(id);
+    if (still.ok && still.value !== null) this.hear(id, still.value);
   }
 }

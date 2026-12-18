@@ -23,6 +23,12 @@ const jobs: MachineJobs = {
   sandboxes: { limit: 2, occupancy: { running: 2, queued: 0 } },
 };
 
+/** Os mesmos limites com a fila de comandos: 1 de 4 em uso, com 2 na fila. */
+const queued: MachineJobs = {
+  ...jobs,
+  commands: { limit: 4, occupancy: { running: 1, queued: 2 } },
+};
+
 /** Uma conta de cada estado e a da hospedagem do código. */
 const accounts: readonly MachineAccount[] = [
   { kind: 'provider', id: 'codex-casa', provider: 'codex', label: 'Casa', status: null },
@@ -260,10 +266,10 @@ describe('MachineComponent', () => {
     ).container;
     const out = render(<MachineComponent jobs={jobs} machine={FORJA} usage={calm} />).container;
     expect(focused.firstElementChild?.className).toBe(
-      'flex shrink-0 items-center rounded-lg border border-line-strong bg-line',
+      'flex h-7 shrink-0 items-center rounded-lg border border-line-strong bg-line',
     );
     expect(out.firstElementChild?.className).toBe(
-      'flex shrink-0 items-center rounded-lg border border-line',
+      'flex h-7 shrink-0 items-center rounded-lg border border-line',
     );
     expect(
       [focused, out].map((frame) =>
@@ -355,7 +361,7 @@ describe('MachineComponent', () => {
       <MachineComponent accounts={accounts.slice(3)} jobs={jobs} usage={disked} />,
     );
     expect(container.firstElementChild?.className).toBe(
-      'flex shrink-0 items-center rounded-lg border border-line',
+      'flex h-7 shrink-0 items-center rounded-lg border border-line',
     );
     const button = within(container).getByRole('button', { name: 'Machine usage' });
     expect(button.textContent).toBe(
@@ -406,5 +412,144 @@ describe('MachineComponent', () => {
     );
     expect(view.queryByText('Login expirado: entre de novo', { selector: 'span' })).toBe(null);
     document.documentElement.lang = 'en';
+  });
+
+  test('[SHMCHC-BUS-U21] the frame shows the command queue as the other limits: in use, of the limit; without a limit only the in use; without the maxima only the in use', () => {
+    document.documentElement.lang = 'en';
+    const loose: MachineJobs = {
+      ...queued,
+      commands: { limit: null, occupancy: { running: 3, queued: 0 } },
+    };
+    const full = render(<MachineComponent jobs={queued} machine={FORJA} usage={calm} />);
+    const unlimited = render(<MachineComponent jobs={loose} machine={FORJA} usage={calm} />);
+    const countless = render(
+      <MachineComponent jobs={queued} machine={FORJA} step="countless" usage={calm} />,
+    );
+    const button = within(full.container).getByRole('button');
+    expect(button.textContent).toBe(
+      'ConnectedForja de bu…CPU100%25%RAM32.0/32.0 GB12.0/32.0 GB99/21/299/22/299/41/4',
+    );
+    expect(
+      Array.from(button.querySelectorAll('svg[data-icon]'), (icon) => [
+        icon.getAttribute('data-icon'),
+        icon.classList.item(icon.classList.length - 1),
+      ]),
+    ).toStrictEqual([
+      ['lab', 'text-positive'],
+      ['sandbox', 'text-accent'],
+      ['queued', 'text-positive'],
+    ]);
+    expect(within(unlimited.container).getByRole('button').textContent).toBe(
+      'ConnectedForja de bu…CPU100%25%RAM32.0/32.0 GB12.0/32.0 GB99/21/299/22/2993',
+    );
+    expect(within(countless.container).getByRole('button').textContent).toBe(
+      'ConnectedCPU100%25%RAM32.0/32.0 GB12.0/32.0 GB991992991',
+    );
+  });
+
+  test('[SHMCHC-BUS-U22] opened, the command queue is a line as the other limits: the use, the bar in its tone and how many wait', () => {
+    document.documentElement.lang = 'pt';
+    const { container } = render(<MachineComponent jobs={queued} usage={calm} />);
+    const view = within(container);
+    fireEvent.click(view.getByRole('button', { name: 'Uso da máquina' }));
+    expect(view.getByText('Comandos da fila').tagName).toBe('SPAN');
+    expect(view.getByText('1 de 4 em uso').tagName).toBe('SPAN');
+    expect(view.getByText('2 na fila').className).toBe('text-xs text-faint');
+    expect(
+      Array.from(container.querySelectorAll('svg[viewBox="0 0 100 4"] rect:last-child'), (bar) => [
+        bar.getAttribute('class'),
+        bar.getAttribute('width'),
+      ]),
+    ).toStrictEqual([
+      ['fill-positive', '25'],
+      ['fill-positive', '38'],
+      ['fill-positive', '50'],
+      ['fill-accent', '100'],
+      ['fill-positive', '25'],
+    ]);
+    document.documentElement.lang = 'en';
+  });
+
+  test('[SHMCHC-BUS-U23] limits from an older server, without the command queue, show the tests and the sandboxes with no error', () => {
+    document.documentElement.lang = 'en';
+    const { container } = render(<MachineComponent jobs={jobs} machine={FORJA} usage={calm} />);
+    const view = within(container);
+    const button = view.getByRole('button', { name: 'Usage of Forja de build' });
+    expect(
+      Array.from(button.querySelectorAll('svg[data-icon]'), (icon) =>
+        icon.getAttribute('data-icon'),
+      ),
+    ).toStrictEqual(['lab', 'sandbox']);
+    fireEvent.click(button);
+    expect([
+      view.getByText('Test runs').tagName,
+      view.getByText('Sandboxes up').tagName,
+      view.queryByText('Queued commands'),
+    ]).toStrictEqual(['SPAN', 'SPAN', null]);
+  });
+
+  test('[SHMCHC-BUS-U24] what goes on in the project shows in the details only when given, after the limits and before the accounts; the bare frame does not show it', () => {
+    document.documentElement.lang = 'en';
+    const running = <p>Neste projeto</p>;
+    const given = render(
+      <MachineComponent
+        accounts={accounts.slice(3)}
+        jobs={queued}
+        machine={{ ...FORJA, focused: true }}
+        running={running}
+        usage={calm}
+      />,
+    ).container;
+    const local = render(
+      <MachineComponent jobs={queued} running={running} usage={calm} />,
+    ).container;
+    const none = render(<MachineComponent jobs={queued} machine={FORJA} usage={calm} />).container;
+    const bare = render(
+      <MachineComponent bare jobs={queued} machine={FORJA} running={running} usage={calm} />,
+    ).container;
+    fireEvent.click(within(given).getByRole('button'));
+    fireEvent.click(within(local).getByRole('button'));
+    fireEvent.click(within(none).getByRole('button'));
+    const panel = within(given).getByText('Neste projeto').parentElement;
+    expect(Array.from(panel?.children ?? [], (part) => part.textContent)).toStrictEqual([
+      'ConnectedForja de build',
+      'CPU100%25%8 cores',
+      'Memory100%38%12.0/32.0 GB',
+      'Test runs99 of 2 in use1 of 2 in use3 queued',
+      'Sandboxes up99 of 2 in use2 of 2 in use',
+      'Queued commands99 of 4 in use1 of 4 in use2 queued',
+      'Neste projeto',
+      'AccountsanaConnectedConnected',
+    ]);
+    expect(within(local).getByText('Neste projeto').tagName).toBe('P');
+    expect([
+      within(none).queryByText('Neste projeto'),
+      within(bare).queryByText('Neste projeto'),
+    ]).toStrictEqual([null, null]);
+  });
+
+  test('[SHMCHC-BUS-U25] with the details opened by the pointer over the frame, a button of what goes on in the project is still pressed, without the details closing first', () => {
+    document.documentElement.lang = 'en';
+    const pressed: string[] = [];
+    const { container } = render(
+      <MachineComponent
+        jobs={queued}
+        machine={{ ...FORJA, focused: true }}
+        running={
+          <button onClick={() => pressed.push('tests')} type="button">
+            Tests
+          </button>
+        }
+        usage={calm}
+      />,
+    );
+    const view = within(container);
+    const root = view.getByRole('button', { name: 'Usage of Forja de build' }).parentElement;
+    fireEvent.pointerEnter(root ?? container);
+    const tests = view.getByRole('button', { name: 'Tests' });
+    fireEvent.pointerDown(tests);
+    fireEvent.click(tests);
+    expect(pressed).toStrictEqual(['tests']);
+    expect(view.getByRole('button', { name: 'Tests' }).textContent).toBe('Tests');
   });
 });

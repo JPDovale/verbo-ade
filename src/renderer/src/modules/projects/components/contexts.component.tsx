@@ -268,12 +268,8 @@ function Groups({
               active={active}
               divided={index > 0}
               label={machine.name}
-              mark={
-                <>
-                  <Dot {...signal(machine.state)} />
-                  {marked}
-                </>
-              }
+              mark={<Dot {...signal(machine.state)} />}
+              sign={marked}
             />
             {machine.id === machines.focused ? (
               own

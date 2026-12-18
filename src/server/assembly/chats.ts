@@ -37,6 +37,7 @@ import { DispatchService } from '../modules/chats/services/dispatch.service';
 import { DossierService } from '../modules/chats/services/dossier.service';
 import { FileService } from '../modules/chats/services/file.service';
 import { FollowService } from '../modules/chats/services/follow.service';
+import { GrantService } from '../modules/chats/services/grant.service';
 import { HandoffService } from '../modules/chats/services/handoff.service';
 import { HistoryService } from '../modules/chats/services/history.service';
 import { LeadService } from '../modules/chats/services/lead.service';
@@ -203,6 +204,7 @@ function toolsOf(
   const { guard, workplace, own } = needs.sandboxes;
   const { create, reach, rounds, tasks } = chat;
   const { scope, grants } = needs.approvals;
+  const { definitions } = needs.agents;
   return new ToolsService(
     new DelegateService(
       reach,
@@ -210,7 +212,7 @@ function toolsOf(
       rounds,
       tasks,
     ),
-    needs.tests.tools,
+    { tests: needs.tests.tools, background: needs.commands.background },
     new AidesService(
       new ContinueService(reach, transcripts, turns, new DispatchService(guard, rounds, tasks)),
       new SubagentsService(
@@ -219,7 +221,7 @@ function toolsOf(
         transcripts,
         turn.follow,
       ),
-      new ApprovalToolsService(turn.asks, scope, base.clock, grants),
+      new ApprovalToolsService(turn.asks, scope, new GrantService(base.clock, grants), definitions),
     ),
     bench,
   );
@@ -286,10 +288,10 @@ export function chats(base: Base, needs: ChatsNeeds): Assembled<Chats> {
       new ActivityHandler(new ActivityService(turns)),
       new SeenHandler(new SeenService(turns)),
       new StatusesHandler(new StatusesService(transcripts, turns)),
-      new ArchiveHandler(new ArchiveService(transcripts, turns, clock)),
+      new ArchiveHandler(new ArchiveService(transcripts, turns, clock, needs.commands.close)),
       new PullHandler(new PullService(transcripts, needs.sandboxes.own, needs.codeHost.pulls)),
       new SpecHandler(spec),
-      new RemoveHandler(new RemoveService(transcripts, links, turns)),
+      new RemoveHandler(new RemoveService(transcripts, links, turns, needs.commands.close)),
       new FileHandler(new FileService(transcripts)),
     ],
     jobs: chatsJobs(recover, chat.tasks),

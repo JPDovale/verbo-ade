@@ -155,9 +155,10 @@ export interface ComposerProps {
  * com `onSteer`, o de enviar continua ali e a mensagem entra no meio do turno, sem esperar ele
  * terminar.
  *
- * O ditado entra no cursor: enquanto grava, o texto já ouvido aparece ali, apagado (provisório), e a
- * caixa fica só leitura, sem enviar, até o texto final entrar no lugar dele (para revisar antes de
- * enviar). Cancelar, uma falha ou trocar de chat devolvem a caixa como estava.
+ * O ditado entra no cursor: enquanto grava, o texto já ouvido aparece ali, apagado (provisório; o
+ * resto da caixa mantém a cor), e a caixa fica só leitura, sem enviar, até o texto final entrar no
+ * lugar dele (para revisar antes de enviar). Cancelar, uma falha ou trocar de chat devolvem a caixa
+ * como estava. Uma mensagem cujo envio falha volta à frente da caixa, mesmo com um ditado no meio.
  */
 export function ComposerComponent({
   running,
@@ -186,8 +187,8 @@ export function ComposerComponent({
     const error = await deliver({ text, images });
     if (!error) return;
     setFailure(error.message);
-    // O que não entrou volta à caixa, para não se perder.
-    setText((current) => (current === '' ? text : current));
+    // O que não entrou volta à frente da caixa, para não se perder (mesmo com um ditado começado no meio).
+    dictation.restore(text);
     setImages((current) => (current.length === 0 ? images : current));
   };
   return (
@@ -206,7 +207,7 @@ export function ComposerComponent({
           onChange={setText}
           onSubmit={() => void submit()}
           placeholder={hint}
-          provisional={dictation.dictating}
+          provisional={dictation.heard}
           readOnly={dictation.dictating}
           value={text}
           variant="bare"

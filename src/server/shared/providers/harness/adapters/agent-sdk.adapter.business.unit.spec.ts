@@ -613,7 +613,7 @@ describe('AgentSdkAdapter.converse (session)', () => {
     await adapter(scripted().runner, query).converse(SUBSCRIPTION, turn, () => {});
     await adapter(scripted().runner, query).converse(SUBSCRIPTION, { ...turn, crew }, () => {});
     expect(params.map((one) => one.options?.disallowedTools)).toStrictEqual([
-      ['WebFetch', 'Agent', 'Task'],
+      ['WebFetch', 'Agent', 'Task', 'TaskStop'],
       ['WebFetch'],
     ]);
   });
@@ -714,5 +714,97 @@ describe('AgentSdkAdapter.converse (steer)', () => {
     expect(refused).toStrictEqual(
       fail({ code: 'turn-ending', message: 'O turno já estava terminando.' }),
     );
+  });
+});
+
+/** Um turno que roda sem perguntar, sem sala e sem fila de comandos. */
+const FREE_TURN: Turn = {
+  prompt: 'Suba o dev server',
+  images: [],
+  cwd: '/work',
+  runtime: {
+    provider: 'claude-code',
+    model: 'claude-opus-5-5',
+    effort: 'high',
+    permissionMode: 'bypassPermissions',
+    allowedTools: [],
+    disallowedTools: [],
+  },
+  session: undefined,
+  mcp: [],
+  onStop: () => {},
+  ask: () => Promise.resolve({ kind: 'permission', decision: 'deny' }),
+};
+
+/** A chamada do Bash com a entrada dada, como o hook a recebe. */
+function bashCall(toolInput: Record<string, unknown>): PreToolUseHookInput {
+  return {
+    hook_event_name: 'PreToolUse',
+    session_id: 's1',
+    transcript_path: '/t.jsonl',
+    cwd: '/work',
+    tool_name: 'Bash',
+    tool_input: toolInput,
+    tool_use_id: 'toolu_1',
+  };
+}
+
+/** O que o modelo ouve ao pedir um Bash em background. */
+const REFUSED_BACKGROUND = {
+  decision: 'block',
+  reason:
+    'O Bash em background está desligado no Verbo ADE: ele morreria com o turno. Para um comando que segue rodando (um dev server, um watcher, um build longo), use a ferramenta background_start do servidor verbo, e leia e pare com background_output e background_stop. Sem ela nesta conversa, rode o comando sem run_in_background.',
+};
+
+describe('AgentSdkAdapter (background)', () => {
+  test('[CLAUDE-BUS-U26] a Bash in the background is refused with the way of the Verbo ADE, even without the command queue; one in the foreground goes on', async () => {
+    const { query, params } = querying(STATUS, success('ok'));
+    await adapter(scripted().runner, query).converse(SUBSCRIPTION, FREE_TURN, () => {});
+    const pre = hookOf(params[0]?.options, 'PreToolUse');
+    expect([
+      await fire(pre, bashCall({ command: 'pnpm dev', run_in_background: true })),
+      await fire(pre, bashCall({ command: 'pnpm dev', run_in_background: false })),
+      await fire(pre, bashCall({ command: 'ls' })),
+      pre.matcher,
+    ]).toStrictEqual([REFUSED_BACKGROUND, { continue: true }, { continue: true }, 'Bash']);
+  });
+
+  test('[CLAUDE-BUS-U27] with the command queue, a Bash in the background is refused without taking a place in it', async () => {
+    const seen: string[] = [];
+    const commands = {
+      before: (command: { readonly command: string }) => {
+        seen.push(command.command);
+        return Promise.resolve();
+      },
+      after: () => {},
+    };
+    const { query, params } = querying(STATUS, success('ok'));
+    await adapter(scripted().runner, query).converse(
+      SUBSCRIPTION,
+      { ...FREE_TURN, commands },
+      () => {},
+    );
+    const pre = hookOf(params[0]?.options, 'PreToolUse');
+    expect(
+      await fire(pre, bashCall({ command: 'pnpm dev', run_in_background: true })),
+    ).toStrictEqual(REFUSED_BACKGROUND);
+    await fire(pre, bashCall({ command: 'pnpm test' }));
+    expect(seen).toStrictEqual(['pnpm test']);
+  });
+
+  test('[CLAUDE-BUS-U28] a room lead keeps the Agent of its crew, even in the background: only the Bash goes through the hook, and nothing of the Agent is refused', async () => {
+    const crew = [{ name: 'revisor', description: 'Revisa.', prompt: 'Revise.', model: 'sonnet' }];
+    const { query, params } = querying(STATUS, success('ok'));
+    await adapter(scripted().runner, query).converse(
+      SUBSCRIPTION,
+      { ...FREE_TURN, crew },
+      () => {},
+    );
+    const options = params[0]?.options;
+    expect([
+      options?.disallowedTools,
+      Object.keys(options?.hooks ?? {}),
+      options?.hooks?.PreToolUse?.map((matcher) => matcher.matcher),
+    ]).toStrictEqual([[], ['PreToolUse', 'PostToolUse', 'PostToolUseFailure'], ['Bash']]);
   });
 });

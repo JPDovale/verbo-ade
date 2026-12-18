@@ -63,7 +63,9 @@ function world(): {
 }
 
 function handler(w: ReturnType<typeof world>): RemoveHandler {
-  return new RemoveHandler(new RemoveService(w.transcripts, w.links, w.turns));
+  return new RemoveHandler(
+    new RemoveService(w.transcripts, w.links, w.turns, { execute: () => Promise.resolve(0) }),
+  );
 }
 
 describe('RemoveHandler', () => {
