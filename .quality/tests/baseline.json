@@ -14203,6 +14203,14 @@
     },
     "ROUTE-BUS-U07": {
       "spec": "src/main/modules/remotes/services/route.service.business.unit.spec.ts",
+      "assertions": 3
+    },
+    "ROUTE-BUS-U08": {
+      "spec": "src/main/modules/remotes/services/route.service.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "ROUTE-BUS-U09": {
+      "spec": "src/main/modules/remotes/services/route.service.business.unit.spec.ts",
       "assertions": 2
     },
     "ROW-BUS-U01": {

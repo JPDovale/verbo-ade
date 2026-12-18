@@ -1,3 +1,4 @@
+import { connectionsContract } from '../../../../shared/contracts/connections.contract';
 import { remotesContract } from '../../../../shared/contracts/remotes.contract';
 import { settingsContract } from '../../../../shared/contracts/settings.contract';
 import { transcriptionContract } from '../../../../shared/contracts/transcription.contract';
@@ -50,7 +51,18 @@ export class RouteService {
           message: `O servidor da máquina ${blocked} não está na versão desta interface.`,
         }),
       );
-    return this.fleet.call(null, channel, input);
+    return this.fleet.call(null, channel, this.marked(channel, input));
+  }
+
+  /**
+   * A entrada do login de uma conta, com `remote` quando a máquina em foco é outra: o navegador da
+   * pessoa não alcança o `localhost` de lá, e o login volta por dispositivo. As outras, intactas.
+   */
+  private marked(channel: string, input: unknown): unknown {
+    if (channel !== connectionsContract.login.channel) return input;
+    const focused = this.fleet.focused();
+    if (!focused.ok || focused.value === LOCAL_MACHINE) return input;
+    return typeof input === 'object' && input !== null ? { ...input, remote: true } : input;
   }
 
   /** O nome da máquina em foco quando a sincronização dela a bloqueia; `null` quando ela recebe trabalho. */
