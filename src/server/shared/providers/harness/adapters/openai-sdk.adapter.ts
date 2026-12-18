@@ -250,7 +250,6 @@ const DESCRIPTOR: HarnessDescriptor = {
     {
       level: 'edits',
       settings: { approvalPolicy: 'on-request', sandbox: 'workspace-write' },
-      match: {},
     },
     { level: 'auto', settings: { approvalPolicy: 'never', sandbox: 'workspace-write' } },
   ],

@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import { z } from 'zod';
 import type { CommandRunner, RunningCommand } from '../../../../../shared/kernel/command';
+import { autonomyOf, translate } from '../../../../../shared/kernel/harness';
 import { fail, ok } from '../../../../../shared/kernel/result';
 import {
   delegateCallSchema,
@@ -288,5 +289,36 @@ describe('codexPartsOf', () => {
       { part: 'mcp', tokens: 0 },
       { part: 'messages', tokens: 0 },
     ]);
+  });
+});
+
+describe('OpenaiSdkAdapter.descriptor', () => {
+  test('[CODEX-VAL-U07] each autonomy translated to Codex reads back as itself; the default runtime reads as ask, and never on read-only as plan', () => {
+    const { descriptor } = new OpenaiSdkAdapter({
+      baseEnv: {},
+      longWait: 86_400_000,
+      runner: appServer({}).runner,
+      codex: () => ({ startThread: () => ({ run: () => Promise.reject(new Error('nunca')) }) }),
+      binary: '/bin/codex',
+    });
+    const chat = { model: 'gpt-6.2-sol', effort: 'low' } as const;
+    const plan = translate(descriptor, { ...chat, autonomy: 'plan' });
+    const ask = translate(descriptor, { ...chat, autonomy: 'ask' });
+    const auto = translate(descriptor, { ...chat, autonomy: 'auto' });
+    const full = translate(descriptor, { ...chat, autonomy: 'full' });
+    expect(autonomyOf(descriptor, plan)).toBe('plan');
+    expect(autonomyOf(descriptor, ask)).toBe('ask');
+    expect(autonomyOf(descriptor, auto)).toBe('auto');
+    expect(autonomyOf(descriptor, full)).toBe('full');
+    const runtime = {
+      provider: 'codex',
+      model: 'gpt-6.2-sol',
+      approvalPolicy: 'on-request',
+      sandbox: 'workspace-write',
+    };
+    expect(autonomyOf(descriptor, runtime)).toBe('ask');
+    expect(
+      autonomyOf(descriptor, { ...runtime, approvalPolicy: 'never', sandbox: 'read-only' }),
+    ).toBe('plan');
   });
 });
