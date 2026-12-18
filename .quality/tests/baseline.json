@@ -5869,6 +5869,10 @@
       "spec": "src/server/modules/chats/services/delegate.service.business.unit.spec.ts",
       "assertions": 4
     },
+    "DELEGA-BUS-U08": {
+      "spec": "src/server/modules/chats/services/delegate.service.business.unit.spec.ts",
+      "assertions": 2
+    },
     "DESKS-BUS-U01": {
       "spec": "src/renderer/src/modules/agents/reducers/desks.reducer.business.unit.spec.ts",
       "assertions": 2
@@ -8116,6 +8120,10 @@
     "HANDOF-BUS-U11": {
       "spec": "src/server/modules/chats/services/handoff.service.business.unit.spec.ts",
       "assertions": 1
+    },
+    "HANDOF-BUS-U12": {
+      "spec": "src/server/modules/chats/services/handoff.service.business.unit.spec.ts",
+      "assertions": 4
     },
     "HEADER-BUS-U01": {
       "spec": "src/renderer/src/design-system/primitives/header.primitive.business.unit.spec.tsx",
@@ -14164,6 +14172,22 @@
     "SBWRKS-BUS-U03": {
       "spec": "src/server/modules/sandboxes/services/workplace.service.business.unit.spec.ts",
       "assertions": 2
+    },
+    "SBWRKS-BUS-U04": {
+      "spec": "src/server/modules/sandboxes/services/workplace.service.business.unit.spec.ts",
+      "assertions": 2
+    },
+    "SBWRKS-BUS-U05": {
+      "spec": "src/server/modules/sandboxes/services/workplace.service.business.unit.spec.ts",
+      "assertions": 2
+    },
+    "SBWRKS-BUS-U06": {
+      "spec": "src/server/modules/sandboxes/services/workplace.service.business.unit.spec.ts",
+      "assertions": 2
+    },
+    "SBWRKS-BUS-U07": {
+      "spec": "src/server/modules/sandboxes/services/workplace.service.business.unit.spec.ts",
+      "assertions": 4
     },
     "SBXS-BUS-U01": {
       "spec": "src/renderer/src/modules/projects/components/sandboxes.component.business.unit.spec.tsx",

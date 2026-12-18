@@ -245,8 +245,8 @@ describe('HandoffService', () => {
     expect(transcripts.list()).toStrictEqual({ ok: true, value: { chats: [], invalid: [] } });
   });
 
-  test('[HANDOF-BUS-U09] the person iterating in a worktree they created passes it to the agent, with no copy of its own', async () => {
-    const { handoff, transcripts, project, git, records } = world();
+  test('[HANDOF-BUS-U09] the person iterating in a worktree they created delegates a task that gets a new copy, not that one', async () => {
+    const { handoff, transcripts, project, copies, git, records } = world();
     records.put({
       id: 'busca-t1',
       project,
@@ -261,7 +261,7 @@ describe('HandoffService', () => {
       kind: 'task',
       chat: 'livre',
     });
-    const worktree = { path: '/sandboxes/busca-t1', branch: 'verbo/busca', from: 'main' };
+    const worktree = { path: join(copies, 'revise-t1'), branch: 'verbo/revise', from: 'main' };
     expect(await handoff.execute({ ...FREE, project }, DEV, 'Revise')).toStrictEqual({
       ok: true,
       value: { id: '2026-11-28-t1', worktree },
@@ -270,8 +270,10 @@ describe('HandoffService', () => {
       ok: true,
       value: { ...child('2026-11-28-t1', 'livre'), project, worktree },
     });
-    expect(git.worktrees).toStrictEqual([]);
-    expect(git.syncs).toStrictEqual([]);
+    expect(git.worktrees).toStrictEqual([
+      { path: worktree.path, checkout: { from: 'main', branch: 'verbo/revise' } },
+    ]);
+    expect(git.syncs).toStrictEqual([{ folder: project, base: 'main' }]);
   });
 
   test('[HANDOF-BUS-U10] an archived conversation of ours is refused before its copy is checked', async () => {
@@ -296,5 +298,31 @@ describe('HandoffService', () => {
       ok: true,
       value: { id: 'dev-1', worktree },
     });
+  });
+
+  test('[HANDOF-BUS-U12] the person working in a worktree delegates a task to a new copy, and a conversation of theirs continues in its own', async () => {
+    const { handoff, transcripts, project, copies, git } = world();
+    const person: Chat = {
+      ...FREE,
+      project,
+      worktree: { path: '/sandboxes/pessoa-t1', branch: 'verbo/pessoa', from: 'main' },
+    };
+    const fresh = { path: join(copies, 'revise-t1'), branch: 'verbo/revise', from: 'main' };
+    expect(await handoff.execute(person, DEV, 'Revise')).toStrictEqual({
+      ok: true,
+      value: { id: '2026-11-28-t1', worktree: fresh },
+    });
+    expect(git.worktrees).toStrictEqual([
+      { path: fresh.path, checkout: { from: 'main', branch: 'verbo/revise' } },
+    ]);
+    const worktree = { path: '/sandboxes/busca-t1', branch: 'verbo/busca', from: 'main' };
+    transcripts.save({ ...child('dev-1', 'livre'), project, worktree });
+    expect(await handoff.execute(person, DEV, 'Outra', 'dev-1')).toStrictEqual({
+      ok: true,
+      value: { id: 'dev-1', worktree },
+    });
+    expect(git.worktrees).toStrictEqual([
+      { path: fresh.path, checkout: { from: 'main', branch: 'verbo/revise' } },
+    ]);
   });
 });

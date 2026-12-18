@@ -11,10 +11,12 @@ export interface Workplace {
 }
 
 /**
- * Onde trabalha a tarefa que um chat delega: na cópia em que ele já trabalha (a dele, ou a worktree
- * que o chat da pessoa criou para iterar); a que a pessoa delega num projeto, numa cópia nova, com o
- * nome que ela dá à tarefa (sem ele, nada é criado e volta pedindo o nome); fora de um projeto, ou
- * de um agente sem cópia, em nenhuma.
+ * Onde trabalha a tarefa que um chat delega. A que o chat da pessoa delega num projeto ganha sempre
+ * uma cópia nova, saída da base do projeto, com o nome que ela dá à tarefa (sem ele, nada é criado e
+ * volta pedindo o nome), mesmo com o chat numa worktree (a que ele abriu, ou a que criou para
+ * iterar): cada delegação, uma cópia e uma branch. A que um agente da linha delega fica na cópia em
+ * que ele já trabalha (a dele, ou a que ele criou para iterar). Fora de um projeto, ou de um agente
+ * sem cópia, em nenhuma.
  */
 export class WorkplaceService {
   constructor(
@@ -23,12 +25,8 @@ export class WorkplaceService {
   ) {}
 
   async execute(chat: Chat, name?: string): Promise<Result<Workplace, AppError>> {
-    if (chat.worktree !== undefined) return ok({ worktree: chat.worktree, fresh: false });
-    const created = this.own.execute(chat.id);
-    if (!created.ok) return created;
-    if (created.value !== null) return ok({ worktree: created.value, fresh: false });
-    if (chat.parent !== undefined || chat.project === undefined)
-      return ok({ worktree: null, fresh: false });
+    if (chat.parent !== undefined) return this.inherited(chat);
+    if (chat.project === undefined) return ok({ worktree: null, fresh: false });
     const named = name?.trim() ?? '';
     if (named.length < 3)
       return fail({
@@ -38,5 +36,12 @@ export class WorkplaceService {
       });
     const copy = await this.assign.execute(chat.project, named, 'synchronized');
     return copy.ok ? ok({ worktree: copy.value, fresh: true }) : copy;
+  }
+
+  /** A cópia em que o agente da linha já trabalha: a dele, senão a que ele criou; ou nenhuma. */
+  private inherited(chat: Chat): Result<Workplace, AppError> {
+    if (chat.worktree !== undefined) return ok({ worktree: chat.worktree, fresh: false });
+    const created = this.own.execute(chat.id);
+    return created.ok ? ok({ worktree: created.value, fresh: false }) : created;
   }
 }
