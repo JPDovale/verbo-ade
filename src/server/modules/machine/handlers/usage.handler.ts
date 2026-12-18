@@ -7,13 +7,13 @@ import type { UsageService } from '../services/usage.service';
 
 type Operation = typeof machineContract.usage;
 
-/** `machine:usage`: o quanto a máquina gasta de CPU e de memória agora. */
+/** `machine:usage`: o quanto a máquina gasta de CPU, de memória e de GPU (quando tem) agora. */
 export class UsageHandler implements Handler {
   readonly contract = machineContract.usage;
 
   constructor(private readonly service: UsageService) {}
 
   handle(_input: InputOf<Operation>): Promise<Result<OutputOf<Operation>, AppError>> {
-    return Promise.resolve(this.service.execute());
+    return this.service.execute();
   }
 }
