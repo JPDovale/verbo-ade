@@ -26,11 +26,11 @@ describe('LimitService', () => {
     const transport = new RecordedMock();
     expect(
       new LimitService(limits, transport).execute({ tests: 2, sandboxes: null, commands: 5 }),
-    ).toStrictEqual({ ok: true, value: { tests: 2, sandboxes: null, commands: 5 } });
+    ).toStrictEqual({ ok: true, value: { tests: 2, sandboxes: null, commands: 5, background: 8 } });
     expect(transport.published).toStrictEqual([{ name: 'machine:changed', data: {} }]);
     expect(limits.read()).toStrictEqual({
       ok: true,
-      value: { tests: 2, sandboxes: null, commands: 5 },
+      value: { tests: 2, sandboxes: null, commands: 5, background: 8 },
     });
   });
 
@@ -44,5 +44,17 @@ describe('LimitService', () => {
       new LimitService(limits, transport).execute({ tests: 1, sandboxes: 1, commands: 1 }),
     ).toStrictEqual({ ok: false, error });
     expect(transport.published).toStrictEqual([]);
+  });
+
+  test('[MCLMTS-BUS-U03] without background (a client that does not know it) the one saved stays; changing it stops nothing that runs', () => {
+    const dir = folder();
+    const limits = new LimitsRepository(new FsAdapter(dir));
+    const service = new LimitService(limits, new RecordedMock());
+    service.execute({ tests: null, sandboxes: null, commands: null, background: 4 });
+    expect(service.execute({ tests: 1, sandboxes: null, commands: null })).toStrictEqual({
+      ok: true,
+      value: { tests: 1, sandboxes: null, commands: null, background: 4 },
+    });
+    expect(limits.limit('background')).toBe(4);
   });
 });

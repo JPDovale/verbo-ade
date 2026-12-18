@@ -6,6 +6,8 @@ export interface Wording {
   readonly galleryOf: (name: string) => string;
   /** O botão dos testes no cabeçalho de um projeto. */
   readonly testsOf: (name: string) => string;
+  /** O título do que anda no projeto escolhido, nos detalhes da máquina em foco. */
+  readonly inThisProject: string;
   readonly noAgentsYet: string;
   readonly noRoomsYet: string;
   readonly mcp: string;
@@ -61,6 +63,10 @@ export interface Wording {
   readonly chooseTools: string;
   /** Abre o formulário de um eval novo. */
   readonly newEval: string;
+  /** A opção de o agente pedir aprovações à pessoa também como tarefa delegada num projeto. */
+  readonly approval: string;
+  readonly approvalLabel: string;
+  readonly approvalHint: string;
   /** O nome de uma aba pelo que ela mostra, quando o que ela mostra não tem nome próprio. */
   readonly tabNames: Readonly<
     Record<
@@ -82,6 +88,7 @@ export const enCatalog: Wording = {
   gallery: 'Agents and rooms',
   galleryOf: (name) => `Agents and rooms of ${name}`,
   testsOf: (name) => `Tests of ${name}`,
+  inThisProject: 'In this project',
   noAgentsYet: 'No agents yet.',
   noRoomsYet: 'No rooms yet.',
   mcp: 'MCP servers',
@@ -125,6 +132,10 @@ export const enCatalog: Wording = {
   rulesShort: { ask: 'Mode', allow: 'Allowed', deny: 'Blocked' },
   chooseTools: 'Choose the tools',
   newEval: 'New eval',
+  approval: 'Approval from the person',
+  approvalLabel: 'Ask for approval also as a delegated task',
+  approvalHint:
+    'In a delegated task, the agent asks the person to approve items from an eval. Subagents never ask.',
   tabNames: {
     chat: 'Chat',
     sandbox: 'Sandbox',

@@ -34,6 +34,9 @@ function existing(codename: string, slug: string): Agent {
 
 const NOBODY: readonly Agent[] = [];
 
+/** Vega, com o rosto que o rascunho devolve igual. */
+const VEGA: Agent = { ...existing('Vega', 'vega'), avatar: { icon: 'eye', color: 'cyan' } };
+
 /** O servidor responde os harnesses como os adapters se declaram. */
 beforeEach(() => {
   window.verbo = bridgeOf(verboContracts, ScriptedMock.answering());
@@ -58,6 +61,7 @@ describe('useDraft', () => {
       model: 'claude-opus-5-5',
       effort: 'high',
       mcp: [],
+      requestApproval: false,
     });
     expect(result.current.efforts).toStrictEqual(['low', 'medium', 'high', 'xhigh', 'max']);
     expect(result.current.models.map((model) => model.id)).toStrictEqual([
@@ -180,6 +184,7 @@ describe('useDraft', () => {
       model: 'claude-opus-5-5',
       effort: 'high',
       mcp: [],
+      requestApproval: false,
     });
   });
 
@@ -302,6 +307,7 @@ describe('useDraft', () => {
       model: 'claude-sonnet-5-5',
       effort: 'xhigh',
       mcp: [{ server: 'github', tools: ['list'] }],
+      requestApproval: false,
     });
     expect(result.current.pristine).toBe(true);
     expect(result.current.agent).toStrictEqual(agent);
@@ -330,5 +336,37 @@ describe('useDraft', () => {
     expect(result.current.agent?.runtime).toStrictEqual(agent.runtime);
     act(() => result.current.chooseModel('claude-haiku-5-5'));
     expect(result.current.agent?.runtime.model).toBe('claude-haiku-5-5');
+  });
+
+  test('[USEDRA-BUS-U17] editing an agent that asks for approvals as a delegated task starts with the option on, and keeps it', async () => {
+    const agent: Agent = { ...VEGA, requestApproval: true };
+    const { result } = await settled(renderHook(() => useDraft([agent], FIRST, undefined, agent)));
+    expect(result.current.draft.requestApproval).toBe(true);
+    expect(result.current.agent).toStrictEqual(agent);
+  });
+
+  test('[USEDRA-BUS-U18] turning the option off takes the key out of the saved agent, and turning it on writes it', async () => {
+    const agent: Agent = { ...VEGA, requestApproval: true };
+    const { result } = await settled(renderHook(() => useDraft([agent], FIRST, undefined, agent)));
+    act(() => result.current.change({ requestApproval: false }));
+    expect(result.current.draft.requestApproval).toBe(false);
+    expect(result.current.agent).toStrictEqual(VEGA);
+    act(() => result.current.change({ requestApproval: true }));
+    expect(result.current.agent).toStrictEqual(agent);
+  });
+
+  test('[USEDRA-BUS-U19] a new draft starts with the option off, and the agent goes without the key', async () => {
+    const { result } = await settled(renderHook(() => useDraft([], LAST)));
+    expect(result.current.draft.requestApproval).toBe(false);
+    act(() => result.current.change({ name: 'Zubi' }));
+    expect(result.current.agent).toStrictEqual({
+      slug: 'zubeneschamali',
+      name: 'Zubi',
+      description: '',
+      codename: 'Zubeneschamali',
+      avatar: { icon: 'zap', color: 'rose' },
+      runtime: claude,
+      systemPrompt: '',
+    });
   });
 });

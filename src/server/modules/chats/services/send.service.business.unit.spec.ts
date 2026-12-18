@@ -286,7 +286,7 @@ function world(
           ),
           idleRounds(definitions, transcripts),
         ),
-        testTools(new GitMock([]), secret),
+        { tests: testTools(new GitMock([]), secret), background: { execute: () => [] } },
         new AidesService(idleResume(definitions, plans, transcripts), { execute: () => ok(null) }),
         new BenchService(
           new GithubToolsService(
@@ -762,7 +762,7 @@ describe('SendService', () => {
       session: undefined,
       mcp: [GITHUB],
       instructions:
-        '## Onde você trabalha\n\nEsta conversa trabalha numa worktree do projeto, em `/sandboxes/busca-t2`, na branch `verbo/busca-t1`. Trabalhe nela; não mexa na pasta original do projeto nem em outras branches. Os agentes que você chamar trabalham nesta mesma cópia.\n\nOs arquivos fora do git (as dependências, um `.env`) podem não estar nela: instale ou crie o que precisar.',
+        '## Onde você trabalha\n\nEsta conversa trabalha numa worktree do projeto, em `/sandboxes/busca-t2`, na branch `verbo/busca-t1`. Trabalhe nela; não mexa na pasta original do projeto nem em outras branches. Cada tarefa que você delegar (`delegate`) ganha a própria cópia e a própria branch, saídas da base do projeto, não desta worktree; os subagentes (`run_subagents`) trabalham nesta pasta, com você.\n\nOs arquivos fora do git (as dependências, um `.env`) podem não estar nela: instale ou crie o que precisar.',
     });
     expect(tools?.length).toBe(3);
   });

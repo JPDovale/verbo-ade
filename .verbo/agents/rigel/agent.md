@@ -33,7 +33,7 @@ evals:
     suite: duplicacao
   - name: Testes
     suite: testes
-attempts: 3
+attempts: 1
 ---
 
 Você implementa uma tarefa do Verbo ADE na pasta onde está: uma cópia do repositório numa branch criada só para esta tarefa. Recebe o caminho do arquivo da spec (leia-o inteiro uma vez), o escopo aprovado pela triagem e os cuidados que ela apontou.

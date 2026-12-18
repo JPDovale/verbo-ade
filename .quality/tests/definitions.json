@@ -1572,7 +1572,8 @@
       "categories": {
         "business": true,
         "validation": false,
-        "contract": false
+        "contract": false,
+        "browser": true
       },
       "level": "unit"
     },
@@ -1677,6 +1678,15 @@
     },
     "src/renderer/src/modules/agents/components/agent-window.component.tsx": {
       "code": "AGWIND",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/renderer/src/modules/agents/components/approval.component.tsx": {
+      "code": "APPROV",
       "categories": {
         "business": true,
         "validation": false,
@@ -2170,6 +2180,15 @@
       },
       "level": "unit"
     },
+    "src/renderer/src/modules/chats/components/background.component.tsx": {
+      "code": "BACK4",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
     "src/renderer/src/modules/chats/components/bench.component.tsx": {
       "code": "BENC0",
       "categories": {
@@ -2424,6 +2443,15 @@
     },
     "src/renderer/src/modules/chats/hooks/use-answers.hook.ts": {
       "code": "CHANSK",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/renderer/src/modules/chats/hooks/use-background.hook.ts": {
+      "code": "USEBAC",
       "categories": {
         "business": true,
         "validation": false,
@@ -3727,15 +3755,6 @@
       },
       "level": "unit"
     },
-    "src/renderer/src/modules/shell/components/limits.component.tsx": {
-      "code": "LIMITS",
-      "categories": {
-        "business": true,
-        "validation": false,
-        "contract": false
-      },
-      "level": "unit"
-    },
     "src/renderer/src/modules/shell/components/machine.component.tsx": {
       "code": "SHMCHC",
       "categories": {
@@ -3792,15 +3811,6 @@
     },
     "src/renderer/src/modules/shell/hooks/use-machine.hook.ts": {
       "code": "SHMCHH",
-      "categories": {
-        "business": true,
-        "validation": false,
-        "contract": false
-      },
-      "level": "unit"
-    },
-    "src/renderer/src/modules/shell/hooks/use-occupancy.hook.ts": {
-      "code": "USEOCC",
       "categories": {
         "business": true,
         "validation": false,
@@ -4664,6 +4674,15 @@
       },
       "level": "unit"
     },
+    "src/server/modules/chats/services/grant.service.ts": {
+      "code": "GRANT",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
     "src/server/modules/chats/services/handoff.service.ts": {
       "code": "HANDOF",
       "categories": {
@@ -5132,6 +5151,24 @@
       },
       "level": "unit"
     },
+    "src/server/modules/commands/handlers/background.handler.ts": {
+      "code": "BACK0",
+      "categories": {
+        "business": true,
+        "validation": true,
+        "contract": true
+      },
+      "level": "unit"
+    },
+    "src/server/modules/commands/handlers/halt.handler.ts": {
+      "code": "HALT0",
+      "categories": {
+        "business": true,
+        "validation": true,
+        "contract": true
+      },
+      "level": "unit"
+    },
     "src/server/modules/commands/handlers/occupancy.handler.ts": {
       "code": "OCCUPA",
       "categories": {
@@ -5168,6 +5205,15 @@
       },
       "level": "unit"
     },
+    "src/server/modules/commands/repositories/background.repository.ts": {
+      "code": "BACK1",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
     "src/server/modules/commands/repositories/lanes.repository.ts": {
       "code": "CMLANR",
       "categories": {
@@ -5186,6 +5232,33 @@
       },
       "level": "unit"
     },
+    "src/server/modules/commands/services/background-tools.service.ts": {
+      "code": "BACK2",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/server/modules/commands/services/background.service.ts": {
+      "code": "BACK3",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/server/modules/commands/services/close.service.ts": {
+      "code": "CLOS1",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
     "src/server/modules/commands/services/gate.service.ts": {
       "code": "CMGATS",
       "categories": {
@@ -5195,8 +5268,26 @@
       },
       "level": "unit"
     },
+    "src/server/modules/commands/services/halt.service.ts": {
+      "code": "HALT1",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
     "src/server/modules/commands/services/occupancy.service.ts": {
       "code": "OCCU0",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/server/modules/commands/services/output.service.ts": {
+      "code": "OUTP0",
       "categories": {
         "business": true,
         "validation": false,
@@ -5215,6 +5306,15 @@
     },
     "src/server/modules/commands/services/settings.service.ts": {
       "code": "CMSETS",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/server/modules/commands/services/start.service.ts": {
+      "code": "STAR1",
       "categories": {
         "business": true,
         "validation": false,

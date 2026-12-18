@@ -5,10 +5,23 @@ As tarefas do Verbo ADE moram nas issues do repositório, sem um sistema à part
 ## O formato de uma issue
 
 - **Título**: `Area — What to do`, como `Sandboxes — Show why the setup failed`.
-- **Texto**: as seções dos formulários (`.github/ISSUE_TEMPLATE/`), nesta ordem: `Where` (a tela, o módulo ou os arquivos), `Problem` num bug ou `What changes` nos outros tipos, `Done when` (o que dá para conferir quando estiver pronto) e, se houver, `Origin` (a issue, o pull request ou a tarefa de onde veio).
+- **Texto**: as seções dos formulários (`.github/ISSUE_TEMPLATE/`), nesta ordem: `Where` (a tela ou a parte do app), `Problem` num bug ou `What changes` nos outros tipos, `Done when` (o que dá para conferir quando estiver pronto) e, se houver, `Origin` (a issue, o pull request ou a tarefa de onde veio).
 - **Labels**: um tipo, uma prioridade e ao menos uma área.
 
-Pelo site, os formulários já pedem as seções e põem o tipo; a prioridade e as áreas vêm de quem faz a triagem. Pelos agentes, a ferramenta `create_issue` monta o mesmo texto e põe todos os labels.
+### Curta: uma tarefa, não uma spec
+
+O resumo desta regra está no `AGENTS.md` da raiz (o `CLAUDE.md` o importa), que entra em toda chamada dos agentes; mudou aqui, mude lá.
+
+A issue é um item da lista de tarefas: diz **o que** precisa ser feito, não **como**. Quem planeja é a linha de agentes do repositório (a triagem e o especificador leem o código e escrevem a spec); a issue que já chega planejada envelhece com o código e amarra a spec a uma solução que ninguém conferiu.
+
+- **Cada seção em uma ou duas frases**, ou em poucos itens curtos. A issue inteira se lê em meio minuto.
+- **`Where`**: a tela ou a parte do app, nas palavras de quem usa (“the status bar”, “the composer”, “remote machines”).
+- **`Problem` / `What changes`**: o que está errado (e, num bug, o caminho curto para ver) ou o que deve passar a acontecer.
+- **`Done when`**: o que se confere de fora, no app ou no comportamento.
+- **Não cite arquivos, linhas, funções, classes nem trechos de código**, nem proponha a correção (“fix idea”), a estrutura ou os testes. Só em casos raros, quando o lugar não se diz de outro jeito (um arquivo de configuração, um script, uma spec que falha), cite o arquivo, sem linha.
+- **Uma decisão que já foi tomada** pela pessoa entra numa frase (“Decided: queue over the limit, nothing is refused”); o resto fica para a spec.
+
+Pelo site, os formulários já pedem as seções e põem o tipo; a prioridade e as áreas vêm de quem faz a triagem. Pelos agentes, a ferramenta `create_issue` monta o mesmo texto e põe todos os labels, e a descrição dela repete a regra acima.
 
 ## Os labels
 

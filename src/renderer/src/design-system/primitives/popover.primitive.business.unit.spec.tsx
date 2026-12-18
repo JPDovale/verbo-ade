@@ -67,4 +67,17 @@ describe('Popover', () => {
       'flex w-80 flex-col gap-3 rounded-xl border border-line bg-canvas p-3',
     );
   });
+
+  test('[POPOVR-BUS-U05] the button is as tall as every item of the bar (inside a frame, the frame border fits in the same height), with the same room around and between what it shows', () => {
+    const { container } = render(
+      <Popover label="Uso de Casa" trigger={<span>C</span>}>
+        <span>detalhes</span>
+      </Popover>,
+    );
+    const button = within(container).getByRole('button', { name: 'Uso de Casa' });
+    expect(button.className).toBe(
+      'flex items-center gap-2 rounded-md px-2 transition-colors hover:bg-line',
+    );
+    expect(button.parentElement?.className).toBe('no-drag relative flex h-7 max-h-full');
+  });
 });

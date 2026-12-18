@@ -394,7 +394,12 @@ function toolbox(place: Place, turns: TurnsRepository): ToolsService {
     new ChatFollowService(turns, new ChatStopService(turns)),
   );
   const aides = new AidesService(resume, subagents);
-  return new ToolsService(delegate, testTools(folder()), aides, bench());
+  return new ToolsService(
+    delegate,
+    { tests: testTools(folder()), background: { execute: () => [] } },
+    aides,
+    bench(),
+  );
 }
 
 /** O envio das mensagens como no servidor, com o Claude Code dado e sem segredo nenhum. */

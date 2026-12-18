@@ -162,7 +162,7 @@ function machineHandlers(
   const tunnel = new AbsentTunnelAdapter();
   const announce = new AnnounceService(pages);
   const timer = new TimeoutAdapter();
-  const details = new DetailsService(fleet, timer);
+  const details = new DetailsService(fleet);
   const recheck = new RecheckService(fleet, details);
   const marks = new MarksService(fleet, pages, new TimeoutAdapter());
   fleet.listen((machine, channel) => {

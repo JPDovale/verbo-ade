@@ -80,11 +80,15 @@ const createInput = z.object({
   type: z.enum(TYPES).describe('feature (algo novo), bug (algo quebrado) ou improvement.'),
   priority: z.enum(PRIORITIES).describe('urgent, medium ou low.'),
   areas: areas.min(1),
-  where: text.describe('Em inglês: a tela, o módulo ou os arquivos.'),
-  change: text.describe(
-    'Em inglês: num bug, o problema (o que acontece e como reproduzir); senão, o que muda.',
+  where: text.describe(
+    'Em inglês, em poucas palavras: a tela ou a parte do app (sem arquivos nem código).',
   ),
-  done: text.describe('Em inglês: o que dá para conferir quando estiver pronto.'),
+  change: text.describe(
+    'Em inglês, em uma ou duas frases: num bug, o que está errado e o caminho curto para ver; senão, o que deve passar a acontecer. O quê, não o como: sem arquivos, código nem ideia de correção.',
+  ),
+  done: text.describe(
+    'Em inglês, em poucas linhas curtas: o que se confere de fora quando estiver pronto.',
+  ),
   origin: text
     .optional()
     .describe('Em inglês: a issue, o pull request ou a tarefa de onde veio (opcional).'),
@@ -217,7 +221,7 @@ export class IssueToolsService {
     return [
       {
         name: 'create_issue',
-        description: `Abre uma issue ${as}, no formato do repositório: o título em inglês ("Area — What to do"), as seções Where, Problem (num bug) ou What changes, Done when e Origin, em inglês, e os labels type:, priority: e area: (os que faltam são criados). A issue não entra na fila dos agentes: agent: ready só a pessoa põe. Procure antes, com a ferramenta de leitura, se uma issue já cobre o assunto.`,
+        description: `Abre uma issue ${as}, no formato do repositório: o título em inglês ("Area — What to do"), as seções Where, Problem (num bug) ou What changes, Done when e Origin, em inglês, e os labels type:, priority: e area: (os que faltam são criados). A issue não entra na fila dos agentes: agent: ready só a pessoa põe. A issue é um item da lista de tarefas, não uma spec: curta, cada seção em uma ou duas frases, dizendo o que fazer e não como; sem arquivos, linhas ou código (só em casos raros, quando o lugar não se diz de outro jeito), porque quem planeja é a linha de agentes (docs/tarefas.md). Procure antes, com a ferramenta de leitura, se uma issue já cobre o assunto.`,
         input: createInput,
         start: async (given) => {
           if (askedReady.safeParse(given).success) return READY_REFUSED;

@@ -14,11 +14,12 @@ export interface Child {
 
 /**
  * O chat que recebe uma tarefa de um agente: um novo, com o chat que delegou anotado, ou (com
- * `conversation`) um que esse chat já abriu com ele, na cópia de trabalho que o `WorkplacePort`
- * dá: a de quem delega (a dele, ou a worktree que o chat da pessoa criou para iterar), ou uma nova só
- * da tarefa que a pessoa delega num projeto (sem o nome dela, nada é criado e a delegação volta
- * pedindo o nome). Sem a cópia, ou com ela fora da branch da tarefa, o agente não recebe a tarefa e
- * nenhum chat fica para trás.
+ * `conversation`) um que esse chat já abriu com ele, que continua na cópia dele. O chat novo fica na
+ * cópia de trabalho que o `WorkplacePort` dá: a tarefa que a pessoa delega num projeto ganha sempre
+ * uma nova, só dela, mesmo com o chat da pessoa numa worktree (sem o nome da tarefa, nada é criado e
+ * a delegação volta pedindo o nome); a que um agente da linha delega fica na cópia de quem delega.
+ * Sem a cópia, ou com ela fora da branch da tarefa, o agente não recebe a tarefa e nenhum chat fica
+ * para trás.
  */
 export class HandoffService {
   constructor(

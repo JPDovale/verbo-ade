@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { slugSchema } from './agent.schema';
 import { waitsForSchema } from './machine.schema';
 
 /**
@@ -37,6 +38,26 @@ export const commandLaneSchema = z.strictObject({
 });
 
 export type CommandLane = z.infer<typeof commandLaneSchema>;
+
+/**
+ * Um comando que um agente deixou rodando em background (fora da fila de comandos), nesta vida do
+ * servidor: o chat que o iniciou, o texto, a pasta, quando começou e como está. Terminou sozinho:
+ * `exited`, com o código (`null`: morto por um sinal de fora). Parado pela ferramenta ou pela
+ * pessoa: `stopped`, com quem parou.
+ */
+export const backgroundCommandSchema = z.strictObject({
+  id: z.string().min(1),
+  chat: slugSchema,
+  command: z.string().min(1),
+  cwd: z.string().min(1),
+  startedAt: z.string().min(1),
+  status: z.enum(['running', 'exited', 'stopped']),
+  code: z.number().int().nullable(),
+  endedAt: z.string().min(1).optional(),
+  stoppedBy: z.enum(['agent', 'person']).optional(),
+});
+
+export type BackgroundCommand = z.infer<typeof backgroundCommandSchema>;
 
 /** Um comando de shell que o agente vai rodar: o id da chamada (o que o harness dá), o texto e a pasta. */
 interface ShellCommand {

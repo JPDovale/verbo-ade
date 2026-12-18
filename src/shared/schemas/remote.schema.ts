@@ -87,19 +87,33 @@ const remoteStateSchema = z.enum([
 
 export type RemoteState = z.infer<typeof remoteStateSchema>;
 
-/** Um limite da máquina: o número (`null`, sem limite) e a ocupação dele (`null`, sem leitura). */
+/**
+ * Um limite da máquina: o número (`null`, sem limite; sem o campo, não lido: a leitura falhou, ainda
+ * não chegou ou o servidor de lá, mais velho, não tem `machine:limits`) e a ocupação dele (`null`,
+ * sem leitura).
+ */
 const machineJobSchema = z.strictObject({
-  limit: z.number().int().positive().nullable(),
+  limit: z.number().int().positive().nullable().optional(),
   occupancy: machineOccupancySchema.nullable(),
 });
 
-/** Os limites de testes e de sandboxes de uma máquina, com a ocupação de cada um, somando os projetos. */
+export type MachineJob = z.infer<typeof machineJobSchema>;
+
+/**
+ * Os limites de testes, de sandboxes e de comandos da fila de uma máquina, com a ocupação de cada um,
+ * somando os projetos. Os comandos só vêm quando a ocupação deles foi lida (um servidor mais velho,
+ * sem a operação, não os diz).
+ */
 const machineJobsSchema = z.strictObject({
   tests: machineJobSchema,
   sandboxes: machineJobSchema,
+  commands: machineJobSchema.optional(),
 });
 
 export type MachineJobs = z.infer<typeof machineJobsSchema>;
+
+/** Os três limites da máquina: as execuções de testes, os sandboxes no ar e os comandos da fila. */
+export type MachineJobKind = keyof MachineJobs;
 
 /**
  * Uma conta conectada numa máquina: a de um provedor de agentes (com o status do login: `null`
@@ -182,7 +196,7 @@ export const machineViewSchema = z.strictObject({
   usage: machineUsageSchema.nullable(),
   focused: z.boolean(),
   sync: machineSyncSchema.optional(),
-  /** Os limites de testes e de sandboxes, com a ocupação (sem leitura, ou desconectada, não vem). */
+  /** Os limites de testes, de sandboxes e de comandos, com a ocupação (sem leitura, ou desconectada, não vem). */
   jobs: machineJobsSchema.optional(),
   /** As contas conectadas nela (sem leitura, ou desconectada, não vem). */
   accounts: z.array(machineAccountSchema).optional(),

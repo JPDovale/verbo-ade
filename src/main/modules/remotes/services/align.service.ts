@@ -47,6 +47,31 @@ const SHOWN: Readonly<Record<Upgrade['phase'], SyncState>> = {
   failed: 'failed',
 };
 
+/** A ordem das fases: a sincronização no servidor só anda para a frente. */
+const ORDER: Readonly<Record<Upgrade['phase'], number>> = {
+  downloading: 0,
+  verifying: 1,
+  installing: 2,
+  ready: 3,
+  failed: 4,
+};
+
+/** A fase já mostrada de uma remota, com como ela apareceu na lista de máquinas. */
+interface Shown {
+  readonly upgrade: Upgrade;
+  readonly sync: MachineSync;
+}
+
+/**
+ * A fase vem antes da mostrada (ou, baixando as duas, com menos bytes): uma resposta do
+ * `host:upgrade` ou um aviso que chegou atrasado.
+ */
+function behind(upgrade: Upgrade, shown: Upgrade): boolean {
+  const step = ORDER[upgrade.phase] - ORDER[shown.phase];
+  if (step !== 0) return step < 0;
+  return upgrade.phase === 'downloading' && (upgrade.received ?? 0) < (shown.received ?? 0);
+}
+
 /** O que a recusa do `host:upgrade` quer dizer: um servidor que não se sincroniza pela interface. */
 const REFUSALS: Readonly<Record<string, { state: SyncState; reason: string | null }>> = {
   'unknown-channel': { state: 'manual', reason: null },
@@ -75,9 +100,13 @@ function accepted(value: unknown): boolean | null {
  *   aparece esperando e o reinício é pedido do mesmo jeito; aceito, a sincronização é esquecida, e a
  *   volta (na versão pronta) pede a desta interface de novo. Outra versão que não está pronta é
  *   `failed` (`upgrade-busy`).
+ * - A fase mostrada nunca volta: a resposta do `host:upgrade` ou o `host:upgrading` que chega depois de
+ *   uma fase mais adiantada (a resposta atrasada) não muda nada. Cada pedido novo começa do zero.
  */
 export class AlignService {
   private readonly courses = new Map<string, Course>();
+  /** A fase mais adiantada já mostrada de cada remota, desde o último `host:upgrade` pedido. */
+  private readonly furthest = new Map<string, Shown>();
 
   constructor(
     private readonly fleet: FleetProvider,
@@ -152,6 +181,7 @@ export class AlignService {
 
   /** Pede ao servidor da remota a versão da interface, e mostra o que ele respondeu. */
   private async ask(machine: string, release: Release): Promise<Result<MachineSync, AppError>> {
+    this.furthest.delete(machine);
     const asked = await this.fleet.call(machine, hostContract.upgrade.channel, {
       version: release.version,
     });
@@ -166,7 +196,8 @@ export class AlignService {
     if (upgrade.data.version !== release.version)
       return this.foreign(machine, release, upgrade.data);
     if (!this.courses.has(machine)) this.courses.set(machine, { step: 'asked' });
-    return this.show(machine, release, upgrade.data);
+    const kept = this.kept(machine, upgrade.data);
+    return kept === null ? this.show(machine, release, upgrade.data) : ok(kept);
   }
 
   /**
@@ -188,12 +219,30 @@ export class AlignService {
   private follow(machine: MachineState, release: Release, data: unknown): MachineSync | null {
     const upgrade = tolerate(upgradeSchema, data);
     if (!upgrade.success || upgrade.data.version !== release.version) return null;
+    if (this.kept(machine.id, upgrade.data) !== null) return null;
     const shown = this.show(machine.id, release, upgrade.data);
     return shown.ok ? shown.value : null;
   }
 
-  /** Mostra uma fase da sincronização; pronta, começa a pedir o reinício. */
+  /** Como a remota já aparece, quando a fase vem atrás da mostrada; `null`, quando ela anda. */
+  private kept(machine: string, upgrade: Upgrade): MachineSync | null {
+    const shown = this.furthest.get(machine);
+    return shown !== undefined && behind(upgrade, shown.upgrade) ? shown.sync : null;
+  }
+
+  /** Mostra uma fase da sincronização e a guarda como a mais adiantada. */
   private show(machine: string, release: Release, upgrade: Upgrade): Result<MachineSync, AppError> {
+    const marked = this.phase(machine, release, upgrade);
+    if (marked.ok) this.furthest.set(machine, { upgrade, sync: marked.value });
+    return marked;
+  }
+
+  /** Marca uma fase da sincronização; pronta, começa a pedir o reinício. */
+  private phase(
+    machine: string,
+    release: Release,
+    upgrade: Upgrade,
+  ): Result<MachineSync, AppError> {
     if (upgrade.phase === 'failed')
       return this.failed(machine, release, upgrade.error?.code ?? 'install-failed');
     const marked = this.fleet.mark(machine, {

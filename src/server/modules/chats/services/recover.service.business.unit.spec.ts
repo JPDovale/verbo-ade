@@ -335,7 +335,7 @@ function world(
             new FixedMock(),
           ),
         ),
-        testTools(new GitMock([]), secret),
+        { tests: testTools(new GitMock([]), secret), background: { execute: () => [] } },
         new AidesService(
           new ContinueService(
             new ReachService(
@@ -771,7 +771,9 @@ describe('RecoverService', () => {
     ]);
     expect(recover.execute()).toStrictEqual({ ok: true, value: { resumed: [], abandoned: [] } });
     expect(
-      new ArchiveService(transcripts, turns, new FixedMock(AT)).execute('c1', false),
+      new ArchiveService(transcripts, turns, new FixedMock(AT), {
+        execute: () => Promise.resolve(0),
+      }).execute('c1', false),
     ).toStrictEqual({ ok: true, value: { id: 'c1', archived: false } });
     expect(recover.execute()).toStrictEqual({
       ok: true,

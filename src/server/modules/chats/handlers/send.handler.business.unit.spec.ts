@@ -316,7 +316,7 @@ function handler(
               new FixedMock(),
             ),
           ),
-          testTools(new GitMock([]), w.secret),
+          { tests: testTools(new GitMock([]), w.secret), background: { execute: () => [] } },
           new AidesService(
             new ContinueService(
               new ReachService(

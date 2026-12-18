@@ -4,6 +4,7 @@ export const ptCatalog: Wording = {
   gallery: 'Agentes e salas',
   galleryOf: (name) => `Agentes e salas de ${name}`,
   testsOf: (name) => `Testes de ${name}`,
+  inThisProject: 'Neste projeto',
   noAgentsYet: 'Nenhum agente ainda.',
   noRoomsYet: 'Nenhuma sala ainda.',
   mcp: 'Servidores MCP',
@@ -47,6 +48,10 @@ export const ptCatalog: Wording = {
   rulesShort: { ask: 'Modo', allow: 'Liberada', deny: 'Bloqueada' },
   chooseTools: 'Escolher as ferramentas',
   newEval: 'Novo eval',
+  approval: 'Aprovação da pessoa',
+  approvalLabel: 'Pedir aprovação também como tarefa delegada',
+  approvalHint:
+    'Numa tarefa delegada, o agente pede à pessoa que aprove itens de um eval. Subagentes nunca pedem.',
   tabNames: {
     chat: 'Chat',
     sandbox: 'Sandbox',

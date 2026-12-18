@@ -7,21 +7,21 @@ body:
     id: where
     attributes:
       label: Where
-      description: The screen, the module or the files.
+      description: The screen or the part of the app, in a few words. No files or code.
     validations:
       required: true
   - type: textarea
     id: problem
     attributes:
       label: Problem
-      description: What happens, how to reproduce it and what was expected.
+      description: What is wrong and the short way to see it, in one or two sentences. Say what, not how to fix it.
     validations:
       required: true
   - type: textarea
     id: done
     attributes:
       label: Done when
-      description: What can be checked once it is done.
+      description: What can be checked from the outside once it is done, in a few short lines.
     validations:
       required: true
   - type: textarea

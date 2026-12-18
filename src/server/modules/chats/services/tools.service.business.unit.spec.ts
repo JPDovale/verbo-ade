@@ -58,6 +58,14 @@ import { YamlAdapter } from '../../../shared/providers/compose/adapters/yaml.ada
 import { RecordedMock as RecordedDocker } from '../../../shared/providers/containers/mocks/recorded.mock';
 import { TableMock } from '../../../shared/providers/ports/mocks/table.mock';
 import { ScriptedMock as SupervisorMock } from '../../../shared/providers/supervisor/mocks/scripted.mock';
+import { ScriptedMock as HarnessMock } from '../../../shared/providers/harness/mocks/scripted.mock';
+import { BackgroundRepository } from '../../commands/repositories/background.repository';
+import { BackgroundService } from '../../commands/services/background.service';
+import { BackgroundToolsService } from '../../commands/services/background-tools.service';
+import { HaltService as BackgroundHaltService } from '../../commands/services/halt.service';
+import { OutputService } from '../../commands/services/output.service';
+import { StartService as BackgroundStartService } from '../../commands/services/start.service';
+import { LimitsRepository } from '../../machine/repositories/limits.repository';
 import { RecipesRepository } from '../../sandboxes/repositories/recipes.repository';
 import { RecordsRepository } from '../../sandboxes/repositories/records.repository';
 import { RunsRepository } from '../../sandboxes/repositories/runs.repository';
@@ -339,7 +347,7 @@ function world(failing = 'nada', helper: AppTool | null = null) {
         new FixedMock(),
       ),
     ),
-    testTools(new GitMock([tested]), secret),
+    { tests: testTools(new GitMock([tested]), secret), background: backgroundTools(secret) },
     new AidesService(
       new ContinueService(
         new ReachService(definitions, plans, transcripts),
@@ -390,6 +398,22 @@ const HELPER: AppTool = {
 
 /** O chat livre da pessoa, sem projeto. */
 const FREE: Chat = { id: 'livre', title: '', runtime: CLAUDE, createdAt: AT };
+
+/** As ferramentas de comandos em background, com o supervisor de mentira e o harness do Claude Code. */
+function backgroundTools(secret: string): BackgroundToolsService {
+  const background = new BackgroundRepository();
+  const clock = new FixedMock(AT);
+  const start = new BackgroundStartService(background, new SupervisorMock(), new GitMock([]), {
+    limits: new LimitsRepository(new FsAdapter(secret)),
+    clock,
+  });
+  return new BackgroundToolsService(
+    start,
+    new BackgroundHaltService(background, clock),
+    { output: new OutputService(background), listing: new BackgroundService(background) },
+    { descriptors: [new HarnessMock().descriptor] },
+  );
+}
 
 /** A fila de testes de um projeto que não existe: os evals que pedem baterias recebem o erro dela. */
 function checks(git: GitMock, copies: string): CheckService {
@@ -514,5 +538,32 @@ describe('ToolsService', () => {
       ok: false,
       error: { code: 'io', message: 'Disco ilegível.' },
     });
+  });
+
+  test('[TOOLS-BUS-U07] a chat that runs the shell without asking also takes the background tools, after the test tools, and a subagent too', async () => {
+    const { tools, tested } = world();
+    const free = {
+      ...FREE,
+      project: tested,
+      runtime: { ...CLAUDE, permissionMode: 'bypassPermissions' },
+    };
+    const helper = { ...free, subagent: { caller: 'livre', label: 'testes' } };
+    const names = [
+      'run_tests',
+      'test_run',
+      'cancel_tests',
+      'background_start',
+      'background_output',
+      'background_stop',
+      'sandbox_start',
+      'sandbox_status',
+      'sandbox_stop',
+    ];
+    const own = await tools.execute(free, refusing);
+    const sub = await tools.execute(helper, refusing);
+    expect([
+      own.ok && own.value.tools.map((tool) => tool.name),
+      sub.ok && sub.value.tools.map((tool) => tool.name),
+    ]).toStrictEqual([names, names]);
   });
 });

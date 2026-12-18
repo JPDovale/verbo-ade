@@ -26,7 +26,7 @@ describe('LimitsHandler', () => {
     const handler = new LimitsHandler(new LimitsService(new LimitsRepository(new FsAdapter(dir))));
     expect(await handler.handle({})).toStrictEqual({
       ok: true,
-      value: { tests: 2, sandboxes: null, commands: 6 },
+      value: { tests: 2, sandboxes: null, commands: 6, background: 8 },
     });
   });
 });

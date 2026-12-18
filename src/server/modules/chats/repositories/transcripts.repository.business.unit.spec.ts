@@ -276,6 +276,18 @@ describe('TranscriptsRepository', () => {
     expect(transcripts.root('nenhum')).toStrictEqual(transcripts.read('nenhum'));
   });
 
+  test('[CHTRAN-BUS-U21] the subagents of some chats are the ones they called, at any level, without the delegated chats or the subagents of others', () => {
+    const transcripts = new TranscriptsRepository(new FsAdapter(root()));
+    transcripts.save({ ...CHAT, id: 'lead' });
+    transcripts.save({ ...CHAT, id: 'one', parent: 'lead' });
+    transcripts.save({ ...CHAT, id: 'helper', subagent: { caller: 'lead', label: 'mapa' } });
+    transcripts.save({ ...CHAT, id: 'deep', subagent: { caller: 'helper', label: 'parte' } });
+    transcripts.save({ ...CHAT, id: 'apart' });
+    transcripts.save({ ...CHAT, id: 'other', subagent: { caller: 'apart', label: 'outra' } });
+    expect(transcripts.subagents(['lead'])).toStrictEqual({ ok: true, value: ['helper', 'deep'] });
+    expect(transcripts.subagents(['nada'])).toStrictEqual({ ok: true, value: [] });
+  });
+
   test('[CHTRAN-BUS-U14] a last line cut in the middle is a cut: an end becomes a failed end, another event an error that names it', () => {
     const dir = root();
     const transcripts = new TranscriptsRepository(new FsAdapter(dir));
