@@ -3,7 +3,11 @@ import { describe, expect, test } from 'vitest';
 import { verboContracts } from '../../../../../shared/bridge/verbo.bridge';
 import { bridgeOf } from '../../../../../shared/kernel/bridge';
 import { fail, ok } from '../../../../../shared/kernel/result';
+import type { Fitting } from '../hooks/use-fit.hook';
 import { StatusBarComponent } from './status-bar.component';
+
+/** O encolhimento dos quadros das máquinas, da casca: sem medida, tudo à mostra. */
+const FULL: Fitting = { step: 'full', onFit: () => {} };
 
 /** A ponte de verdade, com a máquina e as contas dadas (sem elas, nenhuma conta e sem /proc). */
 function mainAnswering(answers: Record<string, unknown>): void {
@@ -26,7 +30,7 @@ describe('StatusBarComponent', () => {
       }),
     });
     const { container } = render(
-      <StatusBarComponent>
+      <StatusBarComponent fitting={FULL}>
         <button type="button">Tests</button>
       </StatusBarComponent>,
     );
@@ -47,7 +51,7 @@ describe('StatusBarComponent', () => {
 
   test('[SHSTBC-BUS-U02] with nothing going on and no machine reading, only the accounts are left, to the right', async () => {
     mainAnswering({});
-    const { container } = render(<StatusBarComponent />);
+    const { container } = render(<StatusBarComponent fitting={FULL} />);
     await act(() => Promise.resolve());
     expect(
       Array.from(container.firstElementChild?.children ?? [], (part) => part.nodeName),
@@ -67,7 +71,7 @@ describe('StatusBarComponent', () => {
       'sandboxes:occupancy': ok({ running: 1, queued: 0 }),
       'commands:occupancy': ok({ running: 0, queued: 0 }),
     });
-    const { container } = render(<StatusBarComponent />);
+    const { container } = render(<StatusBarComponent fitting={FULL} />);
     const view = within(container);
     const limits = await view.findByRole('button', {
       name: 'Machine limits: commands 0 of 4 in use',
@@ -104,6 +108,7 @@ describe('StatusBarComponent', () => {
     ]);
     const { container } = render(
       <StatusBarComponent
+        fitting={FULL}
         machines={{
           status: 'ready',
           list: [local, { ...local, id: 'fazenda', name: 'Fazenda', local: false }],
