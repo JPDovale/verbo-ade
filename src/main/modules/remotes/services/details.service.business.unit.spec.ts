@@ -86,6 +86,28 @@ function missing(channel: string) {
   return [fail({ code: 'unknown-channel', message: `O servidor não atende ${channel}.` })];
 }
 
+/** Uma parte que cai em toda pergunta (seis, mais do que cada caso pede). */
+const FALLEN = [OFFLINE, OFFLINE, OFFLINE, OFFLINE, OFFLINE, OFFLINE];
+
+/** O que a primeira amostra pergunta: cada parte e o login da conta da lista. */
+const SAMPLED = [
+  on('machine:limits'),
+  on('tests:occupancy'),
+  on('sandboxes:occupancy'),
+  on('commands:occupancy'),
+  ...ACCOUNT_CALLS,
+];
+
+/** A ocupação lida, sem os limites. */
+const OCCUPIED = {
+  tests: { occupancy: { running: 1, queued: 0 } },
+  sandboxes: { occupancy: { running: 0, queued: 2 } },
+  commands: { occupancy: { running: 1, queued: 3 } },
+};
+
+/** As contas lidas: a de provedor, conectada, e a da hospedagem. */
+const ACCOUNTS = [casa({ signedIn: true, detail: 'Conectada.' }), ANA];
+
 describe('DetailsService', () => {
   test('[DETAIL-BUS-U01] each event of the machine rereads only its part; another event rereads nothing', async () => {
     const fleet = forja();
@@ -425,7 +447,7 @@ describe('DetailsService', () => {
     });
   });
 
-  test('[DETAIL-BUS-U17] the sample asks again each part whose read failed, and not the ones with a reading', async () => {
+  test('[DETAIL-BUS-U17] the sample asks again each part whose read failed fewer than three times in a row, and not the ones with a reading', async () => {
     const fleet = forja({
       'forja machine:limits': [OFFLINE, LIMITS],
       'forja code-host:list': [OFFLINE, HOSTED],
@@ -579,6 +601,220 @@ describe('DetailsService', () => {
         sandboxes: { occupancy: null },
         commands: { occupancy: { running: 1, queued: 3 } },
       },
+    });
+  });
+
+  test('[DETAIL-BUS-U23] a part that fails on every read is asked by the first three samples and no longer by the next ones, and the details come without it', async () => {
+    const fleet = forja({ 'forja machine:limits': FALLEN });
+    const details = new DetailsService(fleet);
+    details.execute({ machine: 'forja', cause: 'sample' });
+    await settle();
+    details.execute({ machine: 'forja', cause: 'sample' });
+    await settle();
+    details.execute({ machine: 'forja', cause: 'sample' });
+    await settle();
+    details.execute({ machine: 'forja', cause: 'sample' });
+    await settle();
+    details.execute({ machine: 'forja', cause: 'sample' });
+    await settle();
+    expect(fleet.calls).toStrictEqual([...SAMPLED, on('machine:limits'), on('machine:limits')]);
+    expect(details.execute({ machine: 'forja', cause: 'none' })).toStrictEqual({
+      jobs: OCCUPIED,
+      accounts: ACCOUNTS,
+    });
+  });
+
+  test('[DETAIL-BUS-U24] with a part at the limit, the others that failed fewer times are still asked by the sample, and the ones read show up', async () => {
+    const fleet = forja({
+      'forja machine:limits': FALLEN,
+      'forja tests:occupancy': [OFFLINE, OFFLINE, TESTS],
+    });
+    const details = new DetailsService(fleet);
+    details.execute({ machine: 'forja', cause: 'machine:changed' });
+    await settle();
+    details.execute({ machine: 'forja', cause: 'sample' });
+    await settle();
+    details.execute({ machine: 'forja', cause: 'sample' });
+    await settle();
+    details.execute({ machine: 'forja', cause: 'sample' });
+    await settle();
+    details.execute({ machine: 'forja', cause: 'sample' });
+    await settle();
+    expect(fleet.calls).toStrictEqual([
+      on('machine:limits'),
+      ...SAMPLED,
+      on('machine:limits'),
+      on('tests:occupancy'),
+      on('tests:occupancy'),
+    ]);
+    expect(details.execute({ machine: 'forja', cause: 'none' })).toStrictEqual({
+      jobs: OCCUPIED,
+      accounts: ACCOUNTS,
+    });
+  });
+
+  test('[DETAIL-BUS-U25] a part at the limit is asked again by its own event, not by the event of another part, and after it fails the sample tries it up to three failures in a row again', async () => {
+    const fleet = forja({ 'forja machine:limits': FALLEN });
+    const details = new DetailsService(fleet);
+    details.execute({ machine: 'forja', cause: 'sample' });
+    await settle();
+    details.execute({ machine: 'forja', cause: 'sample' });
+    await settle();
+    details.execute({ machine: 'forja', cause: 'sample' });
+    await settle();
+    details.execute({ machine: 'forja', cause: 'tests:changed' });
+    await settle();
+    details.execute({ machine: 'forja', cause: 'sample' });
+    await settle();
+    const other = [...fleet.calls];
+    details.execute({ machine: 'forja', cause: 'machine:changed' });
+    await settle();
+    details.execute({ machine: 'forja', cause: 'sample' });
+    await settle();
+    details.execute({ machine: 'forja', cause: 'sample' });
+    await settle();
+    details.execute({ machine: 'forja', cause: 'sample' });
+    await settle();
+    expect(other).toStrictEqual([
+      ...SAMPLED,
+      on('machine:limits'),
+      on('machine:limits'),
+      on('tests:occupancy'),
+    ]);
+    expect(fleet.calls).toStrictEqual([
+      ...SAMPLED,
+      on('machine:limits'),
+      on('machine:limits'),
+      on('tests:occupancy'),
+      on('machine:limits'),
+      on('machine:limits'),
+      on('machine:limits'),
+    ]);
+    expect(details.execute({ machine: 'forja', cause: 'none' })).toStrictEqual({
+      jobs: OCCUPIED,
+      accounts: ACCOUNTS,
+    });
+  });
+
+  test('[DETAIL-BUS-U26] when the connection comes back, a part at the limit is asked again and the next samples try it again', async () => {
+    const fleet = forja({ 'forja machine:limits': FALLEN });
+    const details = new DetailsService(fleet);
+    details.execute({ machine: 'forja', cause: 'sample' });
+    await settle();
+    details.execute({ machine: 'forja', cause: 'sample' });
+    await settle();
+    details.execute({ machine: 'forja', cause: 'sample' });
+    await settle();
+    details.execute({ machine: 'forja', cause: 'host:restored' });
+    await settle();
+    details.execute({ machine: 'forja', cause: 'sample' });
+    await settle();
+    details.execute({ machine: 'forja', cause: 'sample' });
+    await settle();
+    details.execute({ machine: 'forja', cause: 'sample' });
+    await settle();
+    expect(fleet.calls).toStrictEqual([
+      ...SAMPLED,
+      on('machine:limits'),
+      on('machine:limits'),
+      ...SAMPLED,
+      on('machine:limits'),
+      on('machine:limits'),
+    ]);
+    expect(details.execute({ machine: 'forja', cause: 'none' })).toStrictEqual({
+      jobs: OCCUPIED,
+      accounts: ACCOUNTS,
+    });
+  });
+
+  test('[DETAIL-BUS-U27] the recheck asks once more each part at the limit: one that answers shows up, one that fails again is not asked by the next sample', async () => {
+    const fleet = forja({
+      'forja machine:limits': [OFFLINE, OFFLINE, OFFLINE, LIMITS],
+      'forja tests:occupancy': FALLEN,
+    });
+    const details = new DetailsService(fleet);
+    details.execute({ machine: 'forja', cause: 'sample' });
+    await settle();
+    details.execute({ machine: 'forja', cause: 'sample' });
+    await settle();
+    details.execute({ machine: 'forja', cause: 'sample' });
+    await settle();
+    details.execute({ machine: 'forja', cause: 'recheck' });
+    await settle();
+    details.execute({ machine: 'forja', cause: 'sample' });
+    await settle();
+    expect(fleet.calls).toStrictEqual([
+      ...SAMPLED,
+      on('machine:limits'),
+      on('tests:occupancy'),
+      on('machine:limits'),
+      on('tests:occupancy'),
+      on('connections:status', { id: 'codex-casa' }),
+      on('machine:limits'),
+      on('tests:occupancy'),
+    ]);
+    expect(details.execute({ machine: 'forja', cause: 'none' })).toStrictEqual({
+      jobs: { ...ALL_JOBS, tests: { limit: 2, occupancy: null } },
+      accounts: ACCOUNTS,
+    });
+  });
+
+  test('[DETAIL-BUS-U28] two failures and a read start the count over: a later failure in its event keeps the reading, and neither the sample nor the recheck asks it', async () => {
+    const fleet = forja({ 'forja machine:limits': [OFFLINE, OFFLINE, LIMITS, OFFLINE] });
+    const details = new DetailsService(fleet);
+    details.execute({ machine: 'forja', cause: 'sample' });
+    await settle();
+    details.execute({ machine: 'forja', cause: 'sample' });
+    await settle();
+    details.execute({ machine: 'forja', cause: 'sample' });
+    await settle();
+    details.execute({ machine: 'forja', cause: 'machine:changed' });
+    await settle();
+    details.execute({ machine: 'forja', cause: 'sample' });
+    await settle();
+    details.execute({ machine: 'forja', cause: 'recheck' });
+    await settle();
+    details.execute({ machine: 'forja', cause: 'sample' });
+    await settle();
+    expect(fleet.calls).toStrictEqual([
+      ...SAMPLED,
+      on('machine:limits'),
+      on('machine:limits'),
+      on('machine:limits'),
+      on('connections:status', { id: 'codex-casa' }),
+    ]);
+    expect(details.execute({ machine: 'forja', cause: 'none' })).toStrictEqual({
+      jobs: ALL_JOBS,
+      accounts: ACCOUNTS,
+    });
+  });
+
+  test('[DETAIL-BUS-U29] the code host whose accounts fail counts one failure per question, and the accounts of the providers show up', async () => {
+    const fleet = forja({
+      'forja code-host:describe': [HOST, HOST, HOST],
+      'forja code-host:list': FALLEN,
+    });
+    const details = new DetailsService(fleet);
+    details.execute({ machine: 'forja', cause: 'sample' });
+    await settle();
+    details.execute({ machine: 'forja', cause: 'sample' });
+    await settle();
+    details.execute({ machine: 'forja', cause: 'sample' });
+    await settle();
+    details.execute({ machine: 'forja', cause: 'sample' });
+    await settle();
+    details.execute({ machine: 'forja', cause: 'sample' });
+    await settle();
+    expect(fleet.calls).toStrictEqual([
+      ...SAMPLED,
+      on('code-host:describe'),
+      on('code-host:list'),
+      on('code-host:describe'),
+      on('code-host:list'),
+    ]);
+    expect(details.execute({ machine: 'forja', cause: 'none' })).toStrictEqual({
+      jobs: ALL_JOBS,
+      accounts: [casa({ signedIn: true, detail: 'Conectada.' })],
     });
   });
 });
