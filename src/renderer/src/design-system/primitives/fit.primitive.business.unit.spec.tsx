@@ -9,17 +9,7 @@ afterEach(() => {
   globalThis.ResizeObserver = ORIGINAL;
 });
 
-/** O observador que vai junto de cada aviso: não anota nada. */
-class Idle implements ResizeObserver {
-  observe(): void {}
-  unobserve(): void {}
-  disconnect(): void {}
-}
-
-/**
- * Um `ResizeObserver` de mentira: anota o que observa e guarda quem avisar, para a spec chamar (o
- * último observador criado).
- */
+/** Um `ResizeObserver` de mentira: anota o que observa e guarda quem avisar, para a spec chamar. */
 function watching() {
   const callbacks: ResizeObserverCallback[] = [];
   const observed: Element[] = [];
@@ -37,7 +27,7 @@ function watching() {
     }
   }
   globalThis.ResizeObserver = Watcher;
-  const fire = (): void => callbacks[callbacks.length - 1]?.([], new Idle());
+  const fire = (): void => callbacks[0]?.([], new Watcher(() => {}));
   return { observed, disconnected, fire };
 }
 
@@ -89,7 +79,7 @@ describe('Fit', () => {
     expect(watcher.disconnected).toStrictEqual([0]);
   });
 
-  test('[FIT-BUS-U03] a new form of what is inside (another step) makes it measure again, even at the same size, and what is inside stays mounted, with its state', () => {
+  test('[FIT-BUS-U03] a new form of what is inside (another step) makes it observe what is inside again, which the browser reports at once, so it is measured even at the same size; the same form does not, and what is inside stays mounted, with its state', () => {
     const watcher = watching();
     const sizes: number[][] = [];
     const report = (room: number, width: number): number => sizes.push([room, width]);
@@ -123,10 +113,9 @@ describe('Fit', () => {
     expect(watcher.observed.map((element) => element.className)).toStrictEqual([
       'flex min-w-0 justify-end',
       'flex shrink-0 items-center gap-1',
-      'flex min-w-0 justify-end',
       'flex shrink-0 items-center gap-1',
     ]);
-    expect(watcher.disconnected).toStrictEqual([0]);
+    expect(watcher.disconnected).toStrictEqual([]);
     expect(view.getByDisplayValue('aberto')).toBe(input);
   });
 });
