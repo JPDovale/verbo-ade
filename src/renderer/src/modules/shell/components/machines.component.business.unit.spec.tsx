@@ -445,4 +445,19 @@ describe('MachinesComponent', () => {
     fireEvent.click(view.getByRole('button', { name: 'Machine usage' }));
     expect(view.getByText('Neste projeto').tagName).toBe('P');
   });
+
+  test('[MACHIN-BUS-U13] with only the local machine and no usage reading of it, the frame stays when something goes on in the project, with a dash in place of the usage, and its details reach it; with nothing going on, nothing shows', async () => {
+    mainAnswering();
+    const reached = render(
+      <Fitted machines={machinesOf([local], { local: null })} running={<p>Neste projeto</p>} />,
+    ).container;
+    const empty = render(<Fitted machines={machinesOf([local], { local: null })} />).container;
+    await act(() => Promise.resolve());
+    const shown = buttonsOf(reached);
+    fireEvent.click(within(reached).getByRole('button', { name: 'Machine usage' }));
+    expect(empty.innerHTML).toBe('');
+    expect(shown).toStrictEqual(['Machine usage|CPU–RAM–']);
+    expect(within(reached).getByText('Neste projeto').tagName).toBe('P');
+    expect(within(reached).getByText('No usage reading now.').tagName).toBe('P');
+  });
 });

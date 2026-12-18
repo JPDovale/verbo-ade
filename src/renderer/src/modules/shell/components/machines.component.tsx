@@ -53,7 +53,8 @@ export interface MachinesProps {
  * fora de foco viram um item que abre a lista delas (com mais de três máquinas, sempre). O que se
  * mostra de todas vem do `overview` (um pedido só); quando ninguém diz as máquinas (o modo web), o
  * uso da local é lido à parte, como antes, sem limites nem contas. O que anda no projeto escolhido
- * (`running`) vai só nos detalhes da em foco.
+ * (`running`) vai só nos detalhes da em foco; com só a local e sem leitura do uso dela, o quadro fica
+ * assim mesmo (com o traço no lugar do uso), para ele seguir ao alcance.
  */
 export function MachinesComponent({
   machines,
@@ -71,7 +72,8 @@ export function MachinesComponent({
     );
   const local = readOf(readings, LOCAL_MACHINE);
   const usage = local.usage ?? alone;
-  if (usage === null) return null;
+  // Sem leitura do uso, o quadro só fica para levar o que anda no projeto (que mora nos detalhes dele).
+  if (usage === null && running === undefined) return null;
   return (
     <Fit onFit={onFit}>
       <MachineComponent

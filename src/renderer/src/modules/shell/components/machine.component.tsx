@@ -175,6 +175,28 @@ function Gauges({
 }
 
 /**
+ * A CPU e a memória sem leitura (atrasada, que falhou ou que ainda não chegou) na barra: o nome de
+ * cada uma e o traço no lugar do valor, sem a barrinha.
+ */
+function Unread(): ReactElement {
+  const text = useWording();
+  return (
+    <>
+      {[text.cpu, text.ram].map((name) => (
+        <Stack direction="row" gap="tiny" key={name}>
+          <Text inline size="small" tone="faint">
+            {name}
+          </Text>
+          <Text inline size="small" tone="muted">
+            {text.unread}
+          </Text>
+        </Stack>
+      ))}
+    </>
+  );
+}
+
+/**
  * Os testes, os sandboxes e os comandos da fila na barra: o ícone no tom de cada um e o em uso, do
  * limite (sem limite, ou sem os máximos, só o em uso).
  */
@@ -449,8 +471,10 @@ export interface MachineProps {
  * cada um com a barrinha em pé na cor do estado; os testes, os sandboxes e os comandos da fila, com o
  * em uso e o limite; e a marca de cada conta conectada. Passar o mouse abre os detalhes: o uso, cada
  * disco, os limites com quantos esperam, o que anda no projeto escolhido (`running`, na máquina em
- * foco) e as contas, no estado de cada uma. Nada antes da primeira leitura. Com
- * máquinas remotas ligadas, um quadro por máquina, com o ponto da conexão e o nome (a em foco, em
+ * foco) e as contas, no estado de cada uma. Sem leitura do uso (atrasada, que falhou ou que ainda
+ * não chegou), nada; com `running`, o quadro fica, com o traço no lugar da CPU e da memória, e os
+ * detalhes dizem que não há leitura: o que anda no projeto segue ao alcance. Com máquinas remotas
+ * ligadas, um quadro por máquina, com o ponto da conexão e o nome (a em foco, em
  * destaque); sem conexão, os detalhes dizem o estado e o erro. Para caber, o quadro deixa, nesta
  * ordem, o nome, os máximos dos limites e o disco (`step`).
  */
@@ -485,16 +509,26 @@ export function MachineComponent({
       </Frame>
     );
   }
-  if (usage === null) return null;
+  if (usage === null && running === undefined) return null;
   return (
     <Frame>
       <Popover
         label={text.machine}
-        trigger={<Meters details={details} shows={shows} usage={usage} />}
+        trigger={
+          <>
+            {usage === null && <Unread />}
+            <Meters details={details} shows={shows} usage={usage} />
+          </>
+        }
         width="wide"
       >
         <Text inline>{text.machine}</Text>
         <Body details={details} running={running} usage={usage} />
+        {usage === null && (
+          <Text size="small" tone="muted">
+            {text.noReading}
+          </Text>
+        )}
       </Popover>
     </Frame>
   );
