@@ -194,11 +194,17 @@ const DELEGATED = [
   ['rascunho', 'escritor', 'livre'],
 ] as const;
 
-/** O que a ferramenta diz sobre o contexto, sobre continuar uma conversa e sobre o nome da tarefa. */
-const CONTEXT = [
-  'O agente não vê esta conversa: escreva a tarefa completa, com todo o contexto de que ele precisa. Para mandar mais uma mensagem a um agente que você já chamou, passe em `conversation` o id que a chamada deu.',
-  'Numa tarefa nova num projeto, dê em `name` o nome dela pelo que ela entrega, em poucas palavras (ex.: "revogar chaves de API"): ele vira a cópia de trabalho e a branch da tarefa, e é por ele que a pessoa a encontra depois.',
-].join('\n\n');
+/** O que a ferramenta diz sobre o contexto e sobre continuar uma conversa. */
+const CONTEXT =
+  'O agente não vê esta conversa: escreva a tarefa completa, com todo o contexto de que ele precisa. Para mandar mais uma mensagem a um agente que você já chamou, passe em `conversation` o id que a chamada deu.';
+
+/** O que a ferramenta diz à pessoa sobre o nome e a cópia de cada tarefa nova. */
+const NAMED =
+  'Numa tarefa nova num projeto, dê em `name` o nome dela pelo que ela entrega, em poucas palavras (ex.: "revogar chaves de API"): cada delegação nova ganha por ele uma cópia de trabalho e uma branch próprias, mesmo quando esta conversa trabalha numa worktree, e é por ele que a pessoa a encontra depois. A cópia nova sai da base do projeto, não da branch da worktree desta conversa.';
+
+/** O que a ferramenta diz a um agente da linha sobre a cópia de quem ele chama. */
+const SHARED =
+  'O agente chamado trabalha na mesma cópia de trabalho que você, quando há uma (a mesma pasta e a mesma branch): `name` não cria cópia nem branch.';
 
 /** A receita de um projeto com duas baterias, até duas execuções ao mesmo tempo. */
 const TESTED = [
@@ -523,6 +529,7 @@ describe('BriefService', () => {
       [
         'Passa uma tarefa a um agente do Verbo ADE. O agente trabalha sozinho, num chat próprio que aparece na barra lateral, onde a pessoa acompanha; você não espera por ele. Delegue quando a tarefa (ou uma parte dela) é do papel de um agente, pelo que cada um faz na lista abaixo, ou quando a pessoa pedir. Um agente que coordena outros reparte o trabalho com eles do jeito dele.',
         CONTEXT,
+        NAMED,
         [
           'Agentes (agent):',
           '- `escritor`: Escritor',
@@ -601,6 +608,7 @@ describe('BriefService', () => {
       [
         'Passa uma parte do seu trabalho a um agente e espera ele terminar: a resposta dele volta aqui para você continuar com ela. Delegue o que é do papel de outro agente (pelo que cada um faz, na lista abaixo) e junte os resultados na sua resposta.',
         CONTEXT,
+        SHARED,
         ['Agentes (agent):', '- `escritor`: Escritor', '- `tradutor`: Tradutor — Traduz.'].join(
           '\n',
         ),

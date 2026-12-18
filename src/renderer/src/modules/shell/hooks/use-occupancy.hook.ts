@@ -10,9 +10,12 @@ import { useLimits } from '../../settings/hooks/use-limits.hook';
 /** Os três limites da máquina: as execuções de testes, os sandboxes no ar e os comandos da fila. */
 export type LimitKind = 'tests' | 'sandboxes' | 'commands';
 
-/** Um limite: o número (`null`, sem limite) e quanto ele está ocupado (`null`, não deu para ler). */
+/**
+ * Um limite: o número (`null`, sem limite; sem ele, não lido, o de uma remota) e quanto ele está
+ * ocupado (`null`, não deu para ler).
+ */
 export interface Limit {
-  readonly limit: number | null;
+  readonly limit?: number | null | undefined;
   readonly occupancy: MachineOccupancy | null;
 }
 

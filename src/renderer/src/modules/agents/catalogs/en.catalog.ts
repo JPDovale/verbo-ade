@@ -61,6 +61,10 @@ export interface Wording {
   readonly chooseTools: string;
   /** Abre o formulário de um eval novo. */
   readonly newEval: string;
+  /** A opção de o agente pedir aprovações à pessoa também como tarefa delegada num projeto. */
+  readonly approval: string;
+  readonly approvalLabel: string;
+  readonly approvalHint: string;
   /** O nome de uma aba pelo que ela mostra, quando o que ela mostra não tem nome próprio. */
   readonly tabNames: Readonly<
     Record<
@@ -125,6 +129,10 @@ export const enCatalog: Wording = {
   rulesShort: { ask: 'Mode', allow: 'Allowed', deny: 'Blocked' },
   chooseTools: 'Choose the tools',
   newEval: 'New eval',
+  approval: 'Approval from the person',
+  approvalLabel: 'Ask for approval also as a delegated task',
+  approvalHint:
+    'In a delegated task, the agent asks the person to approve items from an eval. Subagents never ask.',
   tabNames: {
     chat: 'Chat',
     sandbox: 'Sandbox',

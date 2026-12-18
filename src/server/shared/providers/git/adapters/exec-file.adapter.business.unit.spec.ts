@@ -25,6 +25,16 @@ function folder(): string {
   return dir;
 }
 
+/** Uma pasta fora de qualquer repositório e o adaptador que a consulta. */
+function outside(): { dir: string; adapter: ExecFileAdapter } {
+  const ceiling = folder();
+  const dir = join(ceiling, 'solta');
+  mkdirSync(dir);
+  // Sem o teto, a mensagem do git depende do sistema de arquivos do tmpdir e do que há acima dele.
+  const env = { ...inheritedEnv(), GIT_CEILING_DIRECTORIES: ceiling };
+  return { dir, adapter: new ExecFileAdapter(env, OPTIONS) };
+}
+
 /** Um repositório novo, com o `user.name` dado. */
 function repository(name: string): string {
   const dir = folder();
@@ -293,7 +303,8 @@ describe('ExecFileAdapter', () => {
   });
 
   test('[GITEFA-BUS-U07] the branches of a folder outside any repository fail with what git said last', async () => {
-    expect(await new ExecFileAdapter(inheritedEnv(), OPTIONS).branches(folder())).toStrictEqual({
+    const { dir, adapter } = outside();
+    expect(await adapter.branches(dir)).toStrictEqual({
       ok: false,
       error: {
         code: 'git-failed',
@@ -330,7 +341,8 @@ describe('ExecFileAdapter', () => {
   });
 
   test('[GITEFA-BUS-U11] the current branch of a folder outside any repository fails', async () => {
-    expect(await new ExecFileAdapter(inheritedEnv(), OPTIONS).current(folder())).toStrictEqual({
+    const { dir, adapter } = outside();
+    expect(await adapter.current(dir)).toStrictEqual({
       ok: false,
       error: {
         code: 'git-failed',
@@ -420,11 +432,9 @@ describe('ExecFileAdapter', () => {
   });
 
   test('[GITEFA-BUS-U18] removing a worktree from a folder outside any repository fails with what git said', async () => {
-    const dir = folder();
+    const { dir, adapter } = outside();
     const path = join(dir, 'sandbox');
-    expect(
-      await new ExecFileAdapter(inheritedEnv(), OPTIONS).removeWorktree(dir, path),
-    ).toStrictEqual({
+    expect(await adapter.removeWorktree(dir, path)).toStrictEqual({
       ok: false,
       error: {
         code: 'worktree-failed',
@@ -461,7 +471,8 @@ describe('ExecFileAdapter', () => {
   });
 
   test('[GITEFA-BUS-U21] the main root of a folder outside any repository fails', async () => {
-    expect(await new ExecFileAdapter(inheritedEnv(), OPTIONS).main(folder())).toStrictEqual({
+    const { dir, adapter } = outside();
+    expect(await adapter.main(dir)).toStrictEqual({
       ok: false,
       error: {
         code: 'git-failed',

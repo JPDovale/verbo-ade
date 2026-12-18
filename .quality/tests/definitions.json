@@ -1572,7 +1572,8 @@
       "categories": {
         "business": true,
         "validation": false,
-        "contract": false
+        "contract": false,
+        "browser": true
       },
       "level": "unit"
     },
@@ -1677,6 +1678,15 @@
     },
     "src/renderer/src/modules/agents/components/agent-window.component.tsx": {
       "code": "AGWIND",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/renderer/src/modules/agents/components/approval.component.tsx": {
+      "code": "APPROV",
       "categories": {
         "business": true,
         "validation": false,
@@ -4675,6 +4685,15 @@
     },
     "src/server/modules/chats/services/follow.service.ts": {
       "code": "FOLLOW",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/server/modules/chats/services/grant.service.ts": {
+      "code": "GRANT",
       "categories": {
         "business": true,
         "validation": false,
