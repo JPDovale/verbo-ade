@@ -4,7 +4,7 @@ import { settingsContract } from '../../../../shared/contracts/settings.contract
 import { transcriptionContract } from '../../../../shared/contracts/transcription.contract';
 import type { AppError } from '../../../../shared/kernel/error';
 import { fail, type Result } from '../../../../shared/kernel/result';
-import { LOCAL_MACHINE, SYNC_BLOCKING } from '../../../../shared/schemas/remote.schema';
+import { LOCAL_MACHINE, syncBlocks } from '../../../../shared/schemas/remote.schema';
 import type { FleetProvider } from '../../../shared/providers/fleet/fleet.provider';
 
 /**
@@ -71,7 +71,6 @@ export class RouteService {
     const states = this.fleet.states();
     if (!focused.ok || !states.ok) return null;
     const machine = states.value.find((one) => one.id === focused.value);
-    const sync = machine?.sync?.state ?? 'current';
-    return machine !== undefined && SYNC_BLOCKING.has(sync) ? machine.name : null;
+    return machine !== undefined && syncBlocks(machine.sync) ? machine.name : null;
   }
 }

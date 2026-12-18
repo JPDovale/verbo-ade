@@ -114,7 +114,7 @@ cp dist/verbo-ade-server-<N+1>-linux-x64.tar.gz* /tmp/releases/releases/v<N+1>/
 python3 -m http.server 8765 --bind 127.0.0.1 --directory /tmp/releases
 ```
 
-No outro usuário, instale o N (`tar -xzf` e `./verbo-ade-server/install.sh`) e ligue a máquina a uma interface N+1 (Configurações → Máquinas). A lista de máquinas mostra o download, a instalação e a espera pelo reinício; o servidor volta na N+1 (`host:status`), e `~/.local/share/verbo-ade-server` fica com as duas versões. Para ver a falha, troque o `.sha256` servido por outro: a remota fica `failed` (`checksum-mismatch`), e o `current` continua no N. Com um turno rodando na remota, o reinício espera ele acabar. A interface que sincroniza não pode ser a de desenvolvimento: use o AppImage N+1 (o "Reproduzir a atualização na máquina", acima, gera um).
+No outro usuário, instale o N (`tar -xzf` e `./verbo-ade-server/install.sh`) e ligue a máquina a uma interface N+1 (Configurações → Máquinas). A lista de máquinas mostra o download, a instalação e a espera pelo reinício; o servidor volta na N+1 (`host:status`), e `~/.local/share/verbo-ade-server` fica com as duas versões. Para ver a falha, troque o `.sha256` servido por outro: a remota fica `failed` (`checksum-mismatch`), o `current` continua no N, e ela segue em uso. Com um turno rodando na remota, o reinício espera ele acabar. A interface que sincroniza não pode ser a de desenvolvimento: use o AppImage N+1 (o "Reproduzir a atualização na máquina", acima, gera um).
 
 ## O ícone na barra de tarefas
 
