@@ -33,7 +33,9 @@ export interface PopoverProps {
  * Um botão pequeno, na barra de status, que abre em cima dele um painel no fundo do app (os detalhes
  * do uso de uma conta), alinhado a um dos lados do botão (à direita, sem dizer), para o painel caber
  * na janela: ao passar o mouse, fechando quando ele sai do botão e do painel, ou pelo clique (o
- * teclado). Clicar fora, apertar Esc ou o botão de novo fecha.
+ * teclado). Clicar fora, apertar Esc ou o botão de novo fecha. O painel não passa da barra de
+ * título: mais alto que a janela, ele rola por dentro, sem encolher o que tem (nem um título que
+ * corta o texto).
  */
 export function Popover({
   trigger,
@@ -79,7 +81,7 @@ export function Popover({
       {open && (
         <div className={`absolute ${ALIGNS[align]} bottom-full z-20 pb-1.5`}>
           <div
-            className={`flex ${WIDTHS[width]} flex-col gap-3 rounded-xl border border-line bg-canvas p-3`}
+            className={`scrollbar-none flex max-h-popover ${WIDTHS[width]} flex-col gap-3 overflow-x-hidden overflow-y-auto rounded-xl border border-line bg-canvas p-3 *:shrink-0`}
           >
             {children}
           </div>

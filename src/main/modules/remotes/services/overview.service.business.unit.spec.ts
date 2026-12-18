@@ -41,6 +41,13 @@ const USAGE = { cpu: 12.5, cores: 8, memory: { used: 4_000, total: 16_000 } };
 const DISK = [{ kind: 'private', used: 30, free: 70, total: 100 }] as const;
 const BUSY = { cpu: 97, cores: 64, memory: { used: 90_000, total: 128_000 } };
 
+/** A GPU que cada servidor lê na própria máquina: a daqui e a da forja. */
+const HERE_GPU = [{ name: 'GeForce RTX 3060', used: 12, memory: { used: 1_000, total: 12_000 } }];
+const FAR_GPU = [
+  { name: 'A100', used: 88, memory: { used: 70_000, total: 80_000 } },
+  { name: 'A100', used: 40, memory: { used: 20_000, total: 80_000 } },
+];
+
 /** Deixa rodar tudo o que já está na fila das promessas (sem esperar tempo nenhum). */
 function settle(): Promise<void> {
   return new Promise<void>((done) => {
@@ -213,7 +220,7 @@ describe('OverviewService', () => {
       states: ok([HERE, FAR]),
       replies: {
         'local machine:usage': [ok({ cpu: 'muito' })],
-        'forja machine:usage': [ok({ ...BUSY, gpu: 3 })],
+        'forja machine:usage': [ok({ ...BUSY, npu: 3 })],
       },
     });
     expect(
@@ -341,6 +348,54 @@ describe('OverviewService', () => {
         machines: [
           { ...HERE, sync: current, usage: USAGE },
           { ...FAR, sync: waiting, usage: BUSY },
+        ],
+      }),
+    );
+  });
+
+  test('[OVER0-BUS-U12] each machine shows the GPU its own server read, as it came: the remote one is not the local one', async () => {
+    const fleet = new Fleet({
+      states: ok([HERE, FAR]),
+      replies: {
+        'local machine:usage': [ok({ ...USAGE, gpu: HERE_GPU })],
+        'forja machine:usage': [ok({ ...BUSY, gpu: FAR_GPU })],
+      },
+    });
+    expect(
+      await new OverviewService(
+        fleet,
+        new InstantMock(),
+        new DetailsService(new Fleet()),
+      ).execute(),
+    ).toStrictEqual(
+      ok({
+        machines: [
+          { ...HERE, usage: { ...USAGE, gpu: HERE_GPU } },
+          { ...FAR, usage: { ...BUSY, gpu: FAR_GPU } },
+        ],
+      }),
+    );
+  });
+
+  test('[OVER0-BUS-U13] an older server answers without the GPU, and its usage comes without it, next to a machine that has one', async () => {
+    const fleet = new Fleet({
+      states: ok([HERE, FAR]),
+      replies: {
+        'local machine:usage': [ok({ ...USAGE, gpu: HERE_GPU })],
+        'forja machine:usage': [ok(BUSY)],
+      },
+    });
+    expect(
+      await new OverviewService(
+        fleet,
+        new InstantMock(),
+        new DetailsService(new Fleet()),
+      ).execute(),
+    ).toStrictEqual(
+      ok({
+        machines: [
+          { ...HERE, usage: { ...USAGE, gpu: HERE_GPU } },
+          { ...FAR, usage: BUSY },
         ],
       }),
     );

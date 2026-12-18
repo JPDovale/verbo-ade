@@ -1275,7 +1275,8 @@
       "categories": {
         "business": true,
         "validation": false,
-        "contract": false
+        "contract": false,
+        "browser": true
       },
       "level": "unit"
     },
@@ -5826,6 +5827,15 @@
       },
       "level": "unit"
     },
+    "src/server/modules/machine/repositories/gpu.repository.ts": {
+      "code": "GPU",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
     "src/server/modules/machine/repositories/limits.repository.ts": {
       "code": "MCLMR",
       "categories": {
@@ -8195,6 +8205,15 @@
     },
     "src/server/shared/providers/git/adapters/exec-file.adapter.ts": {
       "code": "GITEFA",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/server/shared/providers/gpu/adapters/nvidia-smi.adapter.ts": {
+      "code": "NVIDIA",
       "categories": {
         "business": true,
         "validation": false,

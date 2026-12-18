@@ -16,6 +16,11 @@
    */
   --spacing-composer: 60vh;
   /*
+   * Até onde o painel de um botão da barra de status cresce (`max-h-popover`): a janela fora a barra
+   * de status embaixo (com o afastamento do painel) e a de título em cima; só depois disso ele rola.
+   */
+  --spacing-popover: calc(100dvh - 5rem);
+  /*
    * As grades que se ajustam à largura: os cartões (quantas colunas de pelo menos 16rem couberem; a
    * galeria maximizada ganha colunas) e os ícones de um agente (quadrados de pelo menos 2.5rem).
    */

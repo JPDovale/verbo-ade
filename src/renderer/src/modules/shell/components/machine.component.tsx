@@ -7,7 +7,11 @@ import { Popover } from '../../../design-system/primitives/popover.primitive';
 import { Spacer } from '../../../design-system/primitives/spacer.primitive';
 import { Stack } from '../../../design-system/primitives/stack.primitive';
 import { Text } from '../../../design-system/primitives/text.primitive';
-import type { MachineUsage, MachineVolume } from '../../../../../shared/schemas/machine.schema';
+import type {
+  MachineGpu,
+  MachineUsage,
+  MachineVolume,
+} from '../../../../../shared/schemas/machine.schema';
 import type {
   MachineAccount,
   MachineJobKind,
@@ -29,6 +33,14 @@ function toneOf(used: number): 'ok' | 'warning' | 'limited' {
 /** Uma porcentagem sem casas. */
 function percent(value: number): string {
   return `${String(Math.round(value))}%`;
+}
+
+/** Uma memória (a da máquina ou a de uma GPU): a em uso e a total, em bytes. */
+type Memory = MachineUsage['memory'];
+
+/** O quanto de uma memória está em uso, em porcentagem. */
+function shareOf(memory: Memory): number {
+  return (memory.used / memory.total) * 100;
 }
 
 /** O quanto de um volume está ocupado, em porcentagem, como o `Use%` do `df` (sem os reservados). */
@@ -142,7 +154,29 @@ function shortOf(name: string): string {
   return name.length > SHORT ? `${name.slice(0, SHORT - 1)}…` : name;
 }
 
-/** A CPU, a memória e o disco mais cheio (quando o passo deixa) na barra, cada um com a barrinha em pé. */
+/** Uma memória na barra: a usada e a total em GB (na largura da total), com a barrinha da parte em uso. */
+function MemoryGauge({
+  name,
+  memory,
+}: {
+  readonly name: string;
+  readonly memory: Memory;
+}): ReactElement {
+  const text = useWording();
+  return (
+    <Gauge
+      name={name}
+      used={shareOf(memory)}
+      value={text.gigabytes(memory.used, memory.total)}
+      widest={text.gigabytes(memory.total, memory.total)}
+    />
+  );
+}
+
+/**
+ * A CPU, a memória, a GPU mais usada e a memória dela (quando a máquina tem) e o disco mais cheio
+ * (quando o passo deixa) na barra, cada um com a barrinha em pé.
+ */
 function Gauges({
   usage,
   disk,
@@ -151,17 +185,18 @@ function Gauges({
   readonly disk: boolean;
 }): ReactElement {
   const text = useWording();
-  const memory = (usage.memory.used / usage.memory.total) * 100;
+  const gpu = usage.gpu?.[0];
   const fullest = disk ? usage.disk?.[0] : undefined;
   return (
     <>
       <Gauge name={text.cpu} used={usage.cpu} value={percent(usage.cpu)} widest={percent(100)} />
-      <Gauge
-        name={text.ram}
-        used={memory}
-        value={text.gigabytes(usage.memory.used, usage.memory.total)}
-        widest={text.gigabytes(usage.memory.total, usage.memory.total)}
-      />
+      <MemoryGauge memory={usage.memory} name={text.ram} />
+      {gpu !== undefined && (
+        <>
+          <Gauge name={text.gpu} used={gpu.used} value={percent(gpu.used)} widest={percent(100)} />
+          <MemoryGauge memory={gpu.memory} name={text.vram} />
+        </>
+      )}
       {fullest !== undefined && (
         <Gauge
           name={text.disk}
@@ -244,10 +279,49 @@ function Meters({
   );
 }
 
-/** A CPU (com os núcleos), a memória e cada disco (em porcentagem, com o usado e o total) nos detalhes. */
+/** Uma memória nos detalhes: em porcentagem (na largura de 100%), com a usada e a total em GB embaixo. */
+function MemoryRow({
+  name,
+  memory,
+}: {
+  readonly name: string;
+  readonly memory: Memory;
+}): ReactElement {
+  const text = useWording();
+  return (
+    <Row
+      detail={text.gigabytes(memory.used, memory.total)}
+      name={name}
+      used={shareOf(memory)}
+      value={percent(shareOf(memory))}
+      widest={percent(100)}
+    />
+  );
+}
+
+/** Uma GPU nos detalhes: o uso, com o nome do aparelho embaixo, e a memória dela. */
+function GpuRows({ gpu }: { readonly gpu: MachineGpu }): ReactElement {
+  const text = useWording();
+  return (
+    <>
+      <Row
+        detail={gpu.name}
+        name={text.gpu}
+        used={gpu.used}
+        value={percent(gpu.used)}
+        widest={percent(100)}
+      />
+      <MemoryRow memory={gpu.memory} name={text.gpuMemory} />
+    </>
+  );
+}
+
+/**
+ * A CPU (com os núcleos), a memória, cada GPU e a memória dela, e cada disco (em porcentagem, com o
+ * usado e o total) nos detalhes.
+ */
 function Rows({ usage }: { readonly usage: MachineUsage }): ReactElement {
   const text = useWording();
-  const memory = (usage.memory.used / usage.memory.total) * 100;
   // Os mais largos: a máquina toda tomada (100%).
   const full = percent(100);
   return (
@@ -259,13 +333,11 @@ function Rows({ usage }: { readonly usage: MachineUsage }): ReactElement {
         value={percent(usage.cpu)}
         widest={full}
       />
-      <Row
-        detail={text.gigabytes(usage.memory.used, usage.memory.total)}
-        name={text.memory}
-        used={memory}
-        value={percent(memory)}
-        widest={full}
-      />
+      <MemoryRow memory={usage.memory} name={text.memory} />
+      {(usage.gpu ?? []).map((gpu, index) => (
+        // As GPUs não têm outro nome único (duas iguais têm o mesmo nome); a ordem é a do servidor.
+        <GpuRows gpu={gpu} key={index} />
+      ))}
       {(usage.disk ?? []).map((volume) => (
         <Row
           detail={text.gigabytes(volume.used, volume.total)}

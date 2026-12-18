@@ -16,7 +16,7 @@ describe('Popover', () => {
     expect(button.getAttribute('aria-expanded')).toBe('true');
     const panel = within(container).getByText('detalhes').parentElement;
     expect(panel?.className).toBe(
-      'flex w-72 flex-col gap-3 rounded-xl border border-line bg-canvas p-3',
+      'scrollbar-none flex max-h-popover w-72 flex-col gap-3 overflow-x-hidden overflow-y-auto rounded-xl border border-line bg-canvas p-3 *:shrink-0',
     );
     expect(panel?.parentElement?.className).toBe('absolute right-0 bottom-full z-20 pb-1.5');
     expect(opened).toStrictEqual(['open']);
@@ -64,7 +64,7 @@ describe('Popover', () => {
     );
     fireEvent.click(within(container).getByRole('button', { name: 'Uso de Forja' }));
     expect(within(container).getByText('detalhes').parentElement?.className).toBe(
-      'flex w-80 flex-col gap-3 rounded-xl border border-line bg-canvas p-3',
+      'scrollbar-none flex max-h-popover w-80 flex-col gap-3 overflow-x-hidden overflow-y-auto rounded-xl border border-line bg-canvas p-3 *:shrink-0',
     );
   });
 
@@ -97,7 +97,7 @@ describe('Popover', () => {
     fireEvent.click(button);
     const panel = within(container).getByText('detalhes').parentElement;
     expect(panel?.className).toBe(
-      'flex w-72 flex-col gap-3 rounded-xl border border-line bg-canvas p-3',
+      'scrollbar-none flex max-h-popover w-72 flex-col gap-3 overflow-x-hidden overflow-y-auto rounded-xl border border-line bg-canvas p-3 *:shrink-0',
     );
     expect(panel?.parentElement?.className).toBe('absolute left-0 bottom-full z-20 pb-1.5');
     expect(opened).toStrictEqual(['open']);
