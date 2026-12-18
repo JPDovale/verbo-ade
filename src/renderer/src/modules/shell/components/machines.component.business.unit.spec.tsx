@@ -225,7 +225,7 @@ describe('MachinesComponent', () => {
     fireEvent.click(others);
     const panel = others.nextElementSibling;
     expect(panel?.firstElementChild?.className).toBe(
-      'flex w-80 flex-col gap-3 rounded-xl border border-line bg-canvas p-3',
+      'scrollbar-none flex max-h-popover w-80 flex-col gap-3 overflow-x-hidden overflow-y-auto rounded-xl border border-line bg-canvas p-3',
     );
     expect(
       Array.from(panel?.querySelectorAll('svg[role="img"]') ?? [], (dot) =>
