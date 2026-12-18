@@ -15,17 +15,17 @@ export interface StatusBarProps {
 }
 
 /**
- * A barra de status, no pé da janela: nada à esquerda; à direita, o quadro de cada máquina (com os
- * limites dela, e, nos detalhes da em foco, o que anda no projeto escolhido) e o uso do plano de cada
- * conta, que abrem os detalhes em cima.
+ * A barra de status, no pé da janela: à esquerda, o uso do plano de cada conta; à direita, o quadro
+ * de cada máquina (com os limites dela, e, nos detalhes da em foco, o que anda no projeto escolhido).
+ * Cada um abre os detalhes em cima.
  */
 export function StatusBarComponent({ machines, fitting, running }: StatusBarProps): ReactElement {
   const usage = useUsage();
   return (
     <Bar orientation="status">
+      <UsageComponent accounts={usage.accounts} />
       <Spacer />
       <MachinesComponent fitting={fitting} machines={machines} running={running} />
-      <UsageComponent accounts={usage.accounts} />
     </Bar>
   );
 }

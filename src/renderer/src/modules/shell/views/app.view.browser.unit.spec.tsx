@@ -130,9 +130,10 @@ interface Fleet {
  * reler): o processo principal diz as máquinas e guarda o foco; as listagens de cada máquina vêm sem
  * trocar o foco; as outras chamadas respondem o mundo da em foco. A latência é a do que está em `held`:
  * `remotes:focus` espera `held.focus`, e o mundo da máquina (os projetos, os chats e o resto),
- * `held.world`. Trocar `held` por um novo segura a próxima troca.
+ * `held.world`. Trocar `held` por um novo segura a próxima troca. O que vem em `answers` troca, em
+ * qualquer máquina, a resposta de sempre (as contas lidas, por exemplo).
  */
-function slowFleet(): Fleet {
+function slowFleet(answers: Record<string, unknown> = {}): Fleet {
   cleanup();
   localStorage.clear();
   document.documentElement.lang = 'en';
@@ -162,7 +163,7 @@ function slowFleet(): Fleet {
     (channel, input) =>
       own[channel]?.(input) ??
       state.held.world.promise.then(
-        () => ({ ...QUIET, ...ANSWERS, ...WORLDS[main.focused] })[channel],
+        () => ({ ...QUIET, ...ANSWERS, ...answers, ...WORLDS[main.focused] })[channel],
       ),
     bus.subscribe,
   );
@@ -244,9 +245,9 @@ function stageText(container: HTMLElement): string | null | undefined {
   return areasOf(container).stage?.textContent;
 }
 
-/** Abre o app na local, com tudo dela já na tela (e as abas da fazenda na faixa). */
-async function opened() {
-  const state = slowFleet();
+/** Abre o app na local (com as respostas dadas), com tudo dela já na tela e as abas da fazenda na faixa. */
+async function opened(answers: Record<string, unknown> = {}) {
+  const state = slowFleet(answers);
   const { container } = render(<AppView />);
   const view = within(container);
   await view.findByText('Chat daqui');
@@ -278,6 +279,49 @@ function downloading(state: Fleet, received: number): void {
   const sync = { state: 'downloading', version: '0.1.0', received, total: 1000, reason: null };
   state.machines = [HERE, { ...FARM, sync }];
   act(() => state.bus.emit(remotesEvents.changed.channel, {}));
+}
+
+/** Uma conta lida, com as duas janelas: a marca e as barras dela vão no canto esquerdo da barra de status. */
+const PLAN: Record<string, unknown> = {
+  'connections:usage': ok({
+    accounts: [
+      {
+        connection: 'codex-assinatura',
+        provider: 'codex',
+        label: 'Assinatura',
+        status: 'ok',
+        plan: 'plus',
+        windows: [
+          { kind: 'session', used: 5 },
+          { kind: 'weekly', used: 40 },
+        ],
+      },
+    ],
+  }),
+};
+
+/** Uma caixa inteira dentro da janela: nada dela passa da borda esquerda, da direita nem da de cima. */
+const INSIDE = { left: true, right: true, top: true };
+
+/** De que bordas da janela a caixa não passa (sem caixa, de nenhuma). */
+function insideOf(box: Box | undefined) {
+  return {
+    left: (box?.x ?? -1) >= 0,
+    right: (box?.x ?? 0) + (box?.width ?? Infinity) <= window.innerWidth,
+    top: (box?.y ?? -1) >= 0,
+  };
+}
+
+/**
+ * Passa o mouse sobre o botão de uma conta e, com a tela pintada, mede a caixa dele e de que bordas
+ * da janela o painel que abriu não passa; depois tira o mouse.
+ */
+async function hovered(account: HTMLElement) {
+  fireEvent.pointerEnter(account);
+  await painted();
+  const panel = insideOf(boxOf(account.nextElementSibling?.firstElementChild));
+  fireEvent.pointerLeave(account);
+  return { account: boxOf(account), panel };
 }
 
 /** Uma troca com a máquina de destino lenta, medindo cada fase: pedida, confirmada sem os dados, com eles. */
@@ -375,10 +419,10 @@ describe('AppView in a real browser', () => {
         (part) => `${part.tagName}:${part.getAttribute('aria-hidden')}:${part.textContent}`,
       ),
     ).toStrictEqual([
+      'SPAN:true:',
       'DIV:true:',
       'SPAN:true:',
       'DIV:null:ConnectednotebookCPU100%40%RAM8.0/8.0 GB2.0/8.0 GBConnectedFazendaCPU100%40%RAM8.0/8.0 GB2.0/8.0 GB',
-      'SPAN:true:',
     ]);
     expect(await boxesOf(container)).toStrictEqual(boxes);
     held.focus.resolve();
@@ -494,5 +538,21 @@ describe('AppView in a real browser', () => {
       NAMELESS,
       NAMELESS,
     ]);
+  });
+
+  test('[SHAPPV-BRW-U10] with an account read, the pointer over it opens its details whole inside the window, narrow or wide; in the narrow one the account keeps its box and the frames of the machines stay without the names', async () => {
+    await page.viewport(NARROW, 800);
+    const { view } = await opened(PLAN);
+    const account = await view.findByRole('button', { name: 'Usage of Assinatura' });
+    await painted();
+    const narrow = await hovered(account);
+    const frames = framesOf(view);
+    await page.viewport(1280, 800);
+    await painted();
+    const wide = await hovered(account);
+    expect(narrow.panel).toStrictEqual(INSIDE);
+    expect(wide.panel).toStrictEqual(INSIDE);
+    expect(narrow.account).toStrictEqual(wide.account);
+    expect(frames).toStrictEqual(NAMELESS);
   });
 });

@@ -73,4 +73,23 @@ describe('UsageComponent', () => {
     fireEvent.pointerEnter(view.getByRole('button', { name: 'Usage of ana@firma.com' }));
     expect(view.getByText('ana@firma.com').tagName).toBe('SPAN');
   });
+
+  test('[SHUSGC-BUS-U05] opened, the details of each account come out of its own button, above it and from its left edge', () => {
+    document.documentElement.lang = 'en';
+    const { container } = render(<UsageComponent accounts={[codex, claude]} />);
+    const view = within(container);
+    const first = view.getByRole('button', { name: 'Usage of Assinatura' });
+    const second = view.getByRole('button', { name: 'Usage of Casa' });
+    fireEvent.click(second);
+    expect(first.nextElementSibling).toBe(null);
+    expect(second.nextElementSibling?.className).toBe('absolute left-0 bottom-full z-20 pb-1.5');
+    expect(
+      second.nextElementSibling?.contains(view.getByText('Could not read the usage now.')),
+    ).toBe(true);
+    fireEvent.click(second);
+    fireEvent.click(first);
+    expect(second.nextElementSibling).toBe(null);
+    expect(first.nextElementSibling?.className).toBe('absolute left-0 bottom-full z-20 pb-1.5');
+    expect(first.nextElementSibling?.contains(view.getByText('plus plan'))).toBe(true);
+  });
 });
