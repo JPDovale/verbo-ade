@@ -7189,6 +7189,10 @@
       "spec": "src/server/shared/providers/download/adapters/fetch.adapter.business.unit.spec.ts",
       "assertions": 5
     },
+    "FETCH-BUS-U08": {
+      "spec": "src/server/shared/providers/download/adapters/fetch.adapter.business.unit.spec.ts",
+      "assertions": 1
+    },
     "FIEL0-BUS-U01": {
       "spec": "src/renderer/src/design-system/patterns/field.pattern.business.unit.spec.tsx",
       "assertions": 1
