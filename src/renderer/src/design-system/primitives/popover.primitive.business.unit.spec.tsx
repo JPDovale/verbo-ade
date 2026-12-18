@@ -80,4 +80,28 @@ describe('Popover', () => {
     );
     expect(button.parentElement?.className).toBe('no-drag relative flex h-7 max-h-full');
   });
+
+  test('[POPOVR-BUS-U06] aligned to the left, the panel opens above the button from its left edge, as wide as always, and closes the same way', () => {
+    const opened: string[] = [];
+    const { container } = render(
+      <Popover
+        align="left"
+        label="Uso de Casa"
+        onOpen={() => opened.push('open')}
+        trigger={<span>C</span>}
+      >
+        <span>detalhes</span>
+      </Popover>,
+    );
+    const button = within(container).getByRole('button', { name: 'Uso de Casa' });
+    fireEvent.click(button);
+    const panel = within(container).getByText('detalhes').parentElement;
+    expect(panel?.className).toBe(
+      'flex w-72 flex-col gap-3 rounded-xl border border-line bg-canvas p-3',
+    );
+    expect(panel?.parentElement?.className).toBe('absolute left-0 bottom-full z-20 pb-1.5');
+    expect(opened).toStrictEqual(['open']);
+    fireEvent.keyDown(button, { key: 'Escape' });
+    expect(within(container).queryByText('detalhes')).toBe(null);
+  });
 });

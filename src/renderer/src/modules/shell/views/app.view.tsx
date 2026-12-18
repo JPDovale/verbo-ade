@@ -427,10 +427,10 @@ function Bare({
         <Layout variant="stage">{children}</Layout>
       </Layout>
       <Bar orientation="status">
+        {arriving && <Sketch />}
         <Spacer />
         {arriving && <Sketch />}
         <MachinesComponent fitting={fitting} machines={machines} />
-        {arriving && <Sketch />}
       </Bar>
     </>
   );

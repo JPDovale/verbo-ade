@@ -1,4 +1,4 @@
-import { render } from '@testing-library/react';
+import { fireEvent, render, within } from '@testing-library/react';
 import { afterEach, describe, expect, test } from 'vitest';
 import { Fit } from './fit.primitive';
 
@@ -77,5 +77,45 @@ describe('Fit', () => {
       [150, 421],
     ]);
     expect(watcher.disconnected).toStrictEqual([0]);
+  });
+
+  test('[FIT-BUS-U03] a new form of what is inside (another step) makes it observe what is inside again, which the browser reports at once, so it is measured even at the same size; the same form does not, and what is inside stays mounted, with its state', () => {
+    const watcher = watching();
+    const sizes: number[][] = [];
+    const report = (room: number, width: number): number => sizes.push([room, width]);
+    const { container, rerender } = render(
+      <Fit onFit={report} shape="full">
+        <input aria-label="Quadro" />
+      </Fit>,
+    );
+    const view = within(container);
+    const input = view.getByRole('textbox', { name: 'Quadro' });
+    fireEvent.change(input, { target: { value: 'aberto' } });
+    const area = container.firstElementChild;
+    sized(area, 200);
+    sized(area?.firstElementChild, 420.6);
+    watcher.fire();
+    rerender(
+      <Fit onFit={report} shape="nameless">
+        <input aria-label="Quadro" />
+      </Fit>,
+    );
+    watcher.fire();
+    rerender(
+      <Fit onFit={report} shape="nameless">
+        <input aria-label="Quadro" />
+      </Fit>,
+    );
+    expect(sizes).toStrictEqual([
+      [200, 421],
+      [200, 421],
+    ]);
+    expect(watcher.observed.map((element) => element.className)).toStrictEqual([
+      'flex min-w-0 justify-end',
+      'flex shrink-0 items-center gap-1',
+      'flex shrink-0 items-center gap-1',
+    ]);
+    expect(watcher.disconnected).toStrictEqual([]);
+    expect(view.getByDisplayValue('aberto')).toBe(input);
   });
 });

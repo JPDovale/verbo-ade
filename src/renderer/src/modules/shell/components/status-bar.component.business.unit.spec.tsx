@@ -22,6 +22,18 @@ const LOCAL = {
   server: { id: 'srv-1', name: 'notebook', version: '0.0.6', build: 'abc' },
 } as const;
 
+/** Uma conta do Codex, com as duas janelas lidas. */
+const ACCOUNT = {
+  connection: 'codex-assinatura',
+  provider: 'codex',
+  label: 'Assinatura',
+  status: 'ok',
+  windows: [
+    { kind: 'session', used: 5 },
+    { kind: 'weekly', used: 40 },
+  ],
+} as const;
+
 /** Os testes, 2 de 2; os sandboxes, sem limite; os comandos da fila, 0 de 4. */
 const JOBS = {
   tests: { limit: 2, occupancy: { running: 2, queued: 3 } },
@@ -40,7 +52,7 @@ function mainAnswering(answers: Record<string, unknown>): void {
 }
 
 describe('StatusBarComponent', () => {
-  test('[SHSTBC-BUS-U01] a bar at the foot, as tall as the title bar: nothing to the left and, to the right, the machine usage beside the accounts, once read', async () => {
+  test('[SHSTBC-BUS-U01] a bar at the foot, as tall as the title bar: the usage of the accounts to the left and, to the right, the machine usage, once read', async () => {
     document.documentElement.lang = 'en';
     mainAnswering({
       'machine:usage': ok({
@@ -59,18 +71,21 @@ describe('StatusBarComponent', () => {
       'DIV',
       'DIV',
     ]);
-    expect(bar?.children[0]?.className).toBe('flex-1');
-    expect(bar?.children[1]?.contains(machine)).toBe(true);
-    expect(bar?.children[2]?.textContent).toBe('');
+    expect(bar?.children[0]?.textContent).toBe('');
+    expect(bar?.children[1]?.className).toBe('flex-1');
+    expect(bar?.children[2]?.contains(machine)).toBe(true);
   });
 
-  test('[SHSTBC-BUS-U02] with nothing going on and no machine reading, only the accounts are left, to the right', async () => {
+  test('[SHSTBC-BUS-U02] with nothing going on and no machine reading, only the accounts are left, to the left', async () => {
     mainAnswering({});
     const { container } = render(<StatusBarComponent fitting={FULL} />);
     await act(() => Promise.resolve());
     expect(
       Array.from(container.firstElementChild?.children ?? [], (part) => part.nodeName),
     ).toStrictEqual(['DIV', 'DIV']);
+    expect(
+      Array.from(container.firstElementChild?.children ?? [], (part) => part.className),
+    ).toStrictEqual(['flex flex-row gap-0.5 items-center', 'flex-1']);
   });
 
   test('[SHSTBC-BUS-U03] with no project chosen, the command queue shows in the frame of the machine, beside the tests and the sandboxes, and no item of limits stands apart', async () => {
@@ -104,7 +119,7 @@ describe('StatusBarComponent', () => {
     );
     expect(
       Array.from(container.firstElementChild?.children ?? [], (part) => part.className),
-    ).toStrictEqual(['flex-1', 'flex min-w-0 justify-end', 'flex flex-row gap-0.5 items-center']);
+    ).toStrictEqual(['flex flex-row gap-0.5 items-center', 'flex-1', 'flex min-w-0 justify-end']);
   });
 
   test('[SHSTBC-BUS-U04] with remote machines given, the bar shows the usage of each one by name, from the machines themselves, and reads nothing apart', async () => {
@@ -186,5 +201,30 @@ describe('StatusBarComponent', () => {
         .getByRole('button', { name: 'Usage of notebook' })
         .parentElement?.contains(view.getByRole('button', { name: 'Tests' })),
     ).toBe(true);
+  });
+
+  test('[SHSTBC-BUS-U06] with an account read, its usage stands in the first part of the bar, and none of it is left after the space between the ends', async () => {
+    document.documentElement.lang = 'en';
+    mainAnswering({
+      'connections:usage': ok({ accounts: [ACCOUNT] }),
+      'machine:usage': ok(USAGE),
+    });
+    const { container } = render(<StatusBarComponent fitting={FULL} />);
+    const view = within(container);
+    const account = await view.findByRole('button', { name: 'Usage of Assinatura' });
+    const machine = await view.findByRole('button', { name: 'Machine usage' });
+    const bar = container.firstElementChild;
+    expect(view.getAllByRole('button', { name: 'Usage of Assinatura' })).toHaveLength(1);
+    expect(Array.from(bar?.children ?? [], (part) => part.contains(account))).toStrictEqual([
+      true,
+      false,
+      false,
+    ]);
+    expect(bar?.children[1]?.className).toBe('flex-1');
+    expect(Array.from(bar?.children ?? [], (part) => part.contains(machine))).toStrictEqual([
+      false,
+      false,
+      true,
+    ]);
   });
 });
