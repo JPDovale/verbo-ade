@@ -2,6 +2,24 @@
 
 What changed in each version of Verbo ADE, newest first. It is the same text as the **What's new** page, in the app's Settings, and as the notes of each release on GitHub.
 
+## 0.0.9 — 2026-12-18
+
+### New
+
+- **Agents run commands in the background.** An agent can start a long shell command (a dev server, a watcher, a long build), keep working, read the new output later and stop it. Each command shows up in the conversation in a block with the command, the machine, the chat and its state, with **Stop** while it runs. Archiving a task or deleting a chat stops its commands, the ones its subagents started included. A new **Background commands** limit in **Settings → Machine** (1 to 32) caps how many the agents leave running together on each machine.
+- **A delegated agent can ask you for approval.** In a project agent's window, turn on **Ask for approval also as a delegated task** (under **Approval from the person**), and its delegated tasks can ask you to approve what a check says only a person can decide. The request reaches you in the agent's chat, and only you approve. It starts off; Polaris comes with it on.
+- **The status bar has room, and each machine carries its own queues.** The items of the status bar share one height and spacing. The test queue, the command queue and the project's sandboxes leave the corner of the bar and go into the details of the machine in focus, and each machine's frame shows its command queue next to the tests and sandboxes.
+
+### Improvements
+
+- **Dictated text shows up early and in order.** While you speak, the text already heard appears in the message box sooner and always in the order you said it. Only the heard text is dimmed, not the whole box, and a message whose sending fails is no longer lost when you started dictating meanwhile.
+- **Each delegated task gets its own working copy.** A task you delegate from your chat gets its own copy and branch, out of the project's base, even when your chat works in a copy of its own. The agents inside a task still share the task's copy.
+
+### Fixes
+
+- **Machine accounts and limits no longer vanish.** A slow login check no longer marks an account as signed out, and a read that fails or is late keeps the last accounts and limits until the next one that works. A limit that could not be read shows as unknown (`1/–`), apart from "no limit", and the version sync never shows an older step.
+- **A steady status bar and machine labels.** A machine's label in the contexts strip keeps its width with or without a mark, the machine frames no longer freeze while a remote machine downloads its version, and switching machines in a narrow window keeps the bar as it was.
+
 ## 0.0.8 — 2026-12-17
 
 ### New
