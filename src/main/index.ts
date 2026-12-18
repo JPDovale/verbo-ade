@@ -320,7 +320,7 @@ function machineHandlers(link: WebsocketAdapter, ipc: ElectronAdapter, secret: s
   const relay = new RelayService(fleet, ipc, new SyncService(fleet), align);
   const announce = new AnnounceService(ipc);
   const timer = new TimeoutAdapter();
-  const details = new DetailsService(fleet, timer);
+  const details = new DetailsService(fleet);
   const marks = new MarksService(fleet, ipc, new TimeoutAdapter());
   fleet.listen((machine, channel, data) => {
     void relay.execute(machine, channel, data);

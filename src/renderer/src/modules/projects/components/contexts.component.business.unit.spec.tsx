@@ -79,6 +79,23 @@ function labelsOf(view: ReturnType<typeof within>): (string | null)[][] {
   );
 }
 
+/**
+ * A forma de cada rótulo de grupo da faixa: as classes dele e, na ordem, o tipo e as classes de cada
+ * parte (a divisória, o ponto da conexão, o lugar do sinal e o nome).
+ */
+function partsOfLabels(view: ReturnType<typeof within>): string[][] {
+  return Array.from(
+    view.getByRole('group', { name: 'Contexts' }).querySelectorAll(':scope > span'),
+    (label: Element) => [
+      String(label.getAttribute('class')),
+      ...Array.from(
+        label.children,
+        (part: Element) => `${part.tagName.toLowerCase()}:${String(part.getAttribute('class'))}`,
+      ),
+    ],
+  );
+}
+
 /** A faixa com o lugar e os contextos de verdade, e embaixo o que a barra mostraria. */
 function Harness({ browsing }: { readonly browsing?: readonly string[] }) {
   const place = usePlace();
@@ -648,5 +665,35 @@ describe('ContextsComponent', () => {
       ':0:null',
     ]);
     expect(labelsOf(view)).toStrictEqual([['Connected'], ['No answer']]);
+  });
+
+  test('[CONT1-BUS-U20] the label of a machine has the same parts and classes with or without the sign of the machine, in focus or not: its width does not depend on the sign', async () => {
+    mainAnswering({
+      'projects:list': ok({ projects: [], invalid: [] }),
+      'remotes:projects': ok({ projects: [], invalid: [] }),
+    });
+    const { container, rerender } = render(<Fleeted list={[here, farm]} />);
+    const view = within(container);
+    await waitFor(() => expect(view.getAllByTitle('Personal')).toHaveLength(2));
+    const bare = partsOfLabels(view);
+    expect(labelsOf(view)).toStrictEqual([['Connected'], ['Connected']]);
+    rerender(<Fleeted list={[here, farm]} machineMarkOf={machineMarkOf} />);
+    expect(labelsOf(view)).toStrictEqual([['Connected'], ['Connected', 'Waiting for your answer']]);
+    expect(partsOfLabels(view)).toStrictEqual(bare);
+    expect(bare).toStrictEqual([
+      [
+        'flex h-7 shrink-0 items-center gap-1.5 px-1 text-xs text-muted',
+        'svg:size-2 shrink-0 fill-current text-positive',
+        'span:flex size-5 shrink-0 items-center justify-center',
+        'span:max-w-24 truncate',
+      ],
+      [
+        'flex h-7 shrink-0 items-center gap-1.5 px-1 text-xs text-faint',
+        'span:mr-1.5 h-4 w-px bg-line-strong',
+        'svg:size-2 shrink-0 fill-current text-positive',
+        'span:flex size-5 shrink-0 items-center justify-center',
+        'span:max-w-24 truncate',
+      ],
+    ]);
   });
 });

@@ -33,11 +33,7 @@ const USAGE = { cpu: 12.5, cores: 8, memory: { used: 4_000, total: 16_000 } };
 
 function handler(fleet: Fleet): OverviewHandler {
   return new OverviewHandler(
-    new OverviewService(
-      fleet,
-      new InstantMock(),
-      new DetailsService(new Fleet(), new InstantMock()),
-    ),
+    new OverviewService(fleet, new InstantMock(), new DetailsService(new Fleet())),
   );
 }
 

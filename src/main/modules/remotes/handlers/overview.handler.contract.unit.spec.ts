@@ -3,7 +3,6 @@ import { remotesContract } from '../../../../shared/contracts/remotes.contract';
 import { dispatch } from '../../../../shared/kernel/dispatch';
 import { ok } from '../../../../shared/kernel/result';
 import { ScriptedMock as Fleet } from '../../../shared/providers/fleet/mocks/scripted.mock';
-import { EndlessMock } from '../../../shared/providers/timer/mocks/endless.mock';
 import { InstantMock } from '../../../shared/providers/timer/mocks/instant.mock';
 import { OverviewService } from '../services/overview.service';
 import { OverviewHandler } from './overview.handler';
@@ -13,11 +12,7 @@ const USAGE = { cpu: 12.5, cores: 8, memory: { used: 4_000, total: 16_000 } };
 
 function handler(fleet: Fleet): OverviewHandler {
   return new OverviewHandler(
-    new OverviewService(
-      fleet,
-      new InstantMock(),
-      new DetailsService(new Fleet(), new InstantMock()),
-    ),
+    new OverviewService(fleet, new InstantMock(), new DetailsService(new Fleet())),
   );
 }
 
@@ -60,7 +55,7 @@ describe('OverviewHandler (contract)', () => {
         'local code-host:list': [ok({ accounts: [{ id: 'github-t1', login: 'ana' }] })],
       },
     });
-    const details = new DetailsService(fleet, new EndlessMock([5_000]));
+    const details = new DetailsService(fleet);
     details.execute({ machine: 'local', cause: 'host:restored' });
     await new Promise<void>((done) => {
       setImmediate(() => {

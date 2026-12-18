@@ -801,6 +801,26 @@
       "spec": "src/main/modules/remotes/services/align.service.business.unit.spec.ts",
       "assertions": 3
     },
+    "ALIG0-BUS-U17": {
+      "spec": "src/main/modules/remotes/services/align.service.business.unit.spec.ts",
+      "assertions": 4
+    },
+    "ALIG0-BUS-U18": {
+      "spec": "src/main/modules/remotes/services/align.service.business.unit.spec.ts",
+      "assertions": 2
+    },
+    "ALIG0-BUS-U19": {
+      "spec": "src/main/modules/remotes/services/align.service.business.unit.spec.ts",
+      "assertions": 2
+    },
+    "ALIG0-BUS-U20": {
+      "spec": "src/main/modules/remotes/services/align.service.business.unit.spec.ts",
+      "assertions": 3
+    },
+    "ALIG0-BUS-U21": {
+      "spec": "src/main/modules/remotes/services/align.service.business.unit.spec.ts",
+      "assertions": 3
+    },
     "ALIGN-BUS-U01": {
       "spec": "src/main/modules/remotes/handlers/align.handler.business.unit.spec.ts",
       "assertions": 2
@@ -5425,6 +5445,10 @@
       "spec": "src/renderer/src/modules/projects/components/contexts.component.business.unit.spec.tsx",
       "assertions": 3
     },
+    "CONT1-BUS-U20": {
+      "spec": "src/renderer/src/modules/projects/components/contexts.component.business.unit.spec.tsx",
+      "assertions": 5
+    },
     "CONTEX-BUS-U01": {
       "spec": "src/renderer/src/modules/projects/components/context.component.business.unit.spec.tsx",
       "assertions": 7
@@ -5943,7 +5967,7 @@
     },
     "DETAIL-BUS-U07": {
       "spec": "src/main/modules/remotes/services/details.service.business.unit.spec.ts",
-      "assertions": 1
+      "assertions": 2
     },
     "DETAIL-BUS-U08": {
       "spec": "src/main/modules/remotes/services/details.service.business.unit.spec.ts",
@@ -5951,7 +5975,7 @@
     },
     "DETAIL-BUS-U09": {
       "spec": "src/main/modules/remotes/services/details.service.business.unit.spec.ts",
-      "assertions": 4
+      "assertions": 5
     },
     "DETAIL-BUS-U10": {
       "spec": "src/main/modules/remotes/services/details.service.business.unit.spec.ts",
@@ -5968,6 +5992,30 @@
     "DETAIL-BUS-U13": {
       "spec": "src/main/modules/remotes/services/details.service.business.unit.spec.ts",
       "assertions": 2
+    },
+    "DETAIL-BUS-U14": {
+      "spec": "src/main/modules/remotes/services/details.service.business.unit.spec.ts",
+      "assertions": 3
+    },
+    "DETAIL-BUS-U15": {
+      "spec": "src/main/modules/remotes/services/details.service.business.unit.spec.ts",
+      "assertions": 3
+    },
+    "DETAIL-BUS-U16": {
+      "spec": "src/main/modules/remotes/services/details.service.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "DETAIL-BUS-U17": {
+      "spec": "src/main/modules/remotes/services/details.service.business.unit.spec.ts",
+      "assertions": 2
+    },
+    "DETAIL-BUS-U18": {
+      "spec": "src/main/modules/remotes/services/details.service.business.unit.spec.ts",
+      "assertions": 3
+    },
+    "DETAIL-BUS-U19": {
+      "spec": "src/main/modules/remotes/services/details.service.business.unit.spec.ts",
+      "assertions": 3
     },
     "DISABL-BUS-U01": {
       "spec": "src/main/shared/providers/updates/adapters/disabled.adapter.business.unit.spec.ts",
@@ -6932,6 +6980,22 @@
     "FIT0-BUS-U06": {
       "spec": "src/renderer/src/modules/shell/reducers/fit.reducer.business.unit.spec.ts",
       "assertions": 2
+    },
+    "FIT0-BUS-U07": {
+      "spec": "src/renderer/src/modules/shell/reducers/fit.reducer.business.unit.spec.ts",
+      "assertions": 3
+    },
+    "FIT0-BUS-U08": {
+      "spec": "src/renderer/src/modules/shell/reducers/fit.reducer.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "FIT0-BUS-U09": {
+      "spec": "src/renderer/src/modules/shell/reducers/fit.reducer.business.unit.spec.ts",
+      "assertions": 3
+    },
+    "FIT0-BUS-U10": {
+      "spec": "src/renderer/src/modules/shell/reducers/fit.reducer.business.unit.spec.ts",
+      "assertions": 3
     },
     "FOCU0-BUS-U01": {
       "spec": "src/main/modules/remotes/services/focus.service.business.unit.spec.ts",
@@ -7977,6 +8041,10 @@
       "spec": "src/renderer/src/design-system/primitives/group-label.primitive.business.unit.spec.tsx",
       "assertions": 1
     },
+    "GROUPL-BUS-U04": {
+      "spec": "src/renderer/src/design-system/primitives/group-label.primitive.business.unit.spec.tsx",
+      "assertions": 5
+    },
     "HALT-BUS-U01": {
       "spec": "src/server/modules/tests/services/halt.service.business.unit.spec.ts",
       "assertions": 4
@@ -8838,6 +8906,14 @@
       "assertions": 4
     },
     "LIMI0-BUS-U04": {
+      "spec": "src/renderer/src/modules/shell/components/limit.component.business.unit.spec.tsx",
+      "assertions": 3
+    },
+    "LIMI0-BUS-U05": {
+      "spec": "src/renderer/src/modules/shell/components/limit.component.business.unit.spec.tsx",
+      "assertions": 3
+    },
+    "LIMI0-BUS-U06": {
       "spec": "src/renderer/src/modules/shell/components/limit.component.business.unit.spec.tsx",
       "assertions": 3
     },
@@ -9724,6 +9800,10 @@
     "MACHIN-BUS-U09": {
       "spec": "src/renderer/src/modules/shell/components/machines.component.business.unit.spec.tsx",
       "assertions": 1
+    },
+    "MACHIN-BUS-U10": {
+      "spec": "src/renderer/src/modules/shell/components/machines.component.business.unit.spec.tsx",
+      "assertions": 3
     },
     "MACMNT-BUS-U01": {
       "spec": "src/server/shared/providers/mounts/adapters/macos-bundle.adapter.business.unit.spec.ts",
@@ -14689,6 +14769,14 @@
       "spec": "src/renderer/src/modules/shell/views/app.view.browser.unit.spec.tsx",
       "assertions": 4
     },
+    "SHAPPV-BRW-U08": {
+      "spec": "src/renderer/src/modules/shell/views/app.view.browser.unit.spec.tsx",
+      "assertions": 2
+    },
+    "SHAPPV-BRW-U09": {
+      "spec": "src/renderer/src/modules/shell/views/app.view.browser.unit.spec.tsx",
+      "assertions": 2
+    },
     "SHAPPV-BUS-U01": {
       "spec": "src/renderer/src/modules/shell/views/app.view.business.unit.spec.tsx",
       "assertions": 8
@@ -15068,6 +15156,10 @@
     "SHWRDH-BUS-U04": {
       "spec": "src/renderer/src/modules/shell/hooks/use-wording.hook.business.unit.spec.ts",
       "assertions": 1
+    },
+    "SHWRDH-BUS-U05": {
+      "spec": "src/renderer/src/modules/shell/hooks/use-wording.hook.business.unit.spec.ts",
+      "assertions": 2
     },
     "SIDEBR-BUS-U01": {
       "spec": "src/renderer/src/design-system/primitives/sidebar.primitive.business.unit.spec.tsx",
@@ -19478,6 +19570,10 @@
       "assertions": 1
     },
     "USEFIT-BUS-U02": {
+      "spec": "src/renderer/src/modules/shell/hooks/use-fit.hook.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "USEFIT-BUS-U03": {
       "spec": "src/renderer/src/modules/shell/hooks/use-fit.hook.business.unit.spec.ts",
       "assertions": 1
     },
