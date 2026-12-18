@@ -1,4 +1,7 @@
-/** Os textos da moldura do app (o uso das contas e da máquina e a atualização, na barra de título). */
+/**
+ * Os textos da moldura do app (o uso das contas e da máquina, na barra de status; a atualização, na
+ * barra de título).
+ */
 export interface Wording {
   /** O nome do botão de uso de uma conta. */
   readonly usageOf: (label: string) => string;
