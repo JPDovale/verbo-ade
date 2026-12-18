@@ -2,10 +2,12 @@ import { z } from 'zod';
 import { defineContract } from '../kernel/contract';
 import { defineEvents } from '../kernel/events';
 import {
+  dictationSchema,
   pcmChunkSchema,
   recordingIdSchema,
   recordingSchema,
   speechModelSchema,
+  tuningSchema,
 } from '../schemas/transcription.schema';
 
 const byId = z.strictObject({ id: recordingIdSchema });
@@ -48,11 +50,18 @@ export const transcriptionContract = defineContract('transcription', {
    * volta como está. Devolve a gravação.
    */
   cancel: { input: byId, output: recordingSchema },
+  /** Os ajustes do ditado nesta máquina (sem o `dictation.yaml`, os padrões), os padrões e os núcleos. */
+  tuning: { input: z.strictObject({}), output: tuningSchema },
+  /**
+   * Grava os ajustes do ditado (o arquivo inteiro) e devolve como ficaram; threads acima dos núcleos
+   * desta máquina são recusadas (`too-many-threads`). Valem no próximo ditado.
+   */
+  tune: { input: z.strictObject({ dictation: dictationSchema }), output: tuningSchema },
 });
 
 /**
- * O que o servidor avisa: `changed`, uma gravação ou o modelo mudou (quem mostra relê); `heard`, o
- * texto que já se ouviu da gravação no ar, a cada trecho ouvido.
+ * O que o servidor avisa: `changed`, uma gravação, o modelo ou os ajustes do ditado mudaram (quem
+ * mostra relê); `heard`, o texto que já se ouviu da gravação no ar, a cada trecho ouvido.
  */
 export const transcriptionEvents = defineEvents('transcription', {
   changed: z.strictObject({}),

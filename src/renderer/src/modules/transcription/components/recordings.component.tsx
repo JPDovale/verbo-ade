@@ -13,6 +13,7 @@ import type { Recording, SpeechModel } from '../../../../../shared/schemas/trans
 import { useRecordings, type Recordings } from '../hooks/use-recordings.hook';
 import { useSpeechModel, type SpeechModelState } from '../hooks/use-speech-model.hook';
 import { useWording, type Wording } from '../hooks/use-wording.hook';
+import { TuningComponent } from './tuning.component';
 
 /** À direita do modelo: pronto, ou o botão de baixar (de novo, se parou). */
 function ModelControl({ speech }: { readonly speech: SpeechModelState }): ReactElement | null {
@@ -196,6 +197,7 @@ export function RecordingsComponent(): ReactElement {
       <Field title={wording.modelTitle}>
         <ModelCard />
       </Field>
+      <TuningComponent />
       <Field title={wording.recordings}>
         {recordings.failed && (
           <Text size="small" tone="danger">
