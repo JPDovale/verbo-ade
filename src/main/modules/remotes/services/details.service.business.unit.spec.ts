@@ -4,8 +4,6 @@ import {
   ScriptedMock as Fleet,
   type FleetScript,
 } from '../../../shared/providers/fleet/mocks/scripted.mock';
-import { EndlessMock } from '../../../shared/providers/timer/mocks/endless.mock';
-import { InstantMock } from '../../../shared/providers/timer/mocks/instant.mock';
 import { DetailsService } from './details.service';
 
 /** Deixa rodar tudo o que já está na fila das promessas (sem esperar tempo nenhum). */
@@ -17,9 +15,10 @@ function settle(): Promise<void> {
   });
 }
 
-const LIMITS = ok({ tests: 2, sandboxes: 3, commands: null });
+const LIMITS = ok({ tests: 2, sandboxes: 3, commands: 4 });
 const TESTS = ok({ running: 1, queued: 0 });
 const SANDBOXES = ok({ running: 0, queued: 2 });
+const COMMANDS = ok({ running: 1, queued: 3 });
 const CASA = { id: 'codex-casa', provider: 'codex', label: 'Casa', auth: 'subscription' };
 const LISTED = ok({ connections: [CASA] });
 const SIGNED = ok({ id: 'codex-casa', signedIn: true, detail: 'Conectada.' });
@@ -27,11 +26,23 @@ const EXPIRED = ok({ id: 'codex-casa', signedIn: false, detail: 'O login expirou
 const HOST = ok({ id: 'github', label: 'GitHub', mcp: null });
 const HOSTED = ok({ accounts: [{ id: 'github-t1', login: 'ana' }] });
 
+/** Uma pergunta que falhou: a máquina caiu. */
+const OFFLINE = fail({ code: 'server-offline', message: 'A forja caiu.' });
+
+/** Só os limites lidos, sem a ocupação. */
+const LIMITED = {
+  tests: { limit: 2, occupancy: null },
+  sandboxes: { limit: 3, occupancy: null },
+};
+
 /** Os limites lidos, com a ocupação de cada um. */
 const JOBS = {
   tests: { limit: 2, occupancy: { running: 1, queued: 0 } },
   sandboxes: { limit: 3, occupancy: { running: 0, queued: 2 } },
 };
+
+/** Os limites lidos com a fila de comandos, como a entrada da conexão e a amostra os leem. */
+const ALL_JOBS = { ...JOBS, commands: { limit: 4, occupancy: { running: 1, queued: 3 } } };
 
 /** A conta de provedor com o login dado (`null`, conferindo). */
 function casa(status: { signedIn: boolean; detail: string } | null) {
@@ -47,6 +58,7 @@ function forja(replies: NonNullable<FleetScript['replies']> = {}): Fleet {
       'forja machine:limits': [LIMITS, LIMITS],
       'forja tests:occupancy': [TESTS, TESTS],
       'forja sandboxes:occupancy': [SANDBOXES, SANDBOXES],
+      'forja commands:occupancy': [COMMANDS, COMMANDS],
       'forja connections:list': [LISTED, LISTED],
       'forja connections:status': [SIGNED, SIGNED],
       'forja code-host:describe': [HOST, HOST],
@@ -77,7 +89,7 @@ function missing(channel: string) {
 describe('DetailsService', () => {
   test('[DETAIL-BUS-U01] each event of the machine rereads only its part; another event rereads nothing', async () => {
     const fleet = forja();
-    const details = new DetailsService(fleet, new EndlessMock([5_000]));
+    const details = new DetailsService(fleet);
     details.execute({ machine: 'forja', cause: 'machine:changed' });
     await settle();
     expect(fleet.calls).toStrictEqual([on('machine:limits')]);
@@ -97,7 +109,7 @@ describe('DetailsService', () => {
 
   test('[DETAIL-BUS-U02] a change of the accounts, of the provider or of the code host, rereads the accounts and the login of each', async () => {
     const fleet = forja();
-    const details = new DetailsService(fleet, new EndlessMock([5_000]));
+    const details = new DetailsService(fleet);
     details.execute({ machine: 'forja', cause: 'connections:changed' });
     await settle();
     expect(fleet.calls).toStrictEqual(ACCOUNT_CALLS);
@@ -110,18 +122,18 @@ describe('DetailsService', () => {
   });
 
   test('[DETAIL-BUS-U03] when the connection comes in, everything is read', async () => {
-    const details = new DetailsService(forja(), new EndlessMock([5_000]));
+    const details = new DetailsService(forja());
     expect(details.execute({ machine: 'forja', cause: 'host:restored' })).toStrictEqual({});
     await settle();
     expect(details.execute({ machine: 'forja', cause: 'none' })).toStrictEqual({
-      jobs: JOBS,
+      jobs: ALL_JOBS,
       accounts: [casa({ signedIn: true, detail: 'Conectada.' }), ANA],
     });
   });
 
   test('[DETAIL-BUS-U04] the sample of the overview reads everything only when nothing was read', async () => {
     const fleet = forja();
-    const details = new DetailsService(fleet, new EndlessMock([5_000]));
+    const details = new DetailsService(fleet);
     details.execute({ machine: 'forja', cause: 'sample' });
     await settle();
     details.execute({ machine: 'forja', cause: 'sample' });
@@ -130,17 +142,18 @@ describe('DetailsService', () => {
       on('machine:limits'),
       on('tests:occupancy'),
       on('sandboxes:occupancy'),
+      on('commands:occupancy'),
       ...ACCOUNT_CALLS,
     ]);
     expect(details.execute({ machine: 'forja', cause: 'sample' })).toStrictEqual({
-      jobs: JOBS,
+      jobs: ALL_JOBS,
       accounts: [casa({ signedIn: true, detail: 'Conectada.' }), ANA],
     });
   });
 
   test('[DETAIL-BUS-U05] the recheck asks the login of each known account of a provider again, without the list, and keeps the last one until the answer', async () => {
     const fleet = forja({ 'forja connections:status': [SIGNED, EXPIRED] });
-    const details = new DetailsService(fleet, new EndlessMock([5_000]));
+    const details = new DetailsService(fleet);
     details.execute({ machine: 'forja', cause: 'connections:changed' });
     await settle();
     expect(details.execute({ machine: 'forja', cause: 'recheck' })).toStrictEqual({
@@ -162,13 +175,11 @@ describe('DetailsService', () => {
         replies: { 'forja connections:list': [LISTED] },
         silent: ['forja connections:status'],
       }),
-      new EndlessMock([5_000]),
     );
     const failing = new DetailsService(
       forja({
         'forja connections:status': [fail({ code: 'server-offline', message: 'A forja caiu.' })],
       }),
-      new EndlessMock([5_000]),
     );
     waiting.execute({ machine: 'forja', cause: 'connections:changed' });
     failing.execute({ machine: 'forja', cause: 'connections:changed' });
@@ -181,19 +192,32 @@ describe('DetailsService', () => {
     });
   });
 
-  test('[DETAIL-BUS-U07] a part that fails stays without a reading, and the others go on', async () => {
+  test('[DETAIL-BUS-U07] a part that fails keeps its last reading (none, the first time), and the others go on', async () => {
     const details = new DetailsService(
       forja({
-        'forja tests:occupancy': [fail({ code: 'server-offline', message: 'caiu' })],
-        'forja code-host:list': [ok({ accounts: 'nenhuma' })],
+        'forja machine:limits': [LIMITS, OFFLINE],
+        'forja tests:occupancy': [OFFLINE, TESTS],
+        'forja sandboxes:occupancy': [SANDBOXES, ok({ running: 2, queued: 0 })],
+        'forja connections:list': [LISTED, OFFLINE],
+        'forja code-host:list': [HOSTED, ok({ accounts: 'nenhuma' })],
       }),
-      new EndlessMock([5_000]),
     );
     details.execute({ machine: 'forja', cause: 'host:restored' });
     await settle();
+    const first = details.execute({ machine: 'forja', cause: 'none' });
+    details.execute({ machine: 'forja', cause: 'host:restored' });
+    await settle();
+    expect(first).toStrictEqual({
+      jobs: { ...ALL_JOBS, tests: { limit: 2, occupancy: null } },
+      accounts: [casa({ signedIn: true, detail: 'Conectada.' }), ANA],
+    });
     expect(details.execute({ machine: 'forja', cause: 'none' })).toStrictEqual({
-      jobs: { ...JOBS, tests: { limit: 2, occupancy: null } },
-      accounts: [casa({ signedIn: true, detail: 'Conectada.' })],
+      jobs: {
+        ...ALL_JOBS,
+        tests: { limit: 2, occupancy: { running: 1, queued: 0 } },
+        sandboxes: { limit: 3, occupancy: { running: 2, queued: 0 } },
+      },
+      accounts: [casa({ signedIn: true, detail: 'Conectada.' }), ANA],
     });
   });
 
@@ -203,9 +227,9 @@ describe('DetailsService', () => {
         'forja machine:limits': missing('machine:limits'),
         'forja tests:occupancy': missing('tests:occupancy'),
         'forja sandboxes:occupancy': missing('sandboxes:occupancy'),
+        'forja commands:occupancy': missing('commands:occupancy'),
         'forja code-host:describe': missing('code-host:describe'),
       }),
-      new EndlessMock([5_000]),
     );
     details.execute({ machine: 'forja', cause: 'host:restored' });
     await settle();
@@ -214,16 +238,33 @@ describe('DetailsService', () => {
     });
   });
 
-  test('[DETAIL-BUS-U09] past the deadline the part is left without a reading, and it is not asked again before the last question answers', async () => {
-    const fleet = new Fleet({ silent: ['forja machine:limits'] });
-    const timer = new InstantMock();
-    const details = new DetailsService(fleet, timer);
+  test('[DETAIL-BUS-U09] a slow part keeps its last reading while it waits, with no deadline, is not asked again before the last question answers, and the late answer lands', async () => {
+    const fleet = new Fleet({
+      replies: { 'forja machine:limits': [LIMITS, ok({ tests: 5, sandboxes: 6, commands: null })] },
+      held: ['forja machine:limits'],
+    });
+    const details = new DetailsService(fleet);
     expect(details.execute({ machine: 'forja', cause: 'machine:changed' })).toStrictEqual({});
     await settle();
-    expect(details.execute({ machine: 'forja', cause: 'machine:changed' })).toStrictEqual({});
+    fleet.free('forja machine:limits');
     await settle();
-    expect(fleet.calls).toStrictEqual([on('machine:limits')]);
-    expect(timer.sleeps).toStrictEqual([5_000]);
+    details.execute({ machine: 'forja', cause: 'machine:changed' });
+    details.execute({ machine: 'forja', cause: 'machine:changed' });
+    await settle();
+    expect(details.execute({ machine: 'forja', cause: 'none' })).toStrictEqual({
+      jobs: LIMITED,
+    });
+    expect(fleet.calls).toStrictEqual([on('machine:limits'), on('machine:limits')]);
+    fleet.free('forja machine:limits');
+    await settle();
+    expect(details.execute({ machine: 'forja', cause: 'none' })).toStrictEqual({
+      jobs: { tests: { limit: 5, occupancy: null }, sandboxes: { limit: 6, occupancy: null } },
+    });
+    expect(fleet.calls).toStrictEqual([
+      on('machine:limits'),
+      on('machine:limits'),
+      on('machine:limits'),
+    ]);
   });
 
   test('[DETAIL-BUS-U10] a login that does not answer is not asked again by the recheck: a slow machine does not pile questions up', async () => {
@@ -231,7 +272,7 @@ describe('DetailsService', () => {
       replies: { 'forja connections:list': [LISTED] },
       silent: ['forja connections:status'],
     });
-    const details = new DetailsService(fleet, new EndlessMock([5_000]));
+    const details = new DetailsService(fleet);
     details.execute({ machine: 'forja', cause: 'connections:changed' });
     await settle();
     details.execute({ machine: 'forja', cause: 'recheck' });
@@ -252,7 +293,7 @@ describe('DetailsService', () => {
       },
       held: ['forja tests:occupancy'],
     });
-    const details = new DetailsService(fleet, new EndlessMock([5_000]));
+    const details = new DetailsService(fleet);
     details.execute({ machine: 'forja', cause: 'tests:changed' });
     details.execute({ machine: 'forja', cause: 'tests:changed' });
     details.execute({ machine: 'forja', cause: 'tests:changed' });
@@ -268,8 +309,8 @@ describe('DetailsService', () => {
     expect(fleet.calls).toStrictEqual([on('tests:occupancy'), on('tests:occupancy')]);
     expect(details.execute({ machine: 'forja', cause: 'none' })).toStrictEqual({
       jobs: {
-        tests: { limit: null, occupancy: { running: 1, queued: 0 } },
-        sandboxes: { limit: null, occupancy: null },
+        tests: { occupancy: { running: 1, queued: 0 } },
+        sandboxes: { occupancy: null },
       },
     });
   });
@@ -279,11 +320,12 @@ describe('DetailsService', () => {
       'forja machine:limits': missing('machine:limits'),
       'forja tests:occupancy': missing('tests:occupancy'),
       'forja sandboxes:occupancy': missing('sandboxes:occupancy'),
+      'forja commands:occupancy': missing('commands:occupancy'),
       'forja connections:list': missing('connections:list'),
       'forja code-host:describe': missing('code-host:describe'),
       'forja code-host:list': missing('code-host:list'),
     });
-    const details = new DetailsService(fleet, new EndlessMock([5_000]));
+    const details = new DetailsService(fleet);
     details.execute({ machine: 'forja', cause: 'sample' });
     await settle();
     details.execute({ machine: 'forja', cause: 'sample' });
@@ -291,23 +333,252 @@ describe('DetailsService', () => {
     const sampled = fleet.calls.length;
     details.execute({ machine: 'forja', cause: 'host:restored' });
     await settle();
-    expect([sampled, fleet.calls.length]).toStrictEqual([6, 12]);
+    expect([sampled, fleet.calls.length]).toStrictEqual([7, 14]);
     expect(details.execute({ machine: 'forja', cause: 'sample' })).toStrictEqual({});
   });
 
   test('[DETAIL-BUS-U13] the recheck forgets the machines that left the fleet', async () => {
     const fleet = forja();
-    const details = new DetailsService(fleet, new EndlessMock([5_000]));
+    const details = new DetailsService(fleet);
     details.execute({ machine: 'forja', cause: 'machine:changed' });
     await settle();
     const known = details.execute({ machine: 'forja', cause: 'none' });
     details.execute({ machine: 'local', cause: 'recheck' });
-    expect(known).toStrictEqual({
+    expect(known).toStrictEqual({ jobs: LIMITED });
+    expect(details.execute({ machine: 'forja', cause: 'none' })).toStrictEqual({});
+  });
+
+  test('[DETAIL-BUS-U14] a slow login check keeps the login it had while it waits (the first one, checking) and shows the late answer when it comes', async () => {
+    const fleet = new Fleet({
+      replies: {
+        'forja connections:list': [LISTED],
+        'forja connections:status': [SIGNED, EXPIRED],
+      },
+      held: ['forja connections:status'],
+    });
+    const details = new DetailsService(fleet);
+    details.execute({ machine: 'forja', cause: 'connections:changed' });
+    await settle();
+    const first = details.execute({ machine: 'forja', cause: 'none' });
+    fleet.free('forja connections:status');
+    await settle();
+    details.execute({ machine: 'forja', cause: 'recheck' });
+    await settle();
+    const waiting = details.execute({ machine: 'forja', cause: 'none' });
+    fleet.free('forja connections:status');
+    await settle();
+    expect(first).toStrictEqual({ accounts: [casa(null)] });
+    expect(waiting).toStrictEqual({
+      accounts: [casa({ signedIn: true, detail: 'Conectada.' })],
+    });
+    expect(details.execute({ machine: 'forja', cause: 'none' })).toStrictEqual({
+      accounts: [casa({ signedIn: false, detail: 'O login expirou.' })],
+    });
+  });
+
+  test('[DETAIL-BUS-U15] a login check that fails keeps the login it had, and a list of accounts that fails deletes no account and no login', async () => {
+    const fleet = forja({
+      'forja connections:list': [LISTED, OFFLINE],
+      'forja connections:status': [SIGNED, OFFLINE],
+    });
+    const details = new DetailsService(fleet);
+    details.execute({ machine: 'forja', cause: 'connections:changed' });
+    await settle();
+    details.execute({ machine: 'forja', cause: 'recheck' });
+    await settle();
+    const rechecked = details.execute({ machine: 'forja', cause: 'none' });
+    details.execute({ machine: 'forja', cause: 'connections:changed' });
+    await settle();
+    expect(rechecked).toStrictEqual({
+      accounts: [casa({ signedIn: true, detail: 'Conectada.' }), ANA],
+    });
+    expect(details.execute({ machine: 'forja', cause: 'none' })).toStrictEqual({
+      accounts: [casa({ signedIn: true, detail: 'Conectada.' }), ANA],
+    });
+    expect(fleet.calls).toStrictEqual([
+      ...ACCOUNT_CALLS,
+      on('connections:status', { id: 'codex-casa' }),
+      on('connections:list'),
+      on('code-host:describe'),
+      on('code-host:list'),
+    ]);
+  });
+
+  test('[DETAIL-BUS-U16] an operation the server there no longer has (an older one came back) still clears its part, and a limit not read is left out', async () => {
+    const details = new DetailsService(
+      forja({
+        'forja machine:limits': [LIMITS, ...missing('machine:limits')],
+        'forja connections:list': [LISTED, ...missing('connections:list')],
+        'forja code-host:describe': [HOST, ...missing('code-host:describe')],
+      }),
+    );
+    details.execute({ machine: 'forja', cause: 'host:restored' });
+    await settle();
+    details.execute({ machine: 'forja', cause: 'host:restored' });
+    await settle();
+    expect(details.execute({ machine: 'forja', cause: 'none' })).toStrictEqual({
       jobs: {
-        tests: { limit: 2, occupancy: null },
+        tests: { occupancy: { running: 1, queued: 0 } },
+        sandboxes: { occupancy: { running: 0, queued: 2 } },
+        commands: { occupancy: { running: 1, queued: 3 } },
+      },
+    });
+  });
+
+  test('[DETAIL-BUS-U17] the sample asks again each part whose read failed, and not the ones with a reading', async () => {
+    const fleet = forja({
+      'forja machine:limits': [OFFLINE, LIMITS],
+      'forja code-host:list': [OFFLINE, HOSTED],
+    });
+    const details = new DetailsService(fleet);
+    details.execute({ machine: 'forja', cause: 'sample' });
+    await settle();
+    details.execute({ machine: 'forja', cause: 'sample' });
+    await settle();
+    details.execute({ machine: 'forja', cause: 'sample' });
+    await settle();
+    expect(fleet.calls).toStrictEqual([
+      on('machine:limits'),
+      on('tests:occupancy'),
+      on('sandboxes:occupancy'),
+      on('commands:occupancy'),
+      ...ACCOUNT_CALLS,
+      on('machine:limits'),
+      on('code-host:describe'),
+      on('code-host:list'),
+    ]);
+    expect(details.execute({ machine: 'forja', cause: 'none' })).toStrictEqual({
+      jobs: ALL_JOBS,
+      accounts: [casa({ signedIn: true, detail: 'Conectada.' }), ANA],
+    });
+  });
+
+  test('[DETAIL-BUS-U18] limits that could not be read, failed or slow, leave the limit out; no limit stays null', async () => {
+    const failing = new DetailsService(forja({ 'forja machine:limits': [OFFLINE] }));
+    const slow = new DetailsService(
+      new Fleet({
+        replies: { 'forja tests:occupancy': [TESTS] },
+        silent: ['forja machine:limits'],
+      }),
+    );
+    const loose = new DetailsService(
+      forja({ 'forja machine:limits': [ok({ tests: null, sandboxes: 3, commands: null })] }),
+    );
+    failing.execute({ machine: 'forja', cause: 'machine:changed' });
+    failing.execute({ machine: 'forja', cause: 'tests:changed' });
+    slow.execute({ machine: 'forja', cause: 'machine:changed' });
+    slow.execute({ machine: 'forja', cause: 'tests:changed' });
+    loose.execute({ machine: 'forja', cause: 'machine:changed' });
+    loose.execute({ machine: 'forja', cause: 'tests:changed' });
+    await settle();
+    const unknown = {
+      jobs: { tests: { occupancy: { running: 1, queued: 0 } }, sandboxes: { occupancy: null } },
+    };
+    expect(failing.execute({ machine: 'forja', cause: 'none' })).toStrictEqual(unknown);
+    expect(slow.execute({ machine: 'forja', cause: 'none' })).toStrictEqual(unknown);
+    expect(loose.execute({ machine: 'forja', cause: 'none' })).toStrictEqual({
+      jobs: {
+        tests: { limit: null, occupancy: { running: 1, queued: 0 } },
         sandboxes: { limit: 3, occupancy: null },
       },
     });
-    expect(details.execute({ machine: 'forja', cause: 'none' })).toStrictEqual({});
+  });
+
+  test('[DETAIL-BUS-U19] when the connection comes back, a part whose question is still in the air is asked again, and the late answer of the old question does not count', async () => {
+    const fleet = new Fleet({
+      replies: { 'forja machine:limits': [LIMITS, ok({ tests: 5, sandboxes: 6, commands: null })] },
+      held: ['forja machine:limits'],
+    });
+    const details = new DetailsService(fleet);
+    details.execute({ machine: 'forja', cause: 'machine:changed' });
+    details.execute({ machine: 'forja', cause: 'host:restored' });
+    await settle();
+    fleet.free('forja machine:limits');
+    await settle();
+    const old = details.execute({ machine: 'forja', cause: 'none' });
+    fleet.free('forja machine:limits');
+    await settle();
+    expect(old).toStrictEqual({});
+    expect(details.execute({ machine: 'forja', cause: 'none' })).toStrictEqual({
+      jobs: { tests: { limit: 5, occupancy: null }, sandboxes: { limit: 6, occupancy: null } },
+    });
+    expect(fleet.calls).toStrictEqual([
+      on('machine:limits'),
+      on('machine:limits'),
+      on('tests:occupancy'),
+      on('sandboxes:occupancy'),
+      on('commands:occupancy'),
+      on('connections:list'),
+      on('code-host:describe'),
+      on('code-host:list'),
+    ]);
+  });
+
+  test('[DETAIL-BUS-U20] a change of the command queue rereads only its occupancy, and its limit comes from the limits of the machine', async () => {
+    const fleet = forja();
+    const details = new DetailsService(fleet);
+    details.execute({ machine: 'forja', cause: 'commands:changed' });
+    await settle();
+    const alone = details.execute({ machine: 'forja', cause: 'none' });
+    details.execute({ machine: 'forja', cause: 'machine:changed' });
+    await settle();
+    expect(fleet.calls).toStrictEqual([on('commands:occupancy'), on('machine:limits')]);
+    expect(alone).toStrictEqual({
+      jobs: {
+        tests: { occupancy: null },
+        sandboxes: { occupancy: null },
+        commands: { occupancy: { running: 1, queued: 3 } },
+      },
+    });
+    expect(details.execute({ machine: 'forja', cause: 'none' })).toStrictEqual({
+      jobs: {
+        tests: { limit: 2, occupancy: null },
+        sandboxes: { limit: 3, occupancy: null },
+        commands: { limit: 4, occupancy: { running: 1, queued: 3 } },
+      },
+    });
+  });
+
+  test('[DETAIL-BUS-U21] a server without the occupancy of the commands leaves only it out, and the sample does not ask it again', async () => {
+    const fleet = forja({ 'forja commands:occupancy': missing('commands:occupancy') });
+    const details = new DetailsService(fleet);
+    details.execute({ machine: 'forja', cause: 'sample' });
+    await settle();
+    details.execute({ machine: 'forja', cause: 'sample' });
+    await settle();
+    expect(fleet.calls).toStrictEqual([
+      on('machine:limits'),
+      on('tests:occupancy'),
+      on('sandboxes:occupancy'),
+      on('commands:occupancy'),
+      ...ACCOUNT_CALLS,
+    ]);
+    expect(details.execute({ machine: 'forja', cause: 'none' })).toStrictEqual({
+      jobs: JOBS,
+      accounts: [casa({ signedIn: true, detail: 'Conectada.' }), ANA],
+    });
+  });
+
+  test('[DETAIL-BUS-U22] a slow command queue is left without a reading while it waits, is not asked again before the last question answers, and the late answer lands', async () => {
+    const fleet = new Fleet({
+      replies: { 'forja commands:occupancy': [COMMANDS, ok({ running: 0, queued: 0 })] },
+      held: ['forja commands:occupancy'],
+    });
+    const details = new DetailsService(fleet);
+    expect(details.execute({ machine: 'forja', cause: 'commands:changed' })).toStrictEqual({});
+    await settle();
+    expect(details.execute({ machine: 'forja', cause: 'commands:changed' })).toStrictEqual({});
+    await settle();
+    const waiting = [...fleet.calls];
+    fleet.free('forja commands:occupancy');
+    await settle();
+    expect(waiting).toStrictEqual([on('commands:occupancy')]);
+    expect(details.execute({ machine: 'forja', cause: 'none' })).toStrictEqual({
+      jobs: {
+        tests: { occupancy: null },
+        sandboxes: { occupancy: null },
+        commands: { occupancy: { running: 1, queued: 3 } },
+      },
+    });
   });
 });

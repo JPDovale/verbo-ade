@@ -6,7 +6,7 @@ describe('Frame', () => {
   test('[FRAME-BUS-U01] in the bar, a line with a thin border around what it holds', () => {
     const { container } = render(<Frame>dentro</Frame>);
     expect(container.innerHTML).toBe(
-      '<div class="flex shrink-0 items-center rounded-lg border border-line">dentro</div>',
+      '<div class="flex h-7 shrink-0 items-center rounded-lg border border-line">dentro</div>',
     );
   });
 
@@ -18,7 +18,7 @@ describe('Frame', () => {
       </Frame>,
     ).container.firstElementChild;
     expect(bar?.className).toBe(
-      'flex shrink-0 items-center rounded-lg border border-line-strong bg-line',
+      'flex h-7 shrink-0 items-center rounded-lg border border-line-strong bg-line',
     );
     expect(panel?.className).toBe(
       'flex flex-col gap-3 rounded-lg border p-2 border-line-strong bg-line',

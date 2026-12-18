@@ -10,11 +10,7 @@ describe('OverviewHandler (validation)', () => {
   test('[OVERVI-VAL-U01] refuses an input out of the contract, and asks nothing of the machines', async () => {
     const fleet = new Fleet();
     const handler = new OverviewHandler(
-      new OverviewService(
-        fleet,
-        new InstantMock(),
-        new DetailsService(new Fleet(), new InstantMock()),
-      ),
+      new OverviewService(fleet, new InstantMock(), new DetailsService(new Fleet())),
     );
     expect(await dispatch(handler, { machine: 'local' })).toStrictEqual({
       ok: false,

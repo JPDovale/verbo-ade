@@ -519,4 +519,32 @@ describe('DefinitionsRepository', () => {
     expect(repository.read('reviewer', member).ok).toBe(true);
     expect(existsSync(join(member, '.verbo'))).toBe(false);
   });
+
+  test('[AGDEFR-BUS-U24] the option to ask the person for approvals is written in the version 2 file and read back, and a file without it reads without it', () => {
+    const dir = root();
+    put(dir, 'agents/reviewer/agent.md', REVIEWER);
+    const repository = new DefinitionsRepository(new FsAdapter(dir), new FsAdapter('/'));
+    expect(repository.read('reviewer')).toStrictEqual({ ok: true, value: reviewerRead });
+    const asking: Agent = { ...writer, requestApproval: true };
+    expect(repository.write(asking)).toStrictEqual({ ok: true, value: asking });
+    expect(readFileSync(join(dir, 'agents/writer/agent.md'), 'utf8')).toBe(
+      [
+        '---',
+        'version: 2',
+        'name: Escritor',
+        'description: ""',
+        'runtime:',
+        '  provider: codex',
+        '  model: gpt-5',
+        '  reasoningEffort: medium',
+        '  approvalPolicy: never',
+        '  sandbox: workspace-write',
+        'requestApproval: true',
+        '---',
+        '',
+        'Você escreve.',
+      ].join('\n'),
+    );
+    expect(repository.read('writer')).toStrictEqual({ ok: true, value: asking });
+  });
 });

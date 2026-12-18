@@ -46,6 +46,7 @@ import { BootComponent } from '../components/boot.component';
 import { MachinesComponent } from '../components/machines.component';
 import { StatusBarComponent } from '../components/status-bar.component';
 import { TitleBarComponent } from '../components/title-bar.component';
+import { useFit, type Fitting } from '../hooks/use-fit.hook';
 
 /**
  * O que os chats dão às abas, à galeria e à fila de testes: as arquivadas, o sinal do estado, o título
@@ -184,6 +185,14 @@ interface ArrivalProps {
   readonly arrived: boolean;
 }
 
+interface FittingProps {
+  /**
+   * O encolhimento dos quadros das máquinas na barra de status, da casca (que não remonta): a barra
+   * que nasce de novo na troca de máquina já nasce no passo de antes.
+   */
+  readonly fitting: Fitting;
+}
+
 /**
  * O contexto escolhido, as mesas de janelas de cada contexto (a do escolhido aparece) e a faixa de
  * contextos da barra de título, com o sinal de cada um e, com máquinas remotas, um grupo por máquina.
@@ -302,7 +311,8 @@ function Frame({
   onToggle,
   picking,
   arrived,
-}: WorkProps & ArrivalProps & { readonly picking: Picking }): ReactElement {
+  fitting,
+}: WorkProps & ArrivalProps & FittingProps & { readonly picking: Picking }): ReactElement {
   const { section, asked, setSection, manage } = useSection(machines.entry?.kind === 'manage');
   const { place, desk, strip } = useWorkplace(machines, manage);
   // Sair da seção desfaz as criações abertas: o rascunho delas não sobrevive a ela.
@@ -316,9 +326,9 @@ function Frame({
   // O navegador e as automações: abertos numa aba da área de trabalho, e o atalho que os mostra.
   const showing = (kind: 'browser' | 'automations'): boolean =>
     section === 'agents' && desk.tiles.tabs.some((tab) => tab.context.kind === kind);
-  const reveal = (kind: 'browser' | 'automations'): void => {
+  const show = (context: Parameters<typeof desk.tiles.open>[0]): void => {
     work();
-    desk.tiles.open({ kind });
+    desk.tiles.open(context);
   };
   const tools = activityOf(useTools(place.group, desk.tiles), desk, section === 'agents', work);
   const chats = useChatsSlot(desk, connect);
@@ -329,8 +339,8 @@ function Frame({
         <ActivityBarComponent
           automating={showing('automations')}
           browsing={showing('browser')}
-          onAutomate={() => reveal('automations')}
-          onBrowse={() => reveal('browser')}
+          onAutomate={() => show({ kind: 'automations' })}
+          onBrowse={() => show({ kind: 'browser' })}
           collapsed={collapsed}
           onSelect={select}
           onToggle={onToggle}
@@ -360,16 +370,11 @@ function Frame({
           <Picker machines={machines} picking={picking} />
         </Layout>
       </Layout>
-      <StatusBarComponent machines={machines}>
-        <RunningComponent
-          chats={chats}
-          group={place.group}
-          onOpen={(context) => {
-            work();
-            desk.tiles.open(context);
-          }}
-        />
-      </StatusBarComponent>
+      <StatusBarComponent
+        fitting={fitting}
+        machines={machines}
+        running={<RunningComponent chats={chats} group={place.group} onOpen={show} />}
+      />
     </>
   );
 }
@@ -383,7 +388,7 @@ function Frame({
  * seletor do próprio app (o diálogo do sistema só enxerga este aparelho): quem pede lá embaixo o acha
  * pelo `Provider`, e a janela dele abre ao lado.
  */
-function Work(props: WorkProps & ArrivalProps): ReactElement {
+function Work(props: WorkProps & ArrivalProps & FittingProps): ReactElement {
   const picking = usePicking();
   const { Provider } = usePicker();
   const remote = (props.machines.focused ?? LOCAL_MACHINE) !== LOCAL_MACHINE;
@@ -403,10 +408,11 @@ function Work(props: WorkProps & ArrivalProps): ReactElement {
  */
 function Bare({
   machines,
+  fitting,
   strip,
   arriving = false,
   children,
-}: {
+}: FittingProps & {
   readonly machines: Fleet;
   readonly strip: ReactNode;
   readonly arriving?: boolean;
@@ -423,7 +429,7 @@ function Bare({
       <Bar orientation="status">
         <Spacer />
         {arriving && <Sketch />}
-        <MachinesComponent machines={machines} />
+        <MachinesComponent fitting={fitting} machines={machines} />
         {arriving && <Sketch />}
       </Bar>
     </>
@@ -456,25 +462,28 @@ function useArrival(arriving: string | undefined): string | undefined {
  * versão do servidor de lá), a moldura com a faixa (as abas das outras máquinas levam a elas) e, no lugar das janelas, o aviso com as saídas: nada dela é lido,
  * e ninguém fica vendo a árvore carregar e falhar. Senão, o trabalho na máquina em foco, com `key`
  * nela. As listagens das máquinas (as abas de cada grupo da faixa) ficam lidas aqui, na casca, que
- * não remonta: a faixa da moldura e a do trabalho, que nascem de novo na troca, já as acham.
+ * não remonta: a faixa da moldura e a do trabalho, que nascem de novo na troca, já as acham. O mesmo
+ * com o encolhimento dos quadros das máquinas na barra de status: a barra que nasce de novo na troca
+ * já nasce no passo de antes, sem mostrar os nomes que não cabem.
  */
 function Stage({ machines, appearance, collapsed, onToggle }: WorkProps): ReactElement {
   const { focused } = machines;
   const arrival = useArrival(machines.arriving);
+  const fitting = useFit(machines.list);
   useElsewhere(machines.several ? machines.list.map((machine) => machine.id) : []);
   const signs = signsOf(useMarks(), focused ?? LOCAL_MACHINE);
   const manage = (): void => machines.focus(LOCAL_MACHINE, { kind: 'manage' });
   const strip = <ContextsComponent {...signs} machines={machines} onManage={manage} />;
   if (focused === undefined)
     return (
-      <Bare arriving machines={machines} strip={strip}>
+      <Bare arriving fitting={fitting} machines={machines} strip={strip}>
         <BootComponent collapsed={collapsed} />
       </Bare>
     );
   const machine = machines.list.find((one) => one.id === focused);
   if (machine !== undefined && unusable(machine))
     return (
-      <Bare machines={machines} strip={strip}>
+      <Bare fitting={fitting} machines={machines} strip={strip}>
         <DownComponent
           machine={machine}
           onChanged={machines.reload}
@@ -488,6 +497,7 @@ function Stage({ machines, appearance, collapsed, onToggle }: WorkProps): ReactE
       appearance={appearance}
       arrived={arrival === focused}
       collapsed={collapsed}
+      fitting={fitting}
       key={focused}
       machines={machines}
       onToggle={onToggle}

@@ -7,21 +7,21 @@ body:
     id: where
     attributes:
       label: Where
-      description: The screen, the module or the files.
+      description: The screen or the part of the app, in a few words. No files or code.
     validations:
       required: true
   - type: textarea
     id: change
     attributes:
       label: What changes
-      description: The new behavior, for whoever uses Verbo ADE.
+      description: The new behavior, for whoever uses Verbo ADE, in one or two sentences. Say what, not how.
     validations:
       required: true
   - type: textarea
     id: done
     attributes:
       label: Done when
-      description: What can be checked once it is done.
+      description: What can be checked from the outside once it is done, in a few short lines.
     validations:
       required: true
   - type: textarea

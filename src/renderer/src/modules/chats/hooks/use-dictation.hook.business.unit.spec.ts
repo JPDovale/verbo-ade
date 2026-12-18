@@ -166,4 +166,84 @@ describe('useDictation', () => {
     act(() => result.current.dictation.finish('a todos'));
     expect(result.current.text).toBe('Bom olá dia a todos');
   });
+
+  test('[USEDIC-BUS-U14] a failed text restored during the dictation goes in front right away, and stays in the final text, after undoing and in another chat', () => {
+    const finished = box('Oi tchau');
+    act(() => finished.result.current.dictation.caret(2));
+    act(() => finished.result.current.dictation.start());
+    act(() => finished.result.current.dictation.partial('olá'));
+    act(() => finished.result.current.dictation.restore('Bom dia'));
+    const now = [finished.result.current.text, finished.result.current.dictation.heard];
+    act(() => finished.result.current.dictation.partial('olá a todos'));
+    const next = finished.result.current.text;
+    act(() => finished.result.current.dictation.finish('olá mundo'));
+    const undone = box('');
+    act(() => undone.result.current.dictation.start());
+    act(() => undone.result.current.dictation.partial('olá'));
+    act(() => undone.result.current.dictation.restore('Bom dia'));
+    act(() => undone.result.current.dictation.undo());
+    const moved = box('');
+    act(() => moved.result.current.dictation.start());
+    act(() => moved.result.current.dictation.restore('Bom dia'));
+    moved.rerender({ scope: 'chat-2' });
+    expect([
+      now,
+      next,
+      finished.result.current.text,
+      undone.result.current.text,
+      moved.result.current.text,
+      moved.result.current.dictation.dictating,
+    ]).toStrictEqual([
+      ['Bom dia\nOi olá tchau', { start: 11, end: 14 }],
+      'Bom dia\nOi olá a todos tchau',
+      'Bom dia\nOi olá mundo tchau',
+      'Bom dia',
+      'Bom dia',
+      false,
+    ]);
+  });
+
+  test('[USEDIC-BUS-U15] a failed text restored with no dictation fills an empty box, and goes in front of the text in it with a line break', () => {
+    const empty = box('');
+    const written = box('olá');
+    act(() => empty.result.current.dictation.restore('Bom dia'));
+    act(() => written.result.current.dictation.restore('Bom dia'));
+    expect([empty.result.current.text, written.result.current.text]).toStrictEqual([
+      'Bom dia',
+      'Bom dia\nolá',
+    ]);
+  });
+
+  test('[USEDIC-BUS-U16] tells where the text heard is in the box: empty before the first partial, with the caret at the start, in the middle and at the end, and nowhere outside a dictation', () => {
+    const middle = box('Bom dia');
+    const first = box('dia');
+    const last = box('Bom');
+    const outside = middle.result.current.dictation.heard;
+    act(() => middle.result.current.dictation.caret(3));
+    act(() => first.result.current.dictation.caret(0));
+    act(() => last.result.current.dictation.caret(3));
+    act(() => middle.result.current.dictation.start());
+    act(() => first.result.current.dictation.start());
+    act(() => last.result.current.dictation.start());
+    const empty = middle.result.current.dictation.heard;
+    act(() => middle.result.current.dictation.partial('olá'));
+    act(() => first.result.current.dictation.partial('Bom'));
+    act(() => last.result.current.dictation.partial('dia'));
+    const heard = [
+      middle.result.current.dictation.heard,
+      first.result.current.dictation.heard,
+      last.result.current.dictation.heard,
+    ];
+    act(() => middle.result.current.dictation.finish('olá'));
+    expect([outside, empty, heard, middle.result.current.dictation.heard]).toStrictEqual([
+      undefined,
+      { start: 3, end: 3 },
+      [
+        { start: 4, end: 7 },
+        { start: 0, end: 3 },
+        { start: 4, end: 7 },
+      ],
+      undefined,
+    ]);
+  });
 });

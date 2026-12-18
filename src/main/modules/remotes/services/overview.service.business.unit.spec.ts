@@ -2,7 +2,6 @@ import { describe, expect, test } from 'vitest';
 import { fail, ok } from '../../../../shared/kernel/result';
 import type { MachineState } from '../../../shared/providers/fleet/fleet.provider';
 import { ScriptedMock as Fleet } from '../../../shared/providers/fleet/mocks/scripted.mock';
-import { EndlessMock } from '../../../shared/providers/timer/mocks/endless.mock';
 import { InstantMock } from '../../../shared/providers/timer/mocks/instant.mock';
 import { OverviewService } from './overview.service';
 import { DetailsService } from './details.service';
@@ -74,11 +73,7 @@ describe('OverviewService', () => {
     });
     const timer = new InstantMock();
     expect(
-      await new OverviewService(
-        fleet,
-        timer,
-        new DetailsService(new Fleet(), new InstantMock()),
-      ).execute(),
+      await new OverviewService(fleet, timer, new DetailsService(new Fleet())).execute(),
     ).toStrictEqual({
       ok: true,
       value: {
@@ -104,7 +99,7 @@ describe('OverviewService', () => {
       await new OverviewService(
         fleet,
         new InstantMock(),
-        new DetailsService(new Fleet(), new InstantMock()),
+        new DetailsService(new Fleet()),
       ).execute(),
     ).toStrictEqual({
       ok: true,
@@ -130,7 +125,7 @@ describe('OverviewService', () => {
       await new OverviewService(
         fleet,
         new InstantMock(),
-        new DetailsService(new Fleet(), new InstantMock()),
+        new DetailsService(new Fleet()),
       ).execute(),
     ).toStrictEqual({
       ok: true,
@@ -153,7 +148,7 @@ describe('OverviewService', () => {
       await new OverviewService(
         fleet,
         new InstantMock(),
-        new DetailsService(new Fleet(), new InstantMock()),
+        new DetailsService(new Fleet()),
       ).execute(),
     ).toStrictEqual({
       ok: true,
@@ -172,11 +167,7 @@ describe('OverviewService', () => {
       replies: { 'local machine:usage': [ok(USAGE), ok(BUSY), ok(USAGE)] },
       silent: ['forja machine:usage'],
     });
-    const overview = new OverviewService(
-      fleet,
-      new InstantMock(),
-      new DetailsService(new Fleet(), new InstantMock()),
-    );
+    const overview = new OverviewService(fleet, new InstantMock(), new DetailsService(new Fleet()));
     await overview.execute();
     await overview.execute();
     expect(await overview.execute()).toStrictEqual({
@@ -204,11 +195,7 @@ describe('OverviewService', () => {
         'forja machine:usage': [fail({ code: 'server-offline', message: 'caiu' }), ok(BUSY)],
       },
     });
-    const overview = new OverviewService(
-      fleet,
-      new InstantMock(),
-      new DetailsService(new Fleet(), new InstantMock()),
-    );
+    const overview = new OverviewService(fleet, new InstantMock(), new DetailsService(new Fleet()));
     await overview.execute();
     expect(await overview.execute()).toStrictEqual({
       ok: true,
@@ -233,7 +220,7 @@ describe('OverviewService', () => {
       await new OverviewService(
         fleet,
         new InstantMock(),
-        new DetailsService(new Fleet(), new InstantMock()),
+        new DetailsService(new Fleet()),
       ).execute(),
     ).toStrictEqual({
       ok: true,
@@ -252,7 +239,7 @@ describe('OverviewService', () => {
       await new OverviewService(
         fleet,
         new InstantMock(),
-        new DetailsService(new Fleet(), new InstantMock()),
+        new DetailsService(new Fleet()),
       ).execute(),
     ).toStrictEqual({
       ok: false,
@@ -270,11 +257,7 @@ describe('OverviewService', () => {
         ...FORJA_DETAILS,
       },
     });
-    const overview = new OverviewService(
-      fleet,
-      new InstantMock(),
-      new DetailsService(fleet, new EndlessMock([5_000])),
-    );
+    const overview = new OverviewService(fleet, new InstantMock(), new DetailsService(fleet));
     await overview.execute();
     await settle();
     expect(await overview.execute()).toStrictEqual({
@@ -318,7 +301,7 @@ describe('OverviewService', () => {
       await new OverviewService(
         fleet,
         new InstantMock(),
-        new DetailsService(new Fleet(), new EndlessMock([5_000])),
+        new DetailsService(new Fleet()),
       ).execute(),
     ).toStrictEqual({
       ok: true,
@@ -351,7 +334,7 @@ describe('OverviewService', () => {
       await new OverviewService(
         fleet,
         new InstantMock(),
-        new DetailsService(new Fleet(), new EndlessMock([5_000])),
+        new DetailsService(new Fleet()),
       ).execute(),
     ).toStrictEqual(
       ok({

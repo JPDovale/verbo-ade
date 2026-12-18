@@ -1,5 +1,6 @@
 import type { ReactElement, ReactNode } from 'react';
-import { Strip } from '../../../design-system/primitives/strip.primitive';
+import { Stack } from '../../../design-system/primitives/stack.primitive';
+import { Text } from '../../../design-system/primitives/text.primitive';
 import { LaneComponent } from '../../commands/components/lane.component';
 import { QueueComponent } from '../../projects/components/queue.component';
 import { SandboxesComponent } from '../../projects/components/sandboxes.component';
@@ -7,6 +8,7 @@ import type { PlaceGroup } from '../../projects/hooks/use-place.hook';
 import { useRevision } from '../../projects/hooks/use-revision.hook';
 import type { ChatsSlot } from '../hooks/use-chat-tiles.hook';
 import { useCrew } from '../hooks/use-crew.hook';
+import { useWording } from '../hooks/use-wording.hook';
 import type { Context } from '../hooks/use-tiles.hook';
 
 export interface RunningProps {
@@ -19,18 +21,22 @@ export interface RunningProps {
 }
 
 /**
- * O que anda no projeto escolhido, no canto esquerdo da barra de status: a fila de testes, a de
- * comandos e os sandboxes no ar, cada um só enquanto algo anda. Na pasta pessoal, nada. Juntos,
- * eles cedem o espaço ao resto da barra (cortando os nomes e, sem os nomes, pelo fim do grupo).
+ * O que anda no projeto escolhido, uma seção dos detalhes da máquina em foco (na barra de status):
+ * o título e, empilhados, a fila de testes, a de comandos e os sandboxes no ar, cada um abrindo a
+ * janela dele. Na pasta pessoal, nada.
  */
 export function RunningComponent({ group, chats, onOpen }: RunningProps): ReactElement | null {
   const { root } = group;
+  const wording = useWording();
   const crew = useCrew(root, useRevision());
   if (root === undefined) return null;
   const faceOf = (id: string): ReactNode =>
     chats?.renderFace?.(id, { agents: crew.agents, rooms: crew.rooms });
   return (
-    <Strip variant="status">
+    <Stack align="start" gap="tiny">
+      <Text inline size="small" tone="muted">
+        {wording.inThisProject}
+      </Text>
       <QueueComponent
         faceOf={faceOf}
         onOpen={() => onOpen({ kind: 'tests', slug: root })}
@@ -48,6 +54,6 @@ export function RunningComponent({ group, chats, onOpen }: RunningProps): ReactE
         }
         project={root}
       />
-    </Strip>
+    </Stack>
   );
 }

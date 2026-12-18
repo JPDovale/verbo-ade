@@ -27,11 +27,11 @@ describe('LimitHandler', () => {
     const handler = new LimitHandler(new LimitService(limits, new RecordedMock()));
     expect(await handler.handle({ tests: 20, sandboxes: 1, commands: null })).toStrictEqual({
       ok: true,
-      value: { tests: 20, sandboxes: 1, commands: null },
+      value: { tests: 20, sandboxes: 1, commands: null, background: 8 },
     });
     expect(limits.read()).toStrictEqual({
       ok: true,
-      value: { tests: 20, sandboxes: 1, commands: null },
+      value: { tests: 20, sandboxes: 1, commands: null, background: 8 },
     });
   });
 
@@ -44,6 +44,16 @@ describe('LimitHandler', () => {
     expect(await handler.handle({ tests: 1, sandboxes: null, commands: 64 })).toStrictEqual({
       ok: false,
       error,
+    });
+  });
+
+  test('[MCLMT-BUS-U03] saves the background limit, and a client that does not send it keeps the one saved', async () => {
+    const limits = new LimitsRepository(new FsAdapter(folder()));
+    const handler = new LimitHandler(new LimitService(limits, new RecordedMock()));
+    await handler.handle({ tests: null, sandboxes: null, commands: null, background: 32 });
+    expect(await handler.handle({ tests: null, sandboxes: 2, commands: null })).toStrictEqual({
+      ok: true,
+      value: { tests: null, sandboxes: 2, commands: null, background: 32 },
     });
   });
 });

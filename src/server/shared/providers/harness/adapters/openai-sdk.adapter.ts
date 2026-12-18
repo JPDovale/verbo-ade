@@ -299,7 +299,10 @@ function workspaceWrite(runtime: CodexRuntime, cwd: string): Record<string, unkn
   return Object.keys(granted).length === 0 ? {} : { sandbox_workspace_write: granted };
 }
 
-/** O que o chat escolheu, na thread: pasta, modelo, aprovações, sandbox, rede, busca e os MCPs. */
+/**
+ * O que o chat escolheu, na thread: pasta, modelo, aprovações, sandbox, rede, busca e os MCPs; e os
+ * terminais em background do Codex desligados.
+ */
 function threadParams(
   runtime: CodexRuntime,
   turn: Turn,
@@ -322,6 +325,10 @@ function threadParams(
     config: {
       ...workspaceWrite(runtime, turn.cwd),
       ...search,
+      // Os terminais em background próprios do Codex (o unified exec: um comando que passa do tempo
+      // segue numa sessão que o modelo consulta, e que morre com a thread) ficam desligados: os
+      // comandos em background rodam pelo servidor do Verbo ADE (`background_start`).
+      features: { unified_exec: false },
       mcp_servers: {
         ...mcp.data,
         // As ferramentas do app rodam sem pedir, como no Claude Code (o turno já as escolheu).

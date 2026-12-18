@@ -214,6 +214,11 @@ function listed(result: Result<Calls | null, AppError>): string | undefined {
   return String(result.ok && result.value?.description).split('Agentes (agent):\n')[1];
 }
 
+/** O que a ferramenta diz ao modelo antes da lista dos agentes, pela descrição dela. */
+function instructed(result: Result<Calls | null, AppError>): string | undefined {
+  return String(result.ok && result.value?.description).split('\n\nAgentes (agent):')[0];
+}
+
 /** A fila de testes de um projeto que não existe: os evals que pedem baterias recebem o erro dela. */
 function checks(git: GitMock, copies: string): CheckService {
   const disk = new FsAdapter('/');
@@ -430,5 +435,25 @@ describe('DelegateService', () => {
     expect(launched).toStrictEqual([]);
     expect(transcripts.read('2026-11-27-t1').ok).toBe(false);
     expect(readdirSync(copies)).toStrictEqual([]);
+  });
+
+  test('[DELEGA-BUS-U08] the tool tells the person that each new task gets its own copy, and an agent of the line that it shares its own', () => {
+    const { delegate, launch } = world();
+    const brief =
+      'O agente não vê esta conversa: escreva a tarefa completa, com todo o contexto de que ele precisa. Para mandar mais uma mensagem a um agente que você já chamou, passe em `conversation` o id que a chamada deu.';
+    expect(instructed(delegate.execute(FREE, launch))).toStrictEqual(
+      [
+        'Passa uma tarefa a um agente do Verbo ADE. O agente trabalha sozinho, num chat próprio que aparece na barra lateral, onde a pessoa acompanha; você não espera por ele. Delegue quando a tarefa (ou uma parte dela) é do papel de um agente, pelo que cada um faz na lista abaixo, ou quando a pessoa pedir. Um agente que coordena outros reparte o trabalho com eles do jeito dele.',
+        brief,
+        'Numa tarefa nova num projeto, dê em `name` o nome dela pelo que ela entrega, em poucas palavras (ex.: "revogar chaves de API"): cada delegação nova ganha por ele uma cópia de trabalho e uma branch próprias, mesmo quando esta conversa trabalha numa worktree, e é por ele que a pessoa a encontra depois. A cópia nova sai da base do projeto, não da branch da worktree desta conversa.',
+      ].join('\n\n'),
+    );
+    expect(instructed(delegate.execute(chat('texto', 'redator', 'pauta'), launch))).toStrictEqual(
+      [
+        'Passa uma parte do seu trabalho a um agente e espera ele terminar: a resposta dele volta aqui para você continuar com ela. Delegue o que é do papel de outro agente (pelo que cada um faz, na lista abaixo) e junte os resultados na sua resposta.',
+        brief,
+        'O agente chamado trabalha na mesma cópia de trabalho que você, quando há uma (a mesma pasta e a mesma branch): `name` não cria cópia nem branch.',
+      ].join('\n\n'),
+    );
   });
 });
