@@ -668,14 +668,14 @@ describe('AppView in a real browser', () => {
     const wide = button.textContent?.includes('Disk');
     button.focus();
     await userEvent.keyboard('{Enter}');
-    const opened = button.getAttribute('aria-expanded');
+    const pressed = button.getAttribute('aria-expanded');
     await page.viewport(560, 800);
     await diskless(view);
     const after = view.getByRole('button', { name: 'Machine usage' });
     const expanded = after.getAttribute('aria-expanded');
     const focused = document.activeElement;
     await page.viewport(1280, 800);
-    expect([wide, opened]).toStrictEqual([true, 'true']);
+    expect([wide, pressed]).toStrictEqual([true, 'true']);
     expect(after).toBe(button);
     expect(expanded).toBe('true');
     expect(focused).toBe(button);
