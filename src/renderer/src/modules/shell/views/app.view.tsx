@@ -326,9 +326,9 @@ function Frame({
   // O navegador e as automações: abertos numa aba da área de trabalho, e o atalho que os mostra.
   const showing = (kind: 'browser' | 'automations'): boolean =>
     section === 'agents' && desk.tiles.tabs.some((tab) => tab.context.kind === kind);
-  const reveal = (kind: 'browser' | 'automations'): void => {
+  const show = (context: Parameters<typeof desk.tiles.open>[0]): void => {
     work();
-    desk.tiles.open({ kind });
+    desk.tiles.open(context);
   };
   const tools = activityOf(useTools(place.group, desk.tiles), desk, section === 'agents', work);
   const chats = useChatsSlot(desk, connect);
@@ -339,8 +339,8 @@ function Frame({
         <ActivityBarComponent
           automating={showing('automations')}
           browsing={showing('browser')}
-          onAutomate={() => reveal('automations')}
-          onBrowse={() => reveal('browser')}
+          onAutomate={() => show({ kind: 'automations' })}
+          onBrowse={() => show({ kind: 'browser' })}
           collapsed={collapsed}
           onSelect={select}
           onToggle={onToggle}
@@ -373,16 +373,7 @@ function Frame({
       <StatusBarComponent
         fitting={fitting}
         machines={machines}
-        running={
-          <RunningComponent
-            chats={chats}
-            group={place.group}
-            onOpen={(context) => {
-              work();
-              desk.tiles.open(context);
-            }}
-          />
-        }
+        running={<RunningComponent chats={chats} group={place.group} onOpen={show} />}
       />
     </>
   );
