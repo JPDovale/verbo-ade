@@ -199,7 +199,7 @@ describe('TranscribeService', () => {
       speech.heard.map((heard) => heard.samples),
     ]).toStrictEqual([
       ok({ ...RECORDING, seconds: 42, status: 'transcribed', text: 't240800 t240800 t190400' }),
-      [[240_800], [240_800], [190_400]],
+      [[32_000], [240_800], [240_800], [190_400], [190_400]],
     ]);
   });
 
@@ -213,9 +213,9 @@ describe('TranscribeService', () => {
     const during = speech.heard.map((heard) => heard.samples);
     speech.release();
     expect([during, await transcribing, speech.heard.map((heard) => heard.samples)]).toStrictEqual([
-      [[240_800]],
+      [[32_000], [240_800]],
       ok({ ...RECORDING, seconds: 42, status: 'transcribed', text: 't240800 t240800 t190400' }),
-      [[240_800], [240_800, 190_400]],
+      [[32_000], [240_800], [240_800, 190_400]],
     ]);
   });
 
@@ -271,7 +271,15 @@ describe('TranscribeService', () => {
     ]).toStrictEqual([
       transcribed,
       transcribed,
-      [[240_800], [240_800], [222_400], [240_800, 240_800, 222_400]],
+      [
+        [32_000],
+        [240_800],
+        [240_800],
+        [190_400],
+        [222_400],
+        [222_400],
+        [240_800, 240_800, 222_400],
+      ],
     ]);
   });
 
@@ -293,7 +301,7 @@ describe('TranscribeService', () => {
 
   test('[TRAN0-BUS-U11] an error of the model while recording makes it hear everything again', async () => {
     const w = ready();
-    const speech = scripted([fail(BROKEN)]);
+    const speech = scripted([ok('t32000'), fail(BROKEN)]);
     const recording = listening(w, speech);
     recording.speak(21);
     await settled();
@@ -302,13 +310,13 @@ describe('TranscribeService', () => {
       speech.heard.map((heard) => heard.samples),
     ]).toStrictEqual([
       ok({ ...RECORDING, seconds: 42, status: 'transcribed', text: 't240800 t240800 t190400' }),
-      [[240_800], [240_800, 240_800, 190_400]],
+      [[32_000], [240_800], [240_800, 240_800, 190_400]],
     ]);
   });
 
   test('[TRAN0-BUS-U12] the segment being heard failing after the stop makes it hear everything again', async () => {
     const w = ready();
-    const speech = scripted([fail(BROKEN)]);
+    const speech = scripted([ok('t32000'), fail(BROKEN)]);
     const recording = listening(w, speech);
     speech.hold();
     recording.speak(21);
@@ -316,15 +324,21 @@ describe('TranscribeService', () => {
     const during = speech.heard.map((heard) => heard.samples);
     speech.release();
     expect([during, await transcribing, speech.heard.map((heard) => heard.samples)]).toStrictEqual([
-      [[240_800]],
+      [[32_000], [240_800]],
       ok({ ...RECORDING, seconds: 42, status: 'transcribed', text: 't240800 t240800 t190400' }),
-      [[240_800], [240_800, 240_800, 190_400]],
+      [[32_000], [240_800], [240_800, 240_800, 190_400]],
     ]);
   });
 
   test('[TRAN0-BUS-U13] the rest failing keeps the reason in the recording', async () => {
     const w = ready();
-    const speech = scripted([ok('t240800'), ok('t240800'), fail(BROKEN)]);
+    const speech = scripted([
+      ok('t32000'),
+      ok('t240800'),
+      ok('t240800'),
+      ok('t190400'),
+      fail(BROKEN),
+    ]);
     const recording = listening(w, speech);
     recording.speak(21);
     await settled();
@@ -335,7 +349,7 @@ describe('TranscribeService', () => {
     ]).toStrictEqual([
       fail(BROKEN),
       ok({ version: 1, ...RECORDING, seconds: 42, status: 'failed', error: BROKEN.message }),
-      [[240_800], [240_800], [190_400]],
+      [[32_000], [240_800], [240_800], [190_400], [190_400]],
     ]);
   });
 
@@ -359,10 +373,35 @@ describe('TranscribeService', () => {
       await recording.transcribe.execute('rec-t1'),
       speech.heard.map((heard) => heard.samples),
     ]).toStrictEqual([
-      { name: 'transcription:heard', data: { id: 'rec-t1', text: 't240800 t240800' } },
+      { name: 'transcription:heard', data: { id: 'rec-t1', text: 't240800 t240800 t190400' } },
       transcribed,
       transcribed,
-      [[240_800], [240_800], [190_400], [240_800, 240_800, 190_400]],
+      [[32_000], [240_800], [240_800], [190_400], [190_400], [240_800, 240_800, 190_400]],
+    ]);
+  });
+
+  test('[TRAN0-BUS-U15] with previews made while recording, the final text is the one of hearing everything, with no text of any preview', async () => {
+    const w = ready();
+    const speech = scripted([ok('velha'), ok('t240800'), ok('t240800'), ok('prévia')]);
+    const transport = new RecordedTransport();
+    const recording = listening(w, speech, transport);
+    recording.speak(21);
+    await settled();
+    const partial = transport.published.at(-1);
+    const transcribed = ok({
+      ...RECORDING,
+      seconds: 42,
+      status: 'transcribed',
+      text: 't240800 t240800 t190400',
+    });
+    expect([
+      partial,
+      await recording.transcribe.execute('rec-t1'),
+      await recording.transcribe.execute('rec-t1'),
+    ]).toStrictEqual([
+      { name: 'transcription:heard', data: { id: 'rec-t1', text: 't240800 t240800 prévia' } },
+      transcribed,
+      transcribed,
     ]);
   });
 });

@@ -1,9 +1,9 @@
-import { cleanup, fireEvent, render, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, within } from '@testing-library/react';
 import { describe, expect, test } from 'vitest';
 import { page } from 'vitest/browser';
 import { verboContracts } from '../../../../../shared/bridge/verbo.bridge';
 import { hostEvents } from '../../../../../shared/contracts/host.contract';
-import { remotesContract } from '../../../../../shared/contracts/remotes.contract';
+import { remotesContract, remotesEvents } from '../../../../../shared/contracts/remotes.contract';
 import { bridgeOf } from '../../../../../shared/kernel/bridge';
 import { Bus } from '../../../../../shared/kernel/bus';
 import { fail, ok } from '../../../../../shared/kernel/result';
@@ -118,23 +118,33 @@ function open(): Held {
   return { focus, world };
 }
 
+/** A ponte das máquinas: o que está segurado, as máquinas que o processo principal diz e o seu canal. */
+interface Fleet {
+  held: Held;
+  machines: readonly Readonly<Record<string, unknown>>[];
+  readonly bus: Bus;
+}
+
 /**
- * A ponte com a local e a fazenda: o processo principal diz as máquinas e guarda o foco; as listagens
- * de cada máquina vêm sem trocar o foco; as outras chamadas respondem o mundo da em foco. A latência é
- * a do que está em `held`: `remotes:focus` espera `held.focus`, e o mundo da máquina (os projetos, os
- * chats e o resto), `held.world`. Trocar `held` por um novo segura a próxima troca.
+ * A ponte com a local e a fazenda (as de `machines`, trocáveis, que `remotes:changed` no `bus` manda
+ * reler): o processo principal diz as máquinas e guarda o foco; as listagens de cada máquina vêm sem
+ * trocar o foco; as outras chamadas respondem o mundo da em foco. A latência é a do que está em `held`:
+ * `remotes:focus` espera `held.focus`, e o mundo da máquina (os projetos, os chats e o resto),
+ * `held.world`. Trocar `held` por um novo segura a próxima troca.
  */
-function slowFleet(): { held: Held } {
+function slowFleet(): Fleet {
   cleanup();
   localStorage.clear();
   document.documentElement.lang = 'en';
   const bus = new Bus();
   const main = { focused: 'local' };
-  const state = { held: open() };
+  const state: Fleet = { held: open(), machines: MACHINES, bus };
   const own: Record<string, (input: unknown) => Promise<unknown>> = {
     'remotes:overview': () =>
       Promise.resolve(
-        ok({ machines: MACHINES.map((one) => ({ ...one, focused: one.id === main.focused })) }),
+        ok({
+          machines: state.machines.map((one) => ({ ...one, focused: one['id'] === main.focused })),
+        }),
       ),
     'remotes:focus': (input) =>
       state.held.focus.promise.then(() => {
@@ -242,6 +252,32 @@ async function opened() {
   await view.findByText('Chat daqui');
   await view.findByTitle('API');
   return { state, container, view };
+}
+
+/**
+ * Uma janela estreita: os quadros das máquinas não cabem com os nomes (precisam de uns 540px), e cabem
+ * sem eles com folga.
+ */
+const NARROW = 480;
+
+/** Os quadros das duas máquinas sem os nomes. */
+const NAMELESS = [
+  'ConnectedCPU100%40%RAM8.0/8.0 GB2.0/8.0 GB',
+  'ConnectedCPU100%40%RAM8.0/8.0 GB2.0/8.0 GB',
+];
+
+/** O que o quadro de cada máquina mostra na barra de status, na ordem. */
+function framesOf(view: ReturnType<typeof within>): (string | null)[] {
+  return ['notebook', 'Fazenda'].map(
+    (name) => view.getByRole('button', { name: `Usage of ${name}` }).textContent,
+  );
+}
+
+/** As máquinas passam a ser a local e a fazenda baixando a versão nova, com o tanto que já chegou. */
+function downloading(state: Fleet, received: number): void {
+  const sync = { state: 'downloading', version: '0.1.0', received, total: 1000, reason: null };
+  state.machines = [HERE, { ...FARM, sync }];
+  act(() => state.bus.emit(remotesEvents.changed.channel, {}));
 }
 
 /** Uma troca com a máquina de destino lenta, medindo cada fase: pedida, confirmada sem os dados, com eles. */
@@ -401,5 +437,62 @@ describe('AppView in a real browser', () => {
     expect(waiting.boxes).toStrictEqual(boxes);
     expect(done.boxes).toStrictEqual(boxes);
     expect(view.queryByRole('navigation')).toBe(null);
+  });
+
+  test('[SHAPPV-BRW-U08] in a narrow window, switching to a slow machine keeps the frames of the machines without the names: right as asked, after the first measure of the new bar, while its data are held and once they come', async () => {
+    await page.viewport(NARROW, 800);
+    const { state, view } = await opened();
+    await painted();
+    const before = framesOf(view);
+    const held = hold(state);
+    fireEvent.click(view.getByTitle('API'));
+    const asked = framesOf(view);
+    await painted();
+    const measured = framesOf(view);
+    held.focus.resolve();
+    await view.findByRole('button', { name: 'Settings' });
+    const waiting = framesOf(view);
+    await painted();
+    const remeasured = framesOf(view);
+    held.world.resolve();
+    await view.findByText('Chat de lá');
+    await painted();
+    const done = framesOf(view);
+    await page.viewport(1280, 800);
+    expect(before).toStrictEqual(NAMELESS);
+    expect([asked, measured, waiting, remeasured, done]).toStrictEqual([
+      NAMELESS,
+      NAMELESS,
+      NAMELESS,
+      NAMELESS,
+      NAMELESS,
+    ]);
+  });
+
+  test('[SHAPPV-BRW-U09] in a narrow window, while the remote in focus downloads the version of this app, each new reading of the machines keeps the frames without the names', async () => {
+    await page.viewport(NARROW, 800);
+    const { state, view } = await opened();
+    fireEvent.click(view.getByTitle('API'));
+    await view.findByText('Chat de lá');
+    await painted();
+    const before = framesOf(view);
+    downloading(state, 100);
+    await view.findByText('Downloading version 0.1.0: 10%');
+    const started = framesOf(view);
+    await painted();
+    const measured = framesOf(view);
+    downloading(state, 400);
+    await view.findByText('Downloading version 0.1.0: 40%');
+    const moved = framesOf(view);
+    await painted();
+    const remeasured = framesOf(view);
+    await page.viewport(1280, 800);
+    expect(before).toStrictEqual(NAMELESS);
+    expect([started, measured, moved, remeasured]).toStrictEqual([
+      NAMELESS,
+      NAMELESS,
+      NAMELESS,
+      NAMELESS,
+    ]);
   });
 });

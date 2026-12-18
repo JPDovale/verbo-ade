@@ -352,4 +352,103 @@ describe('AlignService', () => {
     expect(await align.execute(RESTORED)).toStrictEqual(ok(sync('downloading')));
     expect(fleet.calls).toStrictEqual([UPGRADE, UPGRADE]);
   });
+
+  test('[ALIG0-BUS-U17] the reply of the request that arrives after a newer phase (downloading after ready) marks nothing and does not ask for the restart again: it answers how the remote shows', async () => {
+    const fleet = new Fleet({
+      states: ok([HERE, forja('0.9.0')]),
+      replies: { 'forja host:upgrade': [ok(upgrade('downloading'))] },
+      held: ['forja host:upgrade'],
+      silent: ['forja host:restart'],
+    });
+    const align = new AlignService(fleet, new InstantMock());
+    const asked = align.execute(RESTORED);
+    const ready = await align.execute({
+      machine: 'forja',
+      cause: 'upgrading',
+      data: upgrade('ready'),
+    });
+    fleet.free('forja host:upgrade');
+    expect(await asked).toStrictEqual(ok(sync('waiting')));
+    await settle();
+    expect(ready).toStrictEqual(ok(sync('waiting')));
+    expect(fleet.calls).toStrictEqual([UPGRADE, RESTART]);
+    expect(fleet.marks).toStrictEqual([['forja', sync('waiting')]]);
+  });
+
+  test('[ALIG0-BUS-U18] the reply of the request that arrives after the sync failed there marks nothing', async () => {
+    const mismatch = { code: 'checksum-mismatch', message: 'não confere' };
+    const fleet = new Fleet({
+      states: ok([HERE, forja('0.9.0')]),
+      replies: { 'forja host:upgrade': [ok(upgrade('installing'))] },
+      held: ['forja host:upgrade'],
+    });
+    const align = new AlignService(fleet, new InstantMock());
+    const asked = align.execute(RESTORED);
+    await align.execute({
+      machine: 'forja',
+      cause: 'upgrading',
+      data: upgrade('failed', { error: mismatch }),
+    });
+    fleet.free('forja host:upgrade');
+    expect(await asked).toStrictEqual(ok(sync('failed', { reason: 'checksum-mismatch' })));
+    expect(fleet.marks).toStrictEqual([['forja', sync('failed', { reason: 'checksum-mismatch' })]]);
+  });
+
+  test('[ALIG0-BUS-U19] the reply of the request with fewer bytes than the download already shown marks nothing', async () => {
+    const fleet = new Fleet({
+      states: ok([HERE, forja('0.9.0')]),
+      replies: {
+        'forja host:upgrade': [ok(upgrade('downloading', { received: 100, total: 900 }))],
+      },
+      held: ['forja host:upgrade'],
+    });
+    const align = new AlignService(fleet, new InstantMock());
+    const asked = align.execute(RESTORED);
+    const progress = upgrade('downloading', { received: 450, total: 900 });
+    await align.execute({ machine: 'forja', cause: 'upgrading', data: progress });
+    fleet.free('forja host:upgrade');
+    expect(await asked).toStrictEqual(ok(sync('downloading', { received: 450, total: 900 })));
+    expect(fleet.marks).toStrictEqual([
+      ['forja', sync('downloading', { received: 450, total: 900 })],
+    ]);
+  });
+
+  test('[ALIG0-BUS-U20] news of a phase behind the one shown is ignored, and one ahead of it shows', async () => {
+    const fleet = new Fleet({
+      states: ok([HERE, forja('0.9.0')]),
+      replies: { 'forja host:upgrade': [ok(upgrade('verifying'))] },
+    });
+    const align = new AlignService(fleet, new InstantMock());
+    await align.execute(RESTORED);
+    const back = upgrade('downloading', { received: 800, total: 900 });
+    expect(await align.execute({ machine: 'forja', cause: 'upgrading', data: back })).toStrictEqual(
+      ok(null),
+    );
+    expect(
+      await align.execute({ machine: 'forja', cause: 'upgrading', data: upgrade('installing') }),
+    ).toStrictEqual(ok(sync('syncing')));
+    expect(fleet.marks).toStrictEqual([
+      ['forja', sync('syncing')],
+      ['forja', sync('syncing')],
+    ]);
+  });
+
+  test('[ALIG0-BUS-U21] a new request after the sync failed starts again: downloading shows', async () => {
+    const fleet = new Fleet({
+      states: ok([HERE, forja('0.9.0')]),
+      replies: {
+        'forja host:upgrade': [ok(upgrade('installing')), ok(upgrade('downloading'))],
+      },
+    });
+    const align = new AlignService(fleet, new InstantMock());
+    await align.execute(RESTORED);
+    await align.execute({ machine: 'forja', cause: 'upgrading', data: upgrade('failed') });
+    expect(await align.execute(ASKED)).toStrictEqual(ok(sync('downloading')));
+    expect(fleet.calls).toStrictEqual([UPGRADE, UPGRADE]);
+    expect(fleet.marks).toStrictEqual([
+      ['forja', sync('syncing')],
+      ['forja', sync('failed', { reason: 'install-failed' })],
+      ['forja', sync('downloading')],
+    ]);
+  });
 });

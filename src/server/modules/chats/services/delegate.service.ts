@@ -25,7 +25,9 @@ function callsDescription(agents: readonly Agent[], waits: boolean): string {
   return [
     how,
     'O agente não vê esta conversa: escreva a tarefa completa, com todo o contexto de que ele precisa. Para mandar mais uma mensagem a um agente que você já chamou, passe em `conversation` o id que a chamada deu.',
-    'Numa tarefa nova num projeto, dê em `name` o nome dela pelo que ela entrega, em poucas palavras (ex.: "revogar chaves de API"): ele vira a cópia de trabalho e a branch da tarefa, e é por ele que a pessoa a encontra depois.',
+    waits
+      ? 'O agente chamado trabalha na mesma cópia de trabalho que você, quando há uma (a mesma pasta e a mesma branch): `name` não cria cópia nem branch.'
+      : 'Numa tarefa nova num projeto, dê em `name` o nome dela pelo que ela entrega, em poucas palavras (ex.: "revogar chaves de API"): cada delegação nova ganha por ele uma cópia de trabalho e uma branch próprias, mesmo quando esta conversa trabalha numa worktree, e é por ele que a pessoa a encontra depois. A cópia nova sai da base do projeto, não da branch da worktree desta conversa.',
     `Agentes (agent):\n${describeAgents(agents)}`,
   ].join('\n\n');
 }
@@ -59,7 +61,8 @@ function dispatched(name: string, id: string, worktree: Worktree | null): string
  * cada um, para juntar os resultados. As salas não são chamadas: são o desenho de quem chama quem.
  * Num projeto, os agentes e as salas são os da `.verbo` dele, e a tarefa delegada fica no projeto:
  * a que a pessoa delega ganha uma cópia de trabalho só dela (uma worktree numa branch nova, saída da
- * base), e os agentes que trabalham nela, chamados por quem a recebeu, trabalham na mesma cópia.
+ * base), mesmo de um chat numa worktree, e os agentes que trabalham nela, chamados por quem a
+ * recebeu, trabalham na mesma cópia.
  */
 export class DelegateService {
   constructor(

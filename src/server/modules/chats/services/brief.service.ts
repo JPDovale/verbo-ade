@@ -41,7 +41,7 @@ function worktreeInstructions(worktree: Worktree): string {
 function chosenInstructions(worktree: Worktree): string {
   return [
     '## Onde você trabalha',
-    `Esta conversa trabalha numa worktree do projeto, em \`${worktree.path}\`, na branch \`${worktree.branch}\`. Trabalhe nela; não mexa na pasta original do projeto nem em outras branches. Os agentes que você chamar trabalham nesta mesma cópia.`,
+    `Esta conversa trabalha numa worktree do projeto, em \`${worktree.path}\`, na branch \`${worktree.branch}\`. Trabalhe nela; não mexa na pasta original do projeto nem em outras branches. Cada tarefa que você delegar (\`delegate\`) ganha a própria cópia e a própria branch, saídas da base do projeto, não desta worktree; os subagentes (\`run_subagents\`) trabalham nesta pasta, com você.`,
     'Os arquivos fora do git (as dependências, um `.env`) podem não estar nela: instale ou crie o que precisar.',
   ].join('\n\n');
 }
