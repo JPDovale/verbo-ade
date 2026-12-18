@@ -1,6 +1,7 @@
 import type { ReactElement } from 'react';
 import { Field } from '../../../design-system/patterns/field.pattern';
 import { SettingRow } from '../../../design-system/patterns/setting-row.pattern';
+import { Card } from '../../../design-system/primitives/card.primitive';
 import { Switch } from '../../../design-system/primitives/switch.primitive';
 import type { DraftEditor } from '../hooks/use-draft.hook';
 import { useWording } from '../hooks/use-wording.hook';
@@ -13,13 +14,15 @@ export function ApprovalComponent({ editor }: { readonly editor: DraftEditor }):
   const wording = useWording();
   return (
     <Field title={wording.approval}>
-      <SettingRow description={wording.approvalHint} title={wording.approvalLabel}>
-        <Switch
-          label={wording.approvalLabel}
-          on={editor.draft.requestApproval}
-          onChange={(requestApproval) => editor.change({ requestApproval })}
-        />
-      </SettingRow>
+      <Card>
+        <SettingRow description={wording.approvalHint} title={wording.approvalLabel}>
+          <Switch
+            label={wording.approvalLabel}
+            on={editor.draft.requestApproval}
+            onChange={(requestApproval) => editor.change({ requestApproval })}
+          />
+        </SettingRow>
+      </Card>
     </Field>
   );
 }

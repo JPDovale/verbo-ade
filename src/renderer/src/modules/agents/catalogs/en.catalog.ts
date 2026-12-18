@@ -132,7 +132,7 @@ export const enCatalog: Wording = {
   approval: 'Approval from the person',
   approvalLabel: 'Ask for approval also as a delegated task',
   approvalHint:
-    'With the option, the agent can ask the person, in a delegated task, to approve items an eval points out. Only what the person checks is approved. Subagents never ask.',
+    'In a delegated task, the agent asks the person to approve items from an eval. Subagents never ask.',
   tabNames: {
     chat: 'Chat',
     sandbox: 'Sandbox',

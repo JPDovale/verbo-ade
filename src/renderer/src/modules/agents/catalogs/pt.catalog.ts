@@ -50,7 +50,7 @@ export const ptCatalog: Wording = {
   approval: 'Aprovação da pessoa',
   approvalLabel: 'Pedir aprovação também como tarefa delegada',
   approvalHint:
-    'Com a opção, o agente pode pedir à pessoa, numa tarefa delegada, a aprovação de itens que um eval aponta. Só o que a pessoa marcar fica aprovado. Subagentes nunca pedem.',
+    'Numa tarefa delegada, o agente pede à pessoa que aprove itens de um eval. Subagentes nunca pedem.',
   tabNames: {
     chat: 'Chat',
     sandbox: 'Sandbox',

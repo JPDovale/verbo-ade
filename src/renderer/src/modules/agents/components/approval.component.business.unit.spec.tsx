@@ -58,7 +58,7 @@ describe('ApprovalComponent', () => {
     expect(view.getByText('Ask for approval also as a delegated task').tagName).toBe('SPAN');
     expect(
       view.getByText(
-        'With the option, the agent can ask the person, in a delegated task, to approve items an eval points out. Only what the person checks is approved. Subagents never ask.',
+        'In a delegated task, the agent asks the person to approve items from an eval. Subagents never ask.',
       ).tagName,
     ).toBe('SPAN');
     expect(
@@ -102,7 +102,7 @@ describe('ApprovalComponent', () => {
     ).toBe('true');
     expect(
       view.getByText(
-        'Com a opção, o agente pode pedir à pessoa, numa tarefa delegada, a aprovação de itens que um eval aponta. Só o que a pessoa marcar fica aprovado. Subagentes nunca pedem.',
+        'Numa tarefa delegada, o agente pede à pessoa que aprove itens de um eval. Subagentes nunca pedem.',
       ).tagName,
     ).toBe('SPAN');
   });
