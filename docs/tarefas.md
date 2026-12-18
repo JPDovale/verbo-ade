@@ -59,6 +59,16 @@ O claim chega com a issue #27, o gatilho que lê a fila e pega uma issue sozinho
 
 Das peças, hoje só existe a troca de labels (`update_issue` com `agent: claimed`, que tira o `agent: ready`); pôr a conta como assignee e apagar o próprio comentário ainda não têm ferramenta.
 
+### A linha de produção
+
+O Orquestrador (`.verbo/agents/polaris`) só começa uma tarefa a partir de uma ou mais issues, todas num pull request só; sem issue, ele pede o número e não chama ninguém. Antes do primeiro agente, ele confere que cada issue está aberta e sem `agent: claimed`, `agent: needs-human` ou `agent: in-review`; se uma falha, não começa nem muda label nenhum. Depois:
+
+- ao começar, põe `agent: claimed` em todas;
+- ao parar para uma pessoa, `agent: needs-human`; quando ela responde na mesma conversa, volta para `agent: claimed`;
+- só ao abrir o pull request, `agent: in-review`. Quem fecha a issue é a pessoa.
+
+A conferência e a troca são só pelos labels (sem o comentário de claim): duas execuções iniciadas no mesmo instante sobre a mesma issue ainda podem pegá-la juntas.
+
 ## As ferramentas dos agentes
 
 Num chat de projeto, com uma conta do GitHub conectada, os agentes têm, além da leitura (`github`):
