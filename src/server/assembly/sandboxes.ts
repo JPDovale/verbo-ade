@@ -144,10 +144,27 @@ export interface Sandboxes {
 }
 
 /**
- * As peças que não guardam nada: as receitas, a reserva de portas (uma fila só no servidor), o
- * compose, os containers (com o launcher deste sistema) e o supervisor dos processos.
+ * O supervisor dos processos longos do servidor (a aplicação e os passos dos sandboxes, as baterias
+ * de testes e os comandos em background dos agentes): um só, montado antes de quem o usa, porque os
+ * grupos abertos ficam anotados num livro só na pasta privada, e os que sobrarem de uma queda são
+ * colhidos ao subir (dois supervisores no mesmo livro brigariam).
  */
-function parts(base: Base, records: RecordsRepository) {
+export function supervision(base: Base): SupervisorAdapter {
+  return new SupervisorAdapter(inheritedEnv(), {
+    tree: processTree,
+    interpreter: scriptInterpreter,
+    ledger: {
+      file: join(base.secret, 'supervised.json'),
+      identity: (pid) => processTree.identity(pid),
+    },
+  });
+}
+
+/**
+ * As peças que não guardam nada: as receitas, a reserva de portas (uma fila só no servidor), o
+ * compose, os containers (com o launcher deste sistema) e o supervisor dos processos (o da montagem).
+ */
+function parts(base: Base, records: RecordsRepository, supervisor: SupervisorAdapter) {
   const recipes = new RecipesRepository(base.disk);
   const ports = new NetAdapter();
   const compose = new YamlAdapter();
@@ -157,15 +174,7 @@ function parts(base: Base, records: RecordsRepository) {
     ports,
     compose,
     docker,
-    supervisor: new SupervisorAdapter(inheritedEnv(), {
-      tree: processTree,
-      interpreter: scriptInterpreter,
-      // Os grupos abertos ficam anotados na pasta privada: os que sobrarem de uma queda são colhidos ao subir.
-      ledger: {
-        file: join(base.secret, 'supervised.json'),
-        identity: (pid) => processTree.identity(pid),
-      },
-    }),
+    supervisor,
     copies: new FsAdapter(join(base.secret, '..', 'sandboxes')),
     lease: new LeaseService(records, ports, docker, base.log),
     plans: new PlanService(recipes, base.disk, compose),
@@ -328,15 +337,17 @@ function workplaces(
  * Os sandboxes: worktrees limpas dos projetos (na pasta `sandboxes`, ao lado da privada), cada uma
  * com portas só dela, onde a aplicação sobe como a receita do projeto manda. Quando o servidor sai,
  * as aplicações saem com ele. Os agentes sobem a da cópia da tarefa pelas ferramentas `sandbox_*`.
+ * O supervisor dos processos vem da montagem (`supervision`), o mesmo dos comandos em background.
  */
 export function sandboxes(
   base: Base,
   { branches }: Pick<Projects, 'branches'>,
   { limits }: Machine,
+  supervisor: SupervisorAdapter,
 ): Assembled<Sandboxes> {
   const records = new RecordsRepository(base.documents, base.transport);
   const runs = new RunsRepository(base.clock, base.transport);
-  const kit = parts(base, records);
+  const kit = parts(base, records, supervisor);
   const { recipes, docker } = kit;
   const live = lifecycle(base, records, kit, { runs, limits });
   const { view, stop, start } = live;

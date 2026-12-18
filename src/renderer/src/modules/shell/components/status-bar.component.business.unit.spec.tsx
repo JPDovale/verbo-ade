@@ -3,7 +3,11 @@ import { describe, expect, test } from 'vitest';
 import { verboContracts } from '../../../../../shared/bridge/verbo.bridge';
 import { bridgeOf } from '../../../../../shared/kernel/bridge';
 import { fail, ok } from '../../../../../shared/kernel/result';
+import type { Fitting } from '../hooks/use-fit.hook';
 import { StatusBarComponent } from './status-bar.component';
+
+/** O encolhimento dos quadros das máquinas, da casca: sem medida, tudo à mostra. */
+const FULL: Fitting = { step: 'full', onFit: () => {} };
 
 const USAGE = { cpu: 40, cores: 4, memory: { used: 2 * 1024 ** 3, total: 8 * 1024 ** 3 } };
 
@@ -45,7 +49,7 @@ describe('StatusBarComponent', () => {
         memory: { used: 2 * 1024 ** 3, total: 8 * 1024 ** 3 },
       }),
     });
-    const { container } = render(<StatusBarComponent />);
+    const { container } = render(<StatusBarComponent fitting={FULL} />);
     const machine = await within(container).findByRole('button', { name: 'Machine usage' });
     expect(machine.textContent).toBe('CPU100%40%RAM8.0/8.0 GB2.0/8.0 GB');
     const bar = container.firstElementChild;
@@ -62,7 +66,7 @@ describe('StatusBarComponent', () => {
 
   test('[SHSTBC-BUS-U02] with nothing going on and no machine reading, only the accounts are left, to the right', async () => {
     mainAnswering({});
-    const { container } = render(<StatusBarComponent />);
+    const { container } = render(<StatusBarComponent fitting={FULL} />);
     await act(() => Promise.resolve());
     expect(
       Array.from(container.firstElementChild?.children ?? [], (part) => part.nodeName),
@@ -77,6 +81,7 @@ describe('StatusBarComponent', () => {
     const read = new Map([['local', { usage: USAGE, jobs: JOBS }]]);
     const { container } = render(
       <StatusBarComponent
+        fitting={FULL}
         machines={{
           status: 'ready',
           list: [LOCAL],
@@ -126,6 +131,7 @@ describe('StatusBarComponent', () => {
     ]);
     const { container } = render(
       <StatusBarComponent
+        fitting={FULL}
         machines={{
           status: 'ready',
           list: [local, { ...local, id: 'fazenda', name: 'Fazenda', local: false }],
@@ -157,6 +163,7 @@ describe('StatusBarComponent', () => {
     ]);
     const { container } = render(
       <StatusBarComponent
+        fitting={FULL}
         machines={{
           status: 'ready',
           list: [LOCAL, { ...LOCAL, id: 'fazenda', name: 'Fazenda', local: false }],

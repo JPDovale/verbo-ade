@@ -40,11 +40,13 @@ interface Draft {
   readonly effort: string;
   /** Os servidores MCP (da conta do agente) que ele pode usar, e quais ferramentas de cada um. */
   readonly mcp: readonly McpAccess[];
+  /** Se ele pode pedir aprovações à pessoa também como tarefa delegada num projeto. */
+  readonly requestApproval: boolean;
 }
 
 type Editable = Pick<
   Draft,
-  'name' | 'description' | 'icon' | 'color' | 'prompt' | 'effort' | 'mcp'
+  'name' | 'description' | 'icon' | 'color' | 'prompt' | 'effort' | 'mcp' | 'requestApproval'
 >;
 
 export interface DraftEditor {
@@ -143,10 +145,14 @@ function ready(draft: Draft, from: Agent | undefined): boolean {
   return (from !== undefined || draft.codename !== '') && draft.name.trim() !== '';
 }
 
-/** O agente do rascunho: um novo, ou o editado com o que mudou (o resto dele, como evals, fica). */
+/**
+ * O agente do rascunho: um novo, ou o editado com o que mudou (o resto dele, como evals, fica). A
+ * opção de pedir aprovações só vai ao arquivo ligada; desligada, a chave sai.
+ */
 function agentOf(draft: Draft, runtime: Runtime, from: Agent | undefined): Agent {
-  const { mcp: _mcp, ...kept } = from ?? { mcp: undefined };
+  const { mcp: _mcp, requestApproval: _requestApproval, ...kept } = from ?? { mcp: undefined };
   const mcp = draft.mcp.length === 0 ? {} : { mcp: [...draft.mcp] };
+  const requestApproval = draft.requestApproval ? { requestApproval: true } : {};
   const codename = from ? from.codename : draft.codename;
   return {
     ...kept,
@@ -158,6 +164,7 @@ function agentOf(draft: Draft, runtime: Runtime, from: Agent | undefined): Agent
     runtime,
     systemPrompt: draft.prompt.trim(),
     ...mcp,
+    ...requestApproval,
   };
 }
 
@@ -173,6 +180,7 @@ function seededOf(agent: Agent): Draft {
     model: agent.runtime.model,
     effort: '',
     mcp: agent.mcp ?? [],
+    requestApproval: agent.requestApproval === true,
   };
 }
 
@@ -188,6 +196,7 @@ function fresh(free: readonly string[], random: () => number): Draft {
     model: '',
     effort: 'high',
     mcp: [],
+    requestApproval: false,
   };
 }
 

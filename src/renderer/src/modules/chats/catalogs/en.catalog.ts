@@ -54,6 +54,27 @@ export interface Wording {
     readonly testStates: Readonly<Record<string, string>>;
     readonly sandboxStates: Readonly<Record<string, string>>;
   };
+  /**
+   * Um comando que o agente deixou rodando em background, numa faixa da conversa: o que ela diz, a
+   * máquina e o chat de onde ele veio, como ele está e o botão de parar.
+   */
+  readonly background: {
+    readonly title: string;
+    /** A faixa enquanto a ferramenta ainda não respondeu. */
+    readonly starting: string;
+    readonly machine: (name: string) => string;
+    readonly chat: (title: string) => string;
+    readonly stop: string;
+    readonly running: string;
+    /** Terminou sozinho, com o código (já escrito). */
+    readonly exited: (code: string) => string;
+    /** Terminou morto por um sinal de fora, sem código. */
+    readonly signaled: string;
+    readonly stoppedByPerson: string;
+    readonly stoppedByAgent: string;
+    /** O comando não está na lista da máquina: o servidor reiniciou depois que ele começou. */
+    readonly gone: string;
+  };
   readonly send: string;
   /** O botão de enviar enquanto o turno roda: a mensagem entra no meio dele. */
   readonly steer: string;
@@ -219,6 +240,19 @@ export const enCatalog: Wording = {
       stopping: 'Stopping',
       failed: 'Down',
     },
+  },
+  background: {
+    title: 'In background',
+    starting: 'Starting in background',
+    machine: (name) => `machine ${name}`,
+    chat: (title) => `chat ${title}`,
+    stop: 'Stop',
+    running: 'Running',
+    exited: (code) => `Exited (code ${code})`,
+    signaled: 'Ended by a signal',
+    stoppedByPerson: 'Stopped by you',
+    stoppedByAgent: 'Stopped by the agent',
+    gone: 'No longer on this machine',
   },
   send: 'Send',
   steer: 'Send now, without waiting for the turn to end',

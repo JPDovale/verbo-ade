@@ -361,7 +361,7 @@ export const delegateCallSchema = z.object({
     .max(60)
     .optional()
     .describe(
-      'O nome curto da tarefa nova, pelo que ela entrega, em poucas palavras (ex.: "revogar chaves de API"): vira a cópia de trabalho e a branch dela (verbo/<nome>). Obrigatório quando a tarefa ganha uma cópia nova (a primeira delegação num projeto); ignorado ao continuar uma conversa ou dentro de uma tarefa.',
+      'O nome curto da tarefa nova, pelo que ela entrega, em poucas palavras (ex.: "revogar chaves de API"): vira a cópia de trabalho e a branch dela (verbo/<nome>). Obrigatório quando a tarefa ganha uma cópia nova (toda delegação nova do chat da pessoa num projeto, mesmo numa worktree); ignorado ao continuar uma conversa ou dentro de uma tarefa.',
     ),
   conversation: z
     .string()

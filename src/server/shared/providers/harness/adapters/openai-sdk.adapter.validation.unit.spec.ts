@@ -80,6 +80,7 @@ const STARTED = {
     approvalPolicy: 'untrusted',
     sandbox: 'read-only',
     config: {
+      features: { unified_exec: false },
       mcp_servers: {
         verbo: { url: URL, tool_timeout_sec: 86_400, default_tools_approval_mode: 'approve' },
       },

@@ -8,6 +8,8 @@ import { UsageComponent } from './usage.component';
 export interface StatusBarProps {
   /** As máquinas desta interface (a local e as remotas): o uso de cada uma vai na barra. */
   readonly machines?: MachinesProps['machines'];
+  /** O encolhimento dos quadros das máquinas, de quem não remonta (a casca). */
+  readonly fitting: MachinesProps['fitting'];
   /** O que anda no projeto escolhido (quem chama dá): vai nos detalhes da máquina em foco. */
   readonly running?: ReactNode;
 }
@@ -17,12 +19,12 @@ export interface StatusBarProps {
  * limites dela, e, nos detalhes da em foco, o que anda no projeto escolhido) e o uso do plano de cada
  * conta, que abrem os detalhes em cima.
  */
-export function StatusBarComponent({ machines, running }: StatusBarProps): ReactElement {
+export function StatusBarComponent({ machines, fitting, running }: StatusBarProps): ReactElement {
   const usage = useUsage();
   return (
     <Bar orientation="status">
       <Spacer />
-      <MachinesComponent machines={machines} running={running} />
+      <MachinesComponent fitting={fitting} machines={machines} running={running} />
       <UsageComponent accounts={usage.accounts} />
     </Bar>
   );

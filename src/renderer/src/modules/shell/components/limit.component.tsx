@@ -20,21 +20,22 @@ const ICON_TONES = { ok: 'positive', warning: 'accent', limited: 'danger' } as c
 /** Um em uso de dois dígitos: o mais largo que os números guardam (de 0 a 99, a mesma largura). */
 const TWO_DIGITS = 99;
 
-/** Compara o em uso com o limite: sem limite (ou sem contagem), sempre há vaga. */
+/** Compara o em uso com o limite: sem limite (ou sem o limite lido, ou sem contagem), sempre há vaga. */
 function toneOf({ limit, occupancy }: MachineJob): Tone {
-  if (limit === null || occupancy === null) return 'ok';
+  if (typeof limit !== 'number' || occupancy === null) return 'ok';
   if (occupancy.running > limit) return 'limited';
   return occupancy.running === limit ? 'warning' : 'ok';
 }
 
-/** O em uso no botão, do limite (sem limite, só o em uso). */
-function markOf(count: string, limit: number | null): string {
-  return limit === null ? count : `${count}/${String(limit)}`;
+/** O em uso no botão, do limite (sem limite, só o em uso; sem o limite lido, o traço no lugar dele). */
+function markOf(count: string, limit: number | null | undefined, unread: string): string {
+  if (limit === null) return count;
+  return `${count}/${limit === undefined ? unread : String(limit)}`;
 }
 
 /**
  * Um limite no botão: o ícone no tom dele e o em uso, do limite (sem limite, ou sem o máximo, só o
- * em uso), na largura de um em uso de dois dígitos.
+ * em uso; sem o limite lido, `1/–`), na largura de um em uso de dois dígitos.
  */
 function Mark({
   kind,
@@ -51,8 +52,8 @@ function Mark({
   return (
     <CountComponent
       mark={<Icon name={ICONS[kind]} size="tiny" tone={ICON_TONES[toneOf(limit)]} />}
-      value={markOf(count, shown)}
-      widest={markOf(String(TWO_DIGITS), shown)}
+      value={markOf(count, shown, text.unread)}
+      widest={markOf(String(TWO_DIGITS), shown, text.unread)}
     />
   );
 }
@@ -88,7 +89,7 @@ function Line({
           {text.limitUsage(limit)}
         </Text>
       </Stack>
-      {occupancy !== null && limit.limit !== null && (
+      {occupancy !== null && typeof limit.limit === 'number' && (
         <Meter tone={tone} used={Math.min(100, (occupancy.running / limit.limit) * 100)} />
       )}
       {occupancy !== null && occupancy.queued > 0 && (

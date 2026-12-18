@@ -37,6 +37,8 @@ export const ptCatalog: Wording = {
   inUseUnlimited: (running) => `${String(running)} em uso · Sem limite`,
   unlimited: 'Sem limite',
   limitOnly: (limit) => `Limite de ${String(limit)}`,
+  limitUnknown: 'Limite desconhecido',
+  inUseLimitUnknown: (running) => `${String(running)} de – em uso`,
   unread: '–',
   queuedCount: (queued) => `${String(queued)} na fila`,
   limitsSpoken: (commands) => `Limites da máquina: comandos ${commands}`,

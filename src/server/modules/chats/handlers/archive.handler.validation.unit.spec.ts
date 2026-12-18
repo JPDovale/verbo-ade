@@ -36,7 +36,11 @@ function world() {
 }
 
 function handler(w: ReturnType<typeof world>): ArchiveHandler {
-  return new ArchiveHandler(new ArchiveService(w.transcripts, w.turns, new FixedMock()));
+  return new ArchiveHandler(
+    new ArchiveService(w.transcripts, w.turns, new FixedMock(), {
+      execute: () => Promise.resolve(0),
+    }),
+  );
 }
 
 describe('ArchiveHandler (validation)', () => {
