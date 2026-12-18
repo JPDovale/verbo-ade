@@ -26,8 +26,9 @@ function told(worktree: Worktree, fresh: boolean): string {
 /**
  * A ferramenta `create_worktree` do chat da pessoa num projeto, fora de uma worktree: cria uma cópia
  * de trabalho nova (uma worktree numa branch nova, saída da base, como a de uma tarefa delegada),
- * anotada como deste chat, para o agente iterar com a pessoa sem mexer na pasta do projeto. Quem a
- * conversa delegar daí em diante trabalha nessa mesma cópia. Uma conversa tem uma só: pedir de novo devolve a mesma.
+ * anotada como deste chat, para o agente iterar com a pessoa sem mexer na pasta do projeto. As
+ * tarefas que a conversa delegar ganham, cada uma, a própria cópia. Uma conversa tem uma só: pedir de
+ * novo devolve a mesma.
  */
 export class IterateService {
   constructor(
