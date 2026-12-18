@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, waitFor, within } from '@testing-library/react';
 import { describe, expect, test } from 'vitest';
 import { page } from 'vitest/browser';
 import { verboContracts } from '../../../../../shared/bridge/verbo.bridge';
@@ -324,6 +324,69 @@ async function hovered(account: HTMLElement) {
   return { account: boxOf(account), panel };
 }
 
+/** A local sozinha, com o disco e os limites lidos: o quadro mais largo que ela mostra. */
+const LOADED = {
+  ...HERE,
+  usage: { ...USAGE, disk: [{ kind: 'private', used: 50 * GB, free: 50 * GB, total: 100 * GB }] },
+  jobs: {
+    tests: { limit: 2, occupancy: { running: 2, queued: 3 } },
+    sandboxes: { limit: null, occupancy: { running: 1, queued: 0 } },
+    commands: { limit: 4, occupancy: { running: 0, queued: 0 } },
+  },
+};
+
+/** Contas do Claude Code, cada uma com três janelas, pelo nome. */
+const ACCOUNTS = ['um', 'dois', 'tres', 'quatro', 'cinco'].map((name) => ({
+  connection: `conta-${name}`,
+  provider: 'claude-code',
+  label: name,
+  status: 'ok',
+  plan: 'max',
+  windows: [
+    { kind: 'session', used: 5 },
+    { kind: 'weekly', used: 40 },
+    { kind: 'opus', used: 10 },
+  ],
+}));
+
+/** Os quadros ao lado das contas: depois delas e do respiro da barra, sem tomar o ponteiro delas. */
+const BESIDE = { apart: true, pointer: true, panel: INSIDE };
+
+/**
+ * Abre o app numa janela da largura dada, com as primeiras contas lidas (até a do nome dado, a
+ * última) e só a local, com o disco e os limites; espera o quadro dela chegar ao passo sem o disco e
+ * diz: se o conteúdo dele começa depois das contas e do respiro da barra (8px), se a borda direita da
+ * última conta recebe o ponteiro dela e de que bordas da janela o painel dela não passa.
+ */
+async function besideAccounts(width: number, count: number, last: string) {
+  await page.viewport(width, 800);
+  const answers = { 'connections:usage': ok({ accounts: ACCOUNTS.slice(0, count) }) };
+  const { state, container, view } = await opened(answers);
+  state.machines = [LOADED];
+  act(() => state.bus.emit(remotesEvents.changed.channel, {}));
+  const account = await view.findByRole('button', { name: `Usage of ${last}` });
+  await waitFor(() =>
+    expect(view.getByRole('button', { name: 'Machine usage' }).textContent?.includes('Disk')).toBe(
+      false,
+    ),
+  );
+  await painted();
+  const { status } = areasOf(container);
+  const accounts = boxOf(status?.children[0]);
+  const frames = boxOf(status?.children[2]?.firstElementChild);
+  const box = boxOf(account);
+  const edge = document.elementFromPoint(
+    (box?.x ?? 0) + (box?.width ?? 0) - 2,
+    (box?.y ?? 0) + (box?.height ?? 0) / 2,
+  );
+  const { panel } = await hovered(account);
+  return {
+    apart: (frames?.x ?? 0) >= (accounts?.x ?? 0) + (accounts?.width ?? Infinity) + 8,
+    pointer: account.contains(edge),
+    panel,
+  };
+}
+
 /** Uma troca com a máquina de destino lenta, medindo cada fase: pedida, confirmada sem os dados, com eles. */
 async function measuredSwitch(
   container: HTMLElement,
@@ -554,5 +617,13 @@ describe('AppView in a real browser', () => {
     expect(wide.panel).toStrictEqual(INSIDE);
     expect(narrow.account).toStrictEqual(wide.account);
     expect(frames).toStrictEqual(NAMELESS);
+  });
+
+  test('[SHAPPV-BRW-U11] with several accounts and only this machine, with its disk and limits, the frame shrinks past the steps that keep its width and stays beside the accounts: in 560 with three and in 720 (the least width of the app) with five, it starts past them and the gap of the bar, and the last account takes the pointer and opens its details whole', async () => {
+    const three = await besideAccounts(560, 3, 'tres');
+    const five = await besideAccounts(720, 5, 'cinco');
+    await page.viewport(1280, 800);
+    expect(three).toStrictEqual(BESIDE);
+    expect(five).toStrictEqual(BESIDE);
   });
 });

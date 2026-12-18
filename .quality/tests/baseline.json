@@ -15217,6 +15217,10 @@
       "spec": "src/renderer/src/modules/shell/views/app.view.browser.unit.spec.tsx",
       "assertions": 4
     },
+    "SHAPPV-BRW-U11": {
+      "spec": "src/renderer/src/modules/shell/views/app.view.browser.unit.spec.tsx",
+      "assertions": 2
+    },
     "SHAPPV-BUS-U01": {
       "spec": "src/renderer/src/modules/shell/views/app.view.business.unit.spec.tsx",
       "assertions": 8
