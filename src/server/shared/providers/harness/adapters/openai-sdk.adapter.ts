@@ -10,7 +10,6 @@ import {
   startSignIn,
   type CommandRunner,
   type RunningCommand,
-  type SignInFlow,
 } from '../../../../../shared/kernel/command';
 import { unpacked } from '../../../../../shared/kernel/asar';
 import type { AppError } from '../../../../../shared/kernel/error';
@@ -689,11 +688,6 @@ export type OpenaiSdkOptions = Executable & {
   readonly expose?: Expose;
   /** Quanto uma ferramenta do app ou a vez na fila de comandos pode segurar o turno (em ms). */
   readonly longWait: number;
-  /**
-   * Se a interface que o servidor atende é de outra máquina (o servidor sem interface): o navegador
-   * dela não alcança o `localhost` daqui, e o login é por dispositivo (`codex login --device-auth`).
-   */
-  readonly remote?: boolean;
 };
 
 const ACCOUNT_VARIABLES = /^(?:OPENAI_|CODEX_)/;
@@ -812,13 +806,15 @@ export class OpenaiSdkAdapter extends HarnessProvider {
   }
 
   /**
-   * O login pelo CLI: o navegador volta sozinho ao `localhost`; para uma interface de outra máquina,
-   * por dispositivo, com o código de uso único que o CLI mostra (no prazo, ou o CLI é encerrado).
+   * O login pelo CLI: o navegador volta sozinho ao `localhost`; para uma interface de outra máquina
+   * (`remote`: o navegador dela não alcança o `localhost` daqui), por dispositivo
+   * (`codex login --device-auth`), com o código de uso único que o CLI mostra (no prazo, ou o CLI é
+   * encerrado).
    */
-  override async login(account: AccountEnvironment): Promise<Result<SignInFlow, AppError>> {
+  override async login(account: AccountEnvironment, remote: boolean) {
     if (!this.binary.ok) return this.binary;
     const login = { env: this.environment(account), apiKey: account.apiKey, needsCode: false };
-    if (this.options.remote !== true)
+    if (!remote)
       return startSignIn(this.options.runner, { ...login, command: [this.binary.value, 'login'] });
     const deadline = Promise.withResolvers<void>();
     const timer = setTimeout(deadline.resolve, DEVICE_CODE_WAIT);

@@ -4957,6 +4957,10 @@
       "spec": "src/server/modules/connections/handlers/login.handler.business.unit.spec.ts",
       "assertions": 1
     },
+    "CNLOGH-BUS-U03": {
+      "spec": "src/server/modules/connections/handlers/login.handler.business.unit.spec.ts",
+      "assertions": 2
+    },
     "CNLOGH-CTR-U01": {
       "spec": "src/server/modules/connections/handlers/login.handler.contract.unit.spec.ts",
       "assertions": 1
@@ -4985,6 +4989,14 @@
       "spec": "src/server/modules/connections/handlers/login.handler.validation.unit.spec.ts",
       "assertions": 1
     },
+    "CNLOGH-VAL-U05": {
+      "spec": "src/server/modules/connections/handlers/login.handler.validation.unit.spec.ts",
+      "assertions": 1
+    },
+    "CNLOGH-VAL-U06": {
+      "spec": "src/server/modules/connections/handlers/login.handler.validation.unit.spec.ts",
+      "assertions": 2
+    },
     "CNLOGR-BUS-U01": {
       "spec": "src/server/modules/connections/repositories/logins.repository.business.unit.spec.ts",
       "assertions": 3
@@ -5010,6 +5022,18 @@
       "assertions": 3
     },
     "CNLOGS-BUS-U04": {
+      "spec": "src/server/modules/connections/services/login.service.business.unit.spec.ts",
+      "assertions": 2
+    },
+    "CNLOGS-BUS-U05": {
+      "spec": "src/server/modules/connections/services/login.service.business.unit.spec.ts",
+      "assertions": 2
+    },
+    "CNLOGS-BUS-U06": {
+      "spec": "src/server/modules/connections/services/login.service.business.unit.spec.ts",
+      "assertions": 2
+    },
+    "CNLOGS-BUS-U07": {
       "spec": "src/server/modules/connections/services/login.service.business.unit.spec.ts",
       "assertions": 2
     },

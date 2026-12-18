@@ -49,7 +49,9 @@ describe('LoginHandler', () => {
     const codex = new HarnessMock({ harness: 'codex' });
     const logins = new LoginsRepository();
     const handler = new LoginHandler(
-      new LoginService(accounts, new RuntimeService(new HarnessMock(), codex), logins),
+      new LoginService(accounts, new RuntimeService(new HarnessMock(), codex), logins, {
+        headless: false,
+      }),
     );
     expect(await handler.handle({ id: 'codex-trabalho' })).toStrictEqual({
       ok: true,
@@ -59,6 +61,7 @@ describe('LoginHandler', () => {
       {
         method: 'login',
         account: { home: join(dir, 'connections', 'codex-trabalho', 'home'), apiKey: 'sk-1' },
+        remote: false,
       },
     ]);
     expect(logins.find('codex-trabalho')?.url).toBe('https://login.example/authorize');
@@ -74,11 +77,38 @@ describe('LoginHandler', () => {
           new HarnessMock({ harness: 'codex', login: fail(failed) }),
         ),
         new LoginsRepository(),
+        { headless: false },
       ),
     );
     expect(await handler.handle({ id: 'codex-trabalho' })).toStrictEqual({
       ok: false,
       error: failed,
     });
+  });
+
+  test('[CNLOGH-BUS-U03] an interface on another machine (remote) gets to the service: the login is by device', async () => {
+    const { dir, accounts } = account();
+    const codex = new HarnessMock({ harness: 'codex' });
+    const handler = new LoginHandler(
+      new LoginService(
+        accounts,
+        new RuntimeService(new HarnessMock(), codex),
+        new LoginsRepository(),
+        {
+          headless: false,
+        },
+      ),
+    );
+    expect(await handler.handle({ id: 'codex-trabalho', remote: true })).toStrictEqual({
+      ok: true,
+      value: { id: 'codex-trabalho', url: 'https://login.example/authorize', needsCode: false },
+    });
+    expect(codex.calls).toStrictEqual([
+      {
+        method: 'login',
+        account: { home: join(dir, 'connections', 'codex-trabalho', 'home'), apiKey: 'sk-1' },
+        remote: true,
+      },
+    ]);
   });
 });
