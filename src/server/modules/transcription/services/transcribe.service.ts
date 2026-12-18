@@ -53,7 +53,7 @@ export class TranscribeService {
     if (!read.ok) return read;
     if (read.value.status === 'transcribing')
       return fail({ code: 'busy', message: 'Essa gravação já está sendo transcrita.' });
-    const files = this.files();
+    const files = this.files(read.value);
     if (!files.ok) {
       this.heard.discard(id);
       return this.failed(read.value, files.error);
@@ -116,11 +116,15 @@ export class TranscribeService {
     return this.speech.transcribe(files, segments.value, SAMPLE_RATE);
   }
 
-  /** Os arquivos do modelo, quando ele está pronto nesta máquina. */
-  private files(): Result<SpeechFiles, AppError> {
-    const state = this.model.state();
+  /**
+   * Os arquivos do modelo, quando ele está pronto nesta máquina: o da gravação no ar é o que ela
+   * guardou ao começar; qualquer outra (de novo, interrompida) usa a escolha de agora.
+   */
+  private files(recording: RecordingFile): Result<SpeechFiles, AppError> {
+    const model = recording.status === 'recording' ? this.model.held() : this.model.selected();
+    const state = this.model.state(model);
     if (!state.ok) return state;
-    return state.value.status === 'ready' ? this.model.files() : fail(MISSING);
+    return state.value.status === 'ready' ? this.model.files(model) : fail(MISSING);
   }
 
   /** Guarda a falha na gravação (ela continua lá para tentar de novo) e devolve o erro. */

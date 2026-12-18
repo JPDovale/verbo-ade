@@ -14,25 +14,46 @@ afterEach(() => {
 
 /** Os arquivos de um modelo que não está na máquina. */
 const MISSING = {
+  family: 'transducer',
   encoder: '/sem/modelo/encoder.int8.onnx',
   decoder: '/sem/modelo/decoder.int8.onnx',
   joiner: '/sem/modelo/joiner.int8.onnx',
   tokens: '/sem/modelo/tokens.txt',
-};
+} as const;
+
+/** Uma pasta temporária com os arquivos dados, de mentira; devolve onde ela ficou. */
+function folder(names: readonly string[]): string {
+  const dir = mkdtempSync(join(tmpdir(), 'verbo-sherpa-'));
+  roots.push(dir);
+  names.forEach((name) => writeFileSync(join(dir, name), 'x'));
+  return dir;
+}
 
 /** Os quatro arquivos do modelo, de mentira, numa pasta temporária. */
 function model() {
-  const dir = mkdtempSync(join(tmpdir(), 'verbo-sherpa-'));
-  roots.push(dir);
-  const files = {
+  const dir = folder(['encoder.int8.onnx', 'decoder.int8.onnx', 'joiner.int8.onnx', 'tokens.txt']);
+  return {
+    family: 'transducer',
     encoder: join(dir, 'encoder.int8.onnx'),
     decoder: join(dir, 'decoder.int8.onnx'),
     joiner: join(dir, 'joiner.int8.onnx'),
     tokens: join(dir, 'tokens.txt'),
-  };
-  Object.values(files).forEach((path) => writeFileSync(path, 'x'));
-  return files;
+  } as const;
 }
+
+/** Os três arquivos de um Whisper numa pasta temporária, onde só os dados (`names`) existem. */
+function whisper(names: readonly string[]) {
+  const dir = folder(names);
+  return {
+    family: 'whisper',
+    encoder: join(dir, 'turbo-encoder.int8.onnx'),
+    decoder: join(dir, 'turbo-decoder.int8.onnx'),
+    tokens: join(dir, 'turbo-tokens.txt'),
+  } as const;
+}
+
+/** Os três arquivos do Whisper na pasta. */
+const TURBO = ['turbo-encoder.int8.onnx', 'turbo-decoder.int8.onnx', 'turbo-tokens.txt'];
 
 /** Um fluxo do addon de mentira: guarda quantas amostras recebeu. */
 class Stream {
@@ -44,16 +65,18 @@ class Stream {
 }
 
 /**
- * O addon do sherpa-onnx de mentira: anota cada modelo carregado e cada decodificação (o começo e o
- * fim, pelo tamanho do trecho), e segura cada decodificação até `finish`. O texto de um trecho é o
- * tamanho dele.
+ * O addon do sherpa-onnx de mentira: anota cada modelo carregado (e a config que ele recebeu) e cada
+ * decodificação (o começo e o fim, pelo tamanho do trecho), e segura cada decodificação até `finish`.
+ * O texto de um trecho é o tamanho dele.
  */
 function sherpa() {
   const log: string[] = [];
+  const configs: object[] = [];
   const held: (() => void)[] = [];
   class OfflineRecognizer {
-    static createAsync(): Promise<OfflineRecognizer> {
+    static createAsync(config: object): Promise<OfflineRecognizer> {
       log.push('load');
+      configs.push(config);
       return Promise.resolve(new OfflineRecognizer());
     }
 
@@ -74,6 +97,7 @@ function sherpa() {
   return {
     native: () => ({ OfflineRecognizer }),
     log,
+    configs,
     finish: () => held.shift()?.(),
   };
 }
@@ -166,6 +190,81 @@ describe('SherpaOnnxAdapter', () => {
       [1, ['load']],
       0,
       ['load', 'load'],
+    ]);
+  });
+
+  test('[SHERPA-BUS-U06] a Whisper loads as a Whisper in Portuguese, and a transducer as a transducer', async () => {
+    const fake = sherpa();
+    const turbo = whisper(TURBO);
+    const parakeet = model();
+    const adapter = new SherpaOnnxAdapter(2, fake.native);
+    await adapter.load(turbo, 16_000);
+    await adapter.load(parakeet, 16_000);
+    expect(fake.configs).toStrictEqual([
+      {
+        featConfig: { sampleRate: 16_000, featureDim: 128 },
+        modelConfig: {
+          whisper: {
+            encoder: turbo.encoder,
+            decoder: turbo.decoder,
+            language: 'pt',
+            task: 'transcribe',
+            tailPaddings: -1,
+          },
+          tokens: turbo.tokens,
+          numThreads: 2,
+          provider: 'cpu',
+          debug: 0,
+        },
+        decodingMethod: 'greedy_search',
+      },
+      {
+        featConfig: { sampleRate: 16_000, featureDim: 80 },
+        modelConfig: {
+          transducer: {
+            encoder: parakeet.encoder,
+            decoder: parakeet.decoder,
+            joiner: parakeet.joiner,
+          },
+          modelType: 'nemo_transducer',
+          tokens: parakeet.tokens,
+          numThreads: 2,
+          provider: 'cpu',
+          debug: 0,
+        },
+        decodingMethod: 'greedy_search',
+      },
+    ]);
+  });
+
+  test('[SHERPA-BUS-U07] asking for another model lets the previous one go: only one stays loaded', async () => {
+    vi.useFakeTimers();
+    const fake = sherpa();
+    const turbo = whisper(TURBO);
+    const parakeet = model();
+    const adapter = new SherpaOnnxAdapter(1, fake.native);
+    await adapter.load(parakeet, 16_000);
+    await adapter.load(parakeet, 16_000);
+    const whisperHeard = adapter.transcribe(turbo, [new Int16Array(3)], 16_000);
+    await vi.advanceTimersByTimeAsync(0);
+    fake.finish();
+    const heard = await whisperHeard;
+    await adapter.load(parakeet, 16_000);
+    expect([heard, fake.log]).toStrictEqual([
+      ok('t3'),
+      ['load', 'load', 'start 3', 'end 3', 'load'],
+    ]);
+  });
+
+  test('[SHERPA-BUS-U08] a missing file of a Whisper says which, without loading anything', async () => {
+    const fake = sherpa();
+    const turbo = whisper(['turbo-encoder.int8.onnx', 'turbo-tokens.txt']);
+    expect([
+      await new SherpaOnnxAdapter(1, fake.native).transcribe(turbo, [], 16_000),
+      fake.log,
+    ]).toStrictEqual([
+      fail({ code: 'model-missing', message: `Falta um arquivo do modelo: ${turbo.decoder}` }),
+      [],
     ]);
   });
 });

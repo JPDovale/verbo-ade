@@ -257,6 +257,7 @@ private/
   sandboxes.yaml                   os sandboxes desta máquina: a pasta, a branch e as portas reservadas de cada um
   machine.yaml                     os limites desta máquina, somando os projetos: testes, sandboxes no ar, comandos da fila e comandos em background
   triggers.json                    os gatilhos nesta máquina: o último horário tratado e as últimas execuções de cada um
+  transcription.yaml               o modelo de fala escolhido para o ditado (sem ele, o Parakeet); os modelos baixados ficam em models/<modelo>/
   connections/<id>/home/           a pasta isolada da conta (CLAUDE_CONFIG_DIR ou CODEX_HOME)
   connections/<id>/workspace/      onde a conta trabalha nos testes (até as sandboxes)
   github.yaml                      as contas do GitHub: id e login

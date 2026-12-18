@@ -5,7 +5,9 @@ import {
   pcmChunkSchema,
   recordingIdSchema,
   recordingSchema,
+  speechModelIdSchema,
   speechModelSchema,
+  speechModelsSchema,
 } from '../schemas/transcription.schema';
 
 const byId = z.strictObject({ id: recordingIdSchema });
@@ -17,10 +19,31 @@ const byId = z.strictObject({ id: recordingIdSchema });
  * transcrita de novo em Configurações.
  */
 export const transcriptionContract = defineContract('transcription', {
-  /** O modelo de fala nesta máquina: se já foi baixado, e quanto do download já chegou. */
+  /**
+   * O modelo de fala escolhido (o que o ditado usa) nesta máquina: se já foi baixado, e quanto do
+   * download já chegou.
+   */
   model: { input: z.strictObject({}), output: speechModelSchema },
-  /** Começa a baixar o modelo (uma vez só, mesmo com dois pedidos), e devolve como ele está. */
-  download: { input: z.strictObject({}), output: speechModelSchema },
+  /** Os modelos de fala que o app sabe baixar, cada um com o estado dele, e o escolhido. */
+  models: { input: z.strictObject({}), output: speechModelsSchema },
+  /**
+   * Começa a baixar o modelo dado (sem ele, o escolhido), uma vez só, mesmo com dois pedidos, e
+   * devolve como ele está. Modelos diferentes baixam ao mesmo tempo.
+   */
+  download: {
+    input: z.strictObject({ model: speechModelIdSchema.optional() }),
+    output: speechModelSchema,
+  },
+  /**
+   * Escolhe o modelo que o ditado e a re-transcrição usam daqui em diante (mesmo um ainda não
+   * baixado); a gravação no ar segue com o dela. Devolve os modelos com a escolha nova.
+   */
+  select: { input: z.strictObject({ model: speechModelIdSchema }), output: speechModelsSchema },
+  /**
+   * Apaga os arquivos do modelo (a escolha fica): devolve ele já por baixar. Recusado (`busy`)
+   * enquanto ele baixa.
+   */
+  erase: { input: z.strictObject({ model: speechModelIdSchema }), output: speechModelSchema },
   /** Começa uma gravação nova; uma que ainda estava gravando fica interrompida. */
   start: { input: z.strictObject({}), output: recordingSchema },
   /** Um pedaço de áudio da gravação, na ordem (`sequence` começa em 0). */
@@ -51,7 +74,8 @@ export const transcriptionContract = defineContract('transcription', {
 });
 
 /**
- * O que o servidor avisa: `changed`, uma gravação ou o modelo mudou (quem mostra relê); `heard`, o
+ * O que o servidor avisa: `changed`, uma gravação, um modelo (o download, a remoção) ou a escolha do
+ * modelo mudou (quem mostra relê); `heard`, o
  * texto que já se ouviu da gravação no ar, a cada trecho ouvido.
  */
 export const transcriptionEvents = defineEvents('transcription', {

@@ -38,7 +38,7 @@ describe('PreloadService', () => {
       new PreloadService(w.heard, w.model, speech).execute(),
       speech.loaded.map((loaded) => loaded.rate),
       ok(speech.loaded.at(0)?.files),
-    ]).toStrictEqual([ok(true), [16_000], w.model.files()]);
+    ]).toStrictEqual([ok(true), [16_000], w.model.files('parakeet-tdt-0.6b-v3')]);
   });
 
   test('[PRELOA-BUS-U02] without the model, loads nothing', () => {
@@ -57,5 +57,32 @@ describe('PreloadService', () => {
       new PreloadService(w.heard, w.model, new ScriptedSpeech()).execute(),
       w.heard.size(),
     ]).toStrictEqual([ok(false), 0]);
+  });
+
+  test('[PRELOA-BUS-U04] loads the chosen model and holds it for the recording that starts', () => {
+    const w = ready();
+    ['turbo-encoder.int8.onnx', 'turbo-decoder.int8.onnx', 'turbo-tokens.txt'].forEach((name) =>
+      w.documents.writeText(`models/whisper-large-v3-turbo-int8/${name}`, 'x'),
+    );
+    w.model.select('whisper-large-v3-turbo');
+    const speech = new ScriptedSpeech();
+    const started = new PreloadService(w.heard, w.model, speech).execute();
+    w.model.select('parakeet-tdt-0.6b-v3');
+    expect([started, ok(speech.loaded.at(0)?.files), w.model.held()]).toStrictEqual([
+      ok(true),
+      w.model.files('whisper-large-v3-turbo'),
+      'whisper-large-v3-turbo',
+    ]);
+  });
+
+  test('[PRELOA-BUS-U05] with the chosen model not downloaded, loads nothing, not even another ready one', () => {
+    const w = ready();
+    w.model.select('whisper-large-v3-turbo');
+    const speech = new ScriptedSpeech();
+    expect([
+      new PreloadService(w.heard, w.model, speech).execute(),
+      speech.loaded,
+      w.model.held(),
+    ]).toStrictEqual([ok(false), [], 'whisper-large-v3-turbo']);
   });
 });

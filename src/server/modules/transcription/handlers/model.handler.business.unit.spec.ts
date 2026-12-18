@@ -40,6 +40,7 @@ describe('ModelHandler (business)', () => {
     const handler = new ModelHandler(new ModelService(w.model));
     expect(await handler.handle({})).toStrictEqual(
       ok({
+        id: 'parakeet-tdt-0.6b-v3',
         name: 'Parakeet TDT 0.6B v3',
         status: 'ready',
         received: 670576784,

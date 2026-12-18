@@ -31,6 +31,7 @@ describe('ModelHandler (contract)', () => {
     const w = world();
     expect(await dispatch(new ModelHandler(new ModelService(w.model)), {})).toStrictEqual(
       ok({
+        id: 'parakeet-tdt-0.6b-v3',
         name: 'Parakeet TDT 0.6B v3',
         status: 'missing',
         received: 0,

@@ -2,18 +2,38 @@ import { act, cleanup, fireEvent, render, waitFor, within } from '@testing-libra
 import { afterEach, describe, expect, test } from 'vitest';
 import { verboContracts } from '../../../../../shared/bridge/verbo.bridge';
 import { bridgeOf } from '../../../../../shared/kernel/bridge';
-import { ok } from '../../../../../shared/kernel/result';
+import { fail, ok } from '../../../../../shared/kernel/result';
 import { RecordingsComponent } from './recordings.component';
 
 afterEach(cleanup);
 
 const MISSING = {
+  id: 'parakeet-tdt-0.6b-v3',
   name: 'Parakeet TDT 0.6B v3',
   status: 'missing',
   received: 0,
   total: 670_576_784,
   error: null,
 } as const;
+
+const WHISPER = {
+  id: 'whisper-large-v3-turbo',
+  name: 'Whisper large-v3-turbo',
+  status: 'ready',
+  received: 1_036_613_791,
+  total: 1_036_613_791,
+  error: null,
+} as const;
+
+/** A ponte de verdade, com o servidor respondendo por canal e anotando cada pedido (canal, entrada). */
+function serverAnswering(answers: Record<string, unknown>): [string, unknown][] {
+  const calls: [string, unknown][] = [];
+  window.verbo = bridgeOf(verboContracts, (channel, input) => {
+    calls.push([channel, input]);
+    return Promise.resolve(answers[channel]);
+  });
+  return calls;
+}
 
 const LOST = {
   id: 'rec-t1',
@@ -34,6 +54,7 @@ describe('RecordingsComponent', () => {
       calls.push(channel);
       const answers: Record<string, unknown> = {
         'transcription:model': ok(MISSING),
+        'transcription:models': ok({ selected: MISSING.id, models: [MISSING, WHISPER] }),
         'transcription:list': ok({ recordings: [HEARD, LOST] }),
         'transcription:download': ok({ ...MISSING, status: 'downloading' }),
       };
@@ -60,5 +81,75 @@ describe('RecordingsComponent', () => {
       await Promise.resolve();
     });
     expect(calls.at(-1)).toBe('transcription:download');
+  });
+
+  test('[RECO3-BUS-U02] shows a card per model with its size and state, and chooses, downloads and removes each by its id', async () => {
+    document.documentElement.lang = 'pt';
+    const calls = serverAnswering({
+      'transcription:model': ok(WHISPER),
+      'transcription:models': ok({ selected: WHISPER.id, models: [MISSING, WHISPER] }),
+      'transcription:list': ok({ recordings: [] }),
+      'transcription:select': ok({ selected: MISSING.id, models: [MISSING, WHISPER] }),
+      'transcription:download': ok({ ...MISSING, status: 'downloading' }),
+      'transcription:erase': ok({ ...WHISPER, status: 'missing', received: 0 }),
+    });
+    const view = within(render(<RecordingsComponent />).container);
+    await waitFor(() => expect(view.getByText('Whisper large-v3-turbo').tagName).toBe('SPAN'));
+    const cards = [
+      view.getByText('Parakeet TDT 0.6B v3').tagName,
+      view.getByText('640 MB para baixar · o ditado precisa dele').tagName,
+      view.getByText('989 MB · o áudio não sai desta máquina').tagName,
+      view.getByText('Em uso').tagName,
+    ];
+    await act(async () => {
+      fireEvent.click(view.getByRole('button', { name: 'Usar este' }));
+      fireEvent.click(view.getByRole('button', { name: 'Baixar' }));
+      fireEvent.click(view.getByRole('button', { name: 'Remover o modelo' }));
+      await Promise.resolve();
+    });
+    expect([cards, calls.slice(-3)]).toStrictEqual([
+      ['SPAN', 'SPAN', 'SPAN', 'SPAN'],
+      [
+        ['transcription:select', { model: 'parakeet-tdt-0.6b-v3' }],
+        ['transcription:download', { model: 'parakeet-tdt-0.6b-v3' }],
+        ['transcription:erase', { model: 'whisper-large-v3-turbo' }],
+      ],
+    ]);
+  });
+
+  test('[RECO3-BUS-U03] shows how far a download got, why another stopped, and why the models did not come', async () => {
+    document.documentElement.lang = 'pt';
+    serverAnswering({
+      'transcription:model': ok(MISSING),
+      'transcription:models': ok({
+        selected: MISSING.id,
+        models: [
+          { ...MISSING, status: 'failed', error: 'a rede caiu' },
+          { ...WHISPER, status: 'downloading', received: 524_288_000 },
+        ],
+      }),
+      'transcription:list': ok({ recordings: [] }),
+    });
+    const view = within(render(<RecordingsComponent />).container);
+    await waitFor(() => expect(view.getByText('Baixando: 500 MB de 989 MB').tagName).toBe('SPAN'));
+    expect([
+      view.getByText('O download parou: a rede caiu').tagName,
+      view.getAllByRole('button', { name: 'Tentar de novo' }).length,
+      view.queryAllByRole('button', { name: 'Baixar' }).length,
+      view.getAllByRole('button', { name: 'Usar este' }).length,
+    ]).toStrictEqual(['P', 1, 0, 1]);
+    cleanup();
+    serverAnswering({
+      'transcription:model': ok(MISSING),
+      'transcription:models': fail({
+        code: 'unknown-channel',
+        message: 'O servidor não conhece transcription:models.',
+      }),
+      'transcription:list': ok({ recordings: [] }),
+    });
+    const old = within(render(<RecordingsComponent />).container);
+    await waitFor(() =>
+      expect(old.getByText('O servidor não conhece transcription:models.').tagName).toBe('P'),
+    );
   });
 });

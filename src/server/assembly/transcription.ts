@@ -5,9 +5,12 @@ import { AppendHandler } from '../modules/transcription/handlers/append.handler'
 import { AudioHandler } from '../modules/transcription/handlers/audio.handler';
 import { CancelHandler } from '../modules/transcription/handlers/cancel.handler';
 import { DownloadHandler } from '../modules/transcription/handlers/download.handler';
+import { EraseHandler } from '../modules/transcription/handlers/erase.handler';
 import { ListHandler } from '../modules/transcription/handlers/list.handler';
 import { ModelHandler } from '../modules/transcription/handlers/model.handler';
+import { ModelsHandler } from '../modules/transcription/handlers/models.handler';
 import { RemoveHandler } from '../modules/transcription/handlers/remove.handler';
+import { SelectHandler } from '../modules/transcription/handlers/select.handler';
 import { StartHandler } from '../modules/transcription/handlers/start.handler';
 import { TranscribeHandler } from '../modules/transcription/handlers/transcribe.handler';
 import { HeardRepository } from '../modules/transcription/repositories/heard.repository';
@@ -17,12 +20,15 @@ import { AppendService } from '../modules/transcription/services/append.service'
 import { AudioService } from '../modules/transcription/services/audio.service';
 import { CancelService } from '../modules/transcription/services/cancel.service';
 import { DownloadService } from '../modules/transcription/services/download.service';
+import { EraseService } from '../modules/transcription/services/erase.service';
 import { InterruptService } from '../modules/transcription/services/interrupt.service';
 import { ListService } from '../modules/transcription/services/list.service';
 import { ListenService } from '../modules/transcription/services/listen.service';
 import { ModelService } from '../modules/transcription/services/model.service';
+import { ModelsService } from '../modules/transcription/services/models.service';
 import { PreloadService } from '../modules/transcription/services/preload.service';
 import { RemoveService } from '../modules/transcription/services/remove.service';
+import { SelectService } from '../modules/transcription/services/select.service';
 import { StartService } from '../modules/transcription/services/start.service';
 import { TranscribeService } from '../modules/transcription/services/transcribe.service';
 import { FetchAdapter } from '../shared/providers/download/adapters/fetch.adapter';
@@ -43,8 +49,9 @@ function sherpa(): unknown {
 }
 
 /**
- * A transcrição de voz: as gravações e o modelo de fala na pasta privada, o download do modelo e o
- * ouvido (o sherpa-onnx, na CPU), com o que já se ouviu da gravação no ar guardado na memória. Ao
+ * A transcrição de voz: as gravações, os modelos de fala e a escolha de um deles na pasta privada,
+ * o download de cada modelo e o ouvido (o sherpa-onnx, na CPU), com o que já se ouviu da gravação no
+ * ar (e o modelo dela) guardado na memória. Ao
  * subir, as gravações que ficaram no meio viram interrompidas. Não expõe nada.
  */
 export function transcription(base: Base): Assembled<null> {
@@ -57,7 +64,10 @@ export function transcription(base: Base): Assembled<null> {
   return {
     handlers: [
       new ModelHandler(new ModelService(model)),
+      new ModelsHandler(new ModelsService(model)),
       new DownloadHandler(new DownloadService(model, new FetchAdapter())),
+      new SelectHandler(new SelectService(model)),
+      new EraseHandler(new EraseService(model)),
       new StartHandler(
         new StartService(
           recordings,

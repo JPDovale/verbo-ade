@@ -52,10 +52,19 @@ export const recordingSchema = recordingFileSchema.omit({ version: true });
 export type Recording = z.infer<typeof recordingSchema>;
 
 /**
- * O modelo de fala nesta máquina: `missing` (ainda não baixado), `downloading` (com quanto já
+ * Os modelos de fala que o app sabe baixar, na ordem em que aparecem: o Parakeet TDT 0.6B v3 (o
+ * padrão) e o Whisper large-v3-turbo.
+ */
+export const speechModelIdSchema = z.enum(['parakeet-tdt-0.6b-v3', 'whisper-large-v3-turbo']);
+
+export type SpeechModelId = z.infer<typeof speechModelIdSchema>;
+
+/**
+ * Um modelo de fala nesta máquina: `missing` (ainda não baixado), `downloading` (com quanto já
  * chegou, em bytes, de quanto), `ready` ou `failed` (o download não deu; `error` diz por quê).
  */
 export const speechModelSchema = z.strictObject({
+  id: speechModelIdSchema,
   name: z.string(),
   status: z.enum(['missing', 'downloading', 'ready', 'failed']),
   received: z.number().int().min(0),
@@ -64,6 +73,25 @@ export const speechModelSchema = z.strictObject({
 });
 
 export type SpeechModel = z.infer<typeof speechModelSchema>;
+
+/** Os modelos de fala, na ordem do catálogo, e o escolhido (o que o ditado usa). */
+export const speechModelsSchema = z.strictObject({
+  selected: speechModelIdSchema,
+  models: z.array(speechModelSchema),
+});
+
+export type SpeechModels = z.infer<typeof speechModelsSchema>;
+
+/**
+ * O modelo de fala escolhido nesta máquina, em `<pasta privada>/transcription.yaml` (sem ele, o
+ * Parakeet). Fica na pasta privada, como os modelos baixados: a escolha é desta máquina.
+ */
+const speechChoiceFileSchema = z.strictObject({
+  version: z.literal(1),
+  model: speechModelIdSchema.optional(),
+});
+
+export const speechChoiceFileStored = storedFile(speechChoiceFileSchema, 1, {});
 
 /** Um pedaço de áudio: PCM de 16 bits, 16 kHz, mono, em base64 (até uns 30 s por pedaço). */
 export const pcmChunkSchema = z

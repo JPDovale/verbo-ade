@@ -40,6 +40,15 @@ function ready() {
   return w;
 }
 
+/** Os dois modelos de fala inteiros na pasta. */
+function both() {
+  const w = ready();
+  ['turbo-encoder.int8.onnx', 'turbo-decoder.int8.onnx', 'turbo-tokens.txt'].forEach((name) =>
+    w.documents.writeText(`models/whisper-large-v3-turbo-int8/${name}`, 'x'),
+  );
+  return w;
+}
+
 /** A gravação `rec-t1`, começada às 12h e ainda gravando. */
 const RECORDING = {
   id: 'rec-t1',
@@ -402,6 +411,70 @@ describe('TranscribeService', () => {
       { name: 'transcription:heard', data: { id: 'rec-t1', text: 't240800 t240800 prévia' } },
       transcribed,
       transcribed,
+    ]);
+  });
+
+  test('[TRAN0-BUS-U16] the recording on air keeps the model of its start to the end, even after the choice changes', async () => {
+    const w = both();
+    w.model.hold('whisper-large-v3-turbo');
+    w.model.select('parakeet-tdt-0.6b-v3');
+    const speech = sizes();
+    const recording = listening(w, speech);
+    recording.speak(1);
+    await settled();
+    expect([
+      await recording.transcribe.execute('rec-t1'),
+      speech.heard.map((heard) => heard.files.family),
+    ]).toStrictEqual([
+      ok({ ...RECORDING, seconds: 2, status: 'transcribed', text: 't32000' }),
+      ['whisper', 'whisper'],
+    ]);
+  });
+
+  test('[TRAN0-BUS-U17] transcribing an interrupted recording again uses the model chosen now', async () => {
+    const w = both();
+    w.model.hold('parakeet-tdt-0.6b-v3');
+    w.model.select('whisper-large-v3-turbo');
+    recorded(w);
+    w.recordings.save({ version: 1, ...RECORDING, status: 'interrupted' });
+    const speech = new ScriptedSpeech(ok('olá'));
+    const transcribed = await new TranscribeService(
+      w.recordings,
+      w.model,
+      speech,
+      new HeardRepository(),
+    ).execute('rec-t1');
+    expect([transcribed, ok(speech.heard.at(0)?.files)]).toStrictEqual([
+      ok({ ...RECORDING, status: 'transcribed', text: 'olá' }),
+      w.model.files('whisper-large-v3-turbo'),
+    ]);
+  });
+
+  test('[TRAN0-BUS-U18] the model of the recording removed midway fails it, and it stays to transcribe again', async () => {
+    const w = both();
+    w.model.hold('whisper-large-v3-turbo');
+    const speech = sizes();
+    const recording = listening(w, speech);
+    recording.speak(1);
+    await settled();
+    w.model.erase('whisper-large-v3-turbo');
+    expect([
+      await recording.transcribe.execute('rec-t1'),
+      w.recordings.read('rec-t1'),
+    ]).toStrictEqual([
+      fail({
+        code: 'model-missing',
+        message:
+          'O modelo de fala ainda não foi baixado. Baixe em Configurações → Transcrição; a gravação fica guardada lá.',
+      }),
+      ok({
+        version: 1,
+        ...RECORDING,
+        seconds: 2,
+        status: 'failed',
+        error:
+          'O modelo de fala ainda não foi baixado. Baixe em Configurações → Transcrição; a gravação fica guardada lá.',
+      }),
     ]);
   });
 });

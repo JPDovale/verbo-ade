@@ -8,6 +8,7 @@ import { RecordComponent } from './record.component';
 afterEach(cleanup);
 
 const MODEL = {
+  id: 'parakeet-tdt-0.6b-v3',
   name: 'Parakeet TDT 0.6B v3',
   status: 'missing',
   received: 0,

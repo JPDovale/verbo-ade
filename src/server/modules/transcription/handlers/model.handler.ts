@@ -7,7 +7,7 @@ import type { ModelService } from '../services/model.service';
 
 type Operation = typeof transcriptionContract.model;
 
-/** `transcription:model`: o modelo de fala nesta máquina. */
+/** `transcription:model`: o modelo de fala escolhido nesta máquina. */
 export class ModelHandler implements Handler {
   readonly contract = transcriptionContract.model;
 
