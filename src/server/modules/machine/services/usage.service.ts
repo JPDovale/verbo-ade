@@ -34,6 +34,19 @@ function boundedOf({ name, used, memory }: Gpu): MachineGpu {
   };
 }
 
+/** As GPUs de uma leitura boa, ou `null`: sem GPU, ou a leitura que falhou. */
+function foundOf(read: Result<readonly Gpu[] | null, AppError>): readonly Gpu[] | null {
+  return read.ok && read.value !== null && read.value.length > 0 ? read.value : null;
+}
+
+/** As GPUs como o uso as leva: cada uma nos limites, a mais usada primeiro, até o teto do schema. */
+function shownOf(gpus: readonly Gpu[]): MachineGpu[] {
+  return gpus
+    .map(boundedOf)
+    .toSorted((one, other) => other.used - one.used)
+    .slice(0, GPU_LIMIT);
+}
+
 /**
  * O quanto a máquina gasta agora: a CPU como parte da máquina inteira (a soma dos núcleos dividida
  * por quantos são, até 100) e a memória em uso, sem passar da total; os discos da última leitura,
@@ -74,13 +87,8 @@ export class UsageService {
     if (state === 'absent' || state === 'checking') return null;
     const first = state === 'unknown';
     if (first) this.known.write('checking');
-    const read = await this.gpu.read(first ? FIRST_MS : AGAIN_MS).catch(thrown);
-    const found = read.ok && read.value !== null && read.value.length > 0 ? read.value : null;
+    const found = foundOf(await this.gpu.read(first ? FIRST_MS : AGAIN_MS).catch(thrown));
     if (first) this.known.write(found === null ? 'absent' : 'present');
-    if (found === null) return null;
-    return found
-      .map(boundedOf)
-      .toSorted((one, other) => other.used - one.used)
-      .slice(0, GPU_LIMIT);
+    return found === null ? null : shownOf(found);
   }
 }
