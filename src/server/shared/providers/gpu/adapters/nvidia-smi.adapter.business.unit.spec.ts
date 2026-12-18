@@ -81,6 +81,14 @@ describe('NvidiaSmiAdapter', () => {
     });
   });
 
+  test('[NVIDIA-BUS-U09] an nvidia-smi that never closes, not even after the deadline, is gpu-unreadable all the same', async () => {
+    const stuck = new NvidiaSmiAdapter(() => new Promise<string>(() => {}), 0);
+    expect(await stuck.read(5)).toStrictEqual({
+      ok: false,
+      error: { code: 'gpu-unreadable', message: 'O nvidia-smi não respondeu em 5 ms.' },
+    });
+  });
+
   test('[NVIDIA-BUS-U06] a line with [N/A], without a name or crooked is left out, and the others are read', async () => {
     const adapter = answering(
       [

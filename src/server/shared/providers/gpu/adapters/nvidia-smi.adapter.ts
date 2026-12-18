@@ -11,6 +11,12 @@ const ARGS = [
 
 const MIB = 1024 ** 2;
 
+/**
+ * Quanto se espera, além do prazo, o processo parado fechar: um preso no driver (a GPU que caiu) não
+ * fecha nem com o SIGKILL, e o `execFile` nunca responderia.
+ */
+const CLOSE_GRACE_MS = 500;
+
 /** Um número das colunas (sem sinal); o resto (`[N/A]`, `[Not Supported]`, vazio) não se lê. */
 const NUMBER = /^\d+(?:\.\d+)?$/;
 
@@ -23,7 +29,10 @@ export type Query = (file: string, args: readonly string[], timeout: number) => 
 
 function queried(file: string, args: readonly string[], timeout: number): Promise<string> {
   return new Promise((done, failed) => {
-    execFile(file, [...args], { encoding: 'utf8', timeout }, (error, stdout) => {
+    // SIGKILL: um nvidia-smi preso no driver pode ignorar o SIGTERM, e o `execFile` só responde quando
+    // o processo fecha.
+    const options = { encoding: 'utf8', timeout, killSignal: 'SIGKILL' } as const;
+    execFile(file, [...args], options, (error, stdout) => {
       if (error) failed(error);
       else done(stdout);
     });
@@ -72,15 +81,16 @@ function unreadable(error: unknown, timeout: number): Result<never, AppError> {
  * erro.
  */
 export class NvidiaSmiAdapter extends GpuProvider {
-  constructor(private readonly query: Query = queried) {
+  constructor(
+    private readonly query: Query = queried,
+    private readonly grace: number = CLOSE_GRACE_MS,
+  ) {
     super();
   }
 
   override async read(timeout: number): Promise<Result<readonly Gpu[] | null, AppError>> {
     try {
-      const lines = (await this.query('nvidia-smi', ARGS, timeout))
-        .split('\n')
-        .filter((line) => line.trim() !== '');
+      const lines = (await this.bounded(timeout)).split('\n').filter((line) => line.trim() !== '');
       if (lines.length === 0) return ok(null);
       const gpus = lines.flatMap(gpuOf);
       if (gpus.length > 0) return ok(gpus);
@@ -91,6 +101,24 @@ export class NvidiaSmiAdapter extends GpuProvider {
     } catch (error) {
       // O programa que não existe é a máquina sem GPU; o resto (o prazo, o driver fora) é o erro.
       return fieldOf(error, 'code') === 'ENOENT' ? ok(null) : unreadable(error, timeout);
+    }
+  }
+
+  /**
+   * A saída do `nvidia-smi`, ou o prazo vencido quando ele não responde nem depois do prazo e da
+   * folga: a leitura sempre termina, e o uso da máquina não fica esperando por ela.
+   */
+  private async bounded(timeout: number): Promise<string> {
+    let timer: NodeJS.Timeout | undefined;
+    const late = new Promise<never>((_, expired) => {
+      timer = setTimeout(() => {
+        expired(Object.assign(new Error('nvidia-smi did not close'), { killed: true }));
+      }, timeout + this.grace);
+    });
+    try {
+      return await Promise.race([this.query('nvidia-smi', ARGS, timeout), late]);
+    } finally {
+      clearTimeout(timer);
     }
   }
 }

@@ -11081,6 +11081,10 @@
       "spec": "src/server/shared/providers/gpu/adapters/nvidia-smi.adapter.business.unit.spec.ts",
       "assertions": 1
     },
+    "NVIDIA-BUS-U09": {
+      "spec": "src/server/shared/providers/gpu/adapters/nvidia-smi.adapter.business.unit.spec.ts",
+      "assertions": 1
+    },
     "OCCU0-BUS-U01": {
       "spec": "src/server/modules/commands/services/occupancy.service.business.unit.spec.ts",
       "assertions": 1
