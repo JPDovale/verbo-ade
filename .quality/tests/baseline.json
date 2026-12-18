@@ -12543,7 +12543,7 @@
     },
     "POPOVR-BRW-U01": {
       "spec": "src/renderer/src/design-system/primitives/popover.primitive.browser.unit.spec.tsx",
-      "assertions": 1
+      "assertions": 2
     },
     "POPOVR-BRW-U02": {
       "spec": "src/renderer/src/design-system/primitives/popover.primitive.browser.unit.spec.tsx",

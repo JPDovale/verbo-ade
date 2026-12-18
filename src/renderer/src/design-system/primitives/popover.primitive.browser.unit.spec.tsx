@@ -2,6 +2,7 @@ import { fireEvent, render, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { describe, expect, test } from 'vitest';
 import { Popover } from './popover.primitive';
+import { Text } from './text.primitive';
 
 /**
  * O painel num navegador de verdade (o projeto `browser`: Chromium headless, com os tokens e o
@@ -44,7 +45,14 @@ async function opened(children: ReactNode): Promise<HTMLElement> {
 
 describe('Popover (browser)', () => {
   test('[POPOVR-BRW-U01] a panel taller than the window stays inside it, from the top, and scrolls within to its last line', async () => {
-    const panel = await opened(LINES.map((line) => <span key={line}>{line}</span>));
+    const panel = await opened([
+      <Text inline key="title">
+        Título
+      </Text>,
+      ...LINES.map((line) => <span key={line}>{line}</span>),
+    ]);
+    const title = within(panel).getByText('Título');
+    expect(title.clientHeight).toBe(title.scrollHeight);
     const top = panel.getBoundingClientRect().top;
     const scrollable = panel.scrollHeight > panel.clientHeight;
     panel.scrollTop = panel.scrollHeight;
