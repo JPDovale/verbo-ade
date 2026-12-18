@@ -36,12 +36,12 @@ export const ptCatalog: Wording = {
   dictation: {
     title: 'Ditado',
     chunk: 'Pedaço do áudio',
-    chunkHint: 'Mais curto: o texto ao vivo aparece mais cedo, mais trabalho para o servidor',
+    chunkHint: 'Mais curto: o texto ao vivo aparece mais cedo, mais trabalho para o servidor.',
     seconds: (amount) => `${amount} s`,
     threads: 'Threads da CPU',
-    threadsHint: (cores) => `Mais threads ouvem mais rápido; até ${cores}, os núcleos do servidor`,
+    threadsHint: (cores) => `Mais threads ouvem mais rápido; até ${cores}, os núcleos do servidor.`,
     standard: (choice) => `${choice} (padrão)`,
     noiseSuppression: 'Supressão de ruído',
-    noiseSuppressionHint: 'O microfone tira o ruído de fundo antes de mandar o áudio',
+    noiseSuppressionHint: 'O microfone tira o ruído de fundo antes de mandar o áudio.',
   },
 };

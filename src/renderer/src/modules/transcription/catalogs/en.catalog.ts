@@ -91,12 +91,12 @@ export const enCatalog: Wording = {
   dictation: {
     title: 'Dictation',
     chunk: 'Audio chunk',
-    chunkHint: 'Shorter: the live text shows up sooner, more work for the server',
+    chunkHint: 'Shorter: the live text shows up sooner, more work for the server.',
     seconds: (amount) => `${amount} s`,
     threads: 'CPU threads',
-    threadsHint: (cores) => `More threads hear faster; up to ${cores}, the cores of the server`,
+    threadsHint: (cores) => `More threads hear faster; up to ${cores}, the cores of the server.`,
     standard: (choice) => `${choice} (default)`,
     noiseSuppression: 'Noise suppression',
-    noiseSuppressionHint: 'The microphone takes out the background noise before sending the audio',
+    noiseSuppressionHint: 'The microphone takes out the background noise before sending the audio.',
   },
 };

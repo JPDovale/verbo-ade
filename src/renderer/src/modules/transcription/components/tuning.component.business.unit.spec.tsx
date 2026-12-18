@@ -42,7 +42,7 @@ const tuning = {
 
 /** A seção com os ajustes lidos, em inglês: o título e as três linhas. */
 const READ =
-  'DictationAudio chunkShorter: the live text shows up sooner, more work for the server2 sCPU threadsMore threads hear faster; up to 4, the cores of the server3Noise suppressionThe microphone takes out the background noise before sending the audio';
+  'DictationAudio chunkShorter: the live text shows up sooner, more work for the server.2 sCPU threadsMore threads hear faster; up to 4, the cores of the server.3Noise suppressionThe microphone takes out the background noise before sending the audio.';
 
 describe('TuningComponent', () => {
   test('[TUNING-BUS-U01] shows the three rows with the tuning read, the chunks in seconds and the threads from 1 to the cores, the default marked', async () => {
@@ -112,7 +112,7 @@ describe('TuningComponent', () => {
       ).toBe('false'),
     );
     expect(container.textContent).toBe(
-      'DictationAudio chunkShorter: the live text shows up sooner, more work for the server0.5 sCPU threadsMore threads hear faster; up to 4, the cores of the server4Noise suppressionThe microphone takes out the background noise before sending the audio',
+      'DictationAudio chunkShorter: the live text shows up sooner, more work for the server.0.5 sCPU threadsMore threads hear faster; up to 4, the cores of the server.4Noise suppressionThe microphone takes out the background noise before sending the audio.',
     );
   });
 
@@ -156,7 +156,7 @@ describe('TuningComponent', () => {
     const view = within(container);
     await view.findByText('Ditado');
     expect(container.textContent).toBe(
-      'DitadoPedaço do áudioMais curto: o texto ao vivo aparece mais cedo, mais trabalho para o servidor1,5 sThreads da CPUMais threads ouvem mais rápido; até 4, os núcleos do servidor2 (padrão)Supressão de ruídoO microfone tira o ruído de fundo antes de mandar o áudio',
+      'DitadoPedaço do áudioMais curto: o texto ao vivo aparece mais cedo, mais trabalho para o servidor.1,5 sThreads da CPUMais threads ouvem mais rápido; até 4, os núcleos do servidor.2 (padrão)Supressão de ruídoO microfone tira o ruído de fundo antes de mandar o áudio.',
     );
   });
 });
