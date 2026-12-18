@@ -150,6 +150,40 @@ describe('useLibrary', () => {
     ]);
   });
 
+  test('[TGHOOK-BUS-U06] turning off and on with no scope (a server of before) send no scope', async () => {
+    const calls = mainAnswering({
+      'triggers:list': ok({ triggers: [REVIEW], invalid: [] }),
+      'triggers:arm': ok(REVIEW),
+    });
+    const { result } = renderHook(() => useLibrary());
+    await waitFor(() => expect(calls).toHaveLength(1));
+    expect(await act(() => result.current.arm('/home/ana/loja', 'revisao', false))).toBe(undefined);
+    expect(await act(() => result.current.arm('/home/ana/loja', 'revisao', true))).toBe(undefined);
+    expect([calls[1], calls[3]]).toStrictEqual([
+      {
+        channel: 'triggers:arm',
+        input: { project: '/home/ana/loja', slug: 'revisao', on: false },
+      },
+      {
+        channel: 'triggers:arm',
+        input: { project: '/home/ana/loja', slug: 'revisao', on: true },
+      },
+    ]);
+  });
+
+  test('[TGHOOK-BUS-U07] turning on or off that the server refuses as invalid hands back the error', async () => {
+    const refused = { code: 'invalid-input', message: 'scope: chave desconhecida' };
+    mainAnswering({
+      'triggers:list': ok({ triggers: [REVIEW], invalid: [] }),
+      'triggers:arm': fail(refused),
+    });
+    const { result } = renderHook(() => useLibrary());
+    await waitFor(() => expect(result.current.triggers).toStrictEqual([REVIEW]));
+    expect(await act(() => result.current.arm('/home/ana/loja', 'revisao', false))).toStrictEqual(
+      refused,
+    );
+  });
+
   test('[TGHOOK-BUS-U04] the list of a project is read again when the server says its triggers changed, not those of another', async () => {
     const calls = mainAnswering({ 'triggers:list': ok({ triggers: [], invalid: [] }) });
     renderHook(() => useLibrary('/home/ana/loja'));

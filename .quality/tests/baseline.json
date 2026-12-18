@@ -18297,6 +18297,14 @@
       "spec": "src/renderer/src/modules/triggers/hooks/use-library.hook.business.unit.spec.ts",
       "assertions": 4
     },
+    "TGHOOK-BUS-U06": {
+      "spec": "src/renderer/src/modules/triggers/hooks/use-library.hook.business.unit.spec.ts",
+      "assertions": 4
+    },
+    "TGHOOK-BUS-U07": {
+      "spec": "src/renderer/src/modules/triggers/hooks/use-library.hook.business.unit.spec.ts",
+      "assertions": 2
+    },
     "TGLIST-BUS-U01": {
       "spec": "src/renderer/src/modules/triggers/components/list.component.business.unit.spec.tsx",
       "assertions": 2
@@ -18316,6 +18324,10 @@
     "TGLIST-BUS-U05": {
       "spec": "src/renderer/src/modules/triggers/components/list.component.business.unit.spec.tsx",
       "assertions": 2
+    },
+    "TGLIST-BUS-U06": {
+      "spec": "src/renderer/src/modules/triggers/components/list.component.business.unit.spec.tsx",
+      "assertions": 1
     },
     "TGLNCS-BUS-U01": {
       "spec": "src/server/modules/triggers/services/launch.service.business.unit.spec.ts",
@@ -18568,6 +18580,18 @@
     "TGROW-BUS-U10": {
       "spec": "src/renderer/src/modules/triggers/components/row.component.business.unit.spec.tsx",
       "assertions": 3
+    },
+    "TGROW-BUS-U11": {
+      "spec": "src/renderer/src/modules/triggers/components/row.component.business.unit.spec.tsx",
+      "assertions": 1
+    },
+    "TGROW-BUS-U12": {
+      "spec": "src/renderer/src/modules/triggers/components/row.component.business.unit.spec.tsx",
+      "assertions": 1
+    },
+    "TGROW-BUS-U13": {
+      "spec": "src/renderer/src/modules/triggers/components/row.component.business.unit.spec.tsx",
+      "assertions": 1
     },
     "TGRUNS-BUS-U01": {
       "spec": "src/server/modules/triggers/services/runs.service.business.unit.spec.ts",
