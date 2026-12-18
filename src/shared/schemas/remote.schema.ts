@@ -169,12 +169,30 @@ export type MachineSync = z.infer<typeof machineSyncSchema>;
 export type SyncState = MachineSync['state'];
 
 /**
- * Os estados da sincronização em que a remota não recebe trabalho: a versão dela está mudando, ou
- * não ficou a da interface. Em `manual` e `unavailable` ela segue em uso, só com o aviso. Em
- * `waiting` também: a versão nova já está ao lado, o servidor de agora segue atendendo, e o
- * reinício só vem quando os turnos de lá acabam (um deles pode estar esperando a pessoa responder).
+ * Os motivos de `failed` que não seguram a remota: o pacote não veio (não achado, o download caiu,
+ * ou o `.sha256` não bate), e nada foi instalado. O servidor de lá segue inteiro na versão dele.
  */
-export const SYNC_BLOCKING: ReadonlySet<SyncState> = new Set(['syncing', 'downloading', 'failed']);
+const DOWNLOAD_FAILURES: ReadonlySet<string> = new Set([
+  'not-found',
+  'download-failed',
+  'checksum-mismatch',
+]);
+
+/**
+ * Se a sincronização (sem ela, como `current`) segura a remota, que então não recebe trabalho: em
+ * `syncing` e `downloading`, a versão dela está mudando; em `failed`, a instalação não ficou
+ * (`install-failed`), outra versão está a caminho (`upgrade-busy`), outra interface trocou a versão
+ * (`contested`), ou o motivo não se sabe. Uma falha ao baixar o pacote não segura: nada foi
+ * instalado, e o servidor de lá segue inteiro na versão dele, como em `manual`. Em `manual` e
+ * `unavailable` ela segue em uso, só com o aviso. Em `waiting` também: a versão nova já está ao
+ * lado, o servidor de agora segue atendendo, e o reinício só vem quando os turnos de lá acabam (um
+ * deles pode estar esperando a pessoa responder).
+ */
+export function syncBlocks(sync: MachineSync | undefined): boolean {
+  if (sync === undefined) return false;
+  if (sync.state === 'syncing' || sync.state === 'downloading') return true;
+  return sync.state === 'failed' && !DOWNLOAD_FAILURES.has(sync.reason ?? '');
+}
 
 /**
  * Uma máquina como a interface a mostra: a local (`local: true`, com o id `local`), primeiro, e as

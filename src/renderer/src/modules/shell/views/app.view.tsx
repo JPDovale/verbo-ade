@@ -2,7 +2,7 @@ import { useState, type ReactElement, type ReactNode } from 'react';
 import { AsciiArt } from '../../../design-system/primitives/ascii-art.primitive';
 import { Bar } from '../../../design-system/primitives/bar.primitive';
 import { Wallpaper } from '../../../design-system/primitives/wallpaper.primitive';
-import { LOCAL_MACHINE, SYNC_BLOCKING } from '../../../../../shared/schemas/remote.schema';
+import { LOCAL_MACHINE, syncBlocks } from '../../../../../shared/schemas/remote.schema';
 import { Layout } from '../../../design-system/primitives/layout.primitive';
 import { Sketch } from '../../../design-system/primitives/sketch.primitive';
 import { Spacer } from '../../../design-system/primitives/spacer.primitive';
@@ -442,7 +442,7 @@ function Bare({
  */
 function unusable(machine: Machine): boolean {
   if (machine.local) return false;
-  return machine.state !== 'connected' || SYNC_BLOCKING.has(machine.sync?.state ?? 'current');
+  return machine.state !== 'connected' || syncBlocks(machine.sync);
 }
 
 /**

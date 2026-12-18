@@ -822,4 +822,18 @@ describe('AppView', () => {
     await view.findByText('Chat de lá');
     expect(view.queryByText('Fazenda is not on the version of this app')).toBe(null);
   });
+
+  test('[SHAPPV-BUS-U27] with the sync of the machine in focus failed because its install did not finish, the notice takes the place of its windows; failed while downloading the package, its work stays on the screen', async () => {
+    const main = fleetOf([HERE, FARM]);
+    const { view } = opened();
+    fireEvent.click(await view.findByTitle('API'));
+    await view.findByText('Chat de lá');
+    const failed = { state: 'failed', version: '0.1.0', received: null, total: null };
+    main.place([HERE, { ...FARM, sync: { ...failed, reason: 'install-failed' } }]);
+    expect((await view.findByText('Fazenda is not on the version of this app')).tagName).toBe('P');
+    expect(view.queryByText('Chat de lá')).toBe(null);
+    main.place([HERE, { ...FARM, sync: { ...failed, reason: 'download-failed' } }]);
+    expect((await view.findByText('Chat de lá')).tagName).toBe('SPAN');
+    expect(view.queryByText('Fazenda is not on the version of this app')).toBe(null);
+  });
 });

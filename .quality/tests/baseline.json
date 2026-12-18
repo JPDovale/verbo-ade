@@ -6737,6 +6737,10 @@
       "spec": "src/renderer/src/modules/machines/components/down.component.business.unit.spec.tsx",
       "assertions": 1
     },
+    "DOWN-BUS-U09": {
+      "spec": "src/renderer/src/modules/machines/components/down.component.business.unit.spec.tsx",
+      "assertions": 5
+    },
     "DOWN0-BUS-U01": {
       "spec": "src/server/modules/transcription/services/download.service.business.unit.spec.ts",
       "assertions": 3
@@ -13653,6 +13657,10 @@
       "spec": "src/renderer/src/modules/machines/components/remote.component.business.unit.spec.tsx",
       "assertions": 5
     },
+    "REMO5-BUS-U11": {
+      "spec": "src/renderer/src/modules/machines/components/remote.component.business.unit.spec.tsx",
+      "assertions": 4
+    },
     "REMOTE-BUS-U01": {
       "spec": "src/shared/kernel/remote.business.unit.spec.ts",
       "assertions": 1
@@ -14180,6 +14188,10 @@
     "ROUTE-BUS-U07": {
       "spec": "src/main/modules/remotes/services/route.service.business.unit.spec.ts",
       "assertions": 2
+    },
+    "ROUTE-BUS-U08": {
+      "spec": "src/main/modules/remotes/services/route.service.business.unit.spec.ts",
+      "assertions": 8
     },
     "ROW-BUS-U01": {
       "spec": "src/renderer/src/design-system/primitives/row.primitive.business.unit.spec.tsx",
@@ -15312,6 +15324,10 @@
     "SHAPPV-BUS-U26": {
       "spec": "src/renderer/src/modules/shell/views/app.view.business.unit.spec.tsx",
       "assertions": 3
+    },
+    "SHAPPV-BUS-U27": {
+      "spec": "src/renderer/src/modules/shell/views/app.view.business.unit.spec.tsx",
+      "assertions": 4
     },
     "SHEET-BUS-U01": {
       "spec": "src/renderer/src/design-system/primitives/sheet.primitive.business.unit.spec.tsx",

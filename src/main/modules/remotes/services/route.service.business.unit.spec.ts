@@ -139,6 +139,39 @@ describe('RouteService', () => {
     ]);
   });
 
+  test('[ROUTE-BUS-U08] a remote whose sync failed while downloading the package gets the work; one whose install failed, or was busy or contested, or failed for an unknown reason, does not', async () => {
+    const fleet = new Fleet({
+      states: ok([HERE, FORJA]),
+      replies: { 'forja chats:list': [ok('download'), ok('not-found'), ok('checksum')] },
+    });
+    fleet.focus('forja');
+    const route = new RouteService(fleet);
+    const refused = fail({
+      code: 'out-of-sync',
+      message: 'O servidor da máquina Forja não está na versão desta interface.',
+    });
+    fleet.mark('forja', { ...syncOf('failed'), reason: 'download-failed' });
+    expect(await route.execute('chats:list', {})).toStrictEqual(ok('download'));
+    fleet.mark('forja', { ...syncOf('failed'), reason: 'not-found' });
+    expect(await route.execute('chats:list', {})).toStrictEqual(ok('not-found'));
+    fleet.mark('forja', { ...syncOf('failed'), reason: 'checksum-mismatch' });
+    expect(await route.execute('chats:list', {})).toStrictEqual(ok('checksum'));
+    fleet.mark('forja', { ...syncOf('failed'), reason: 'install-failed' });
+    expect(await route.execute('chats:list', {})).toStrictEqual(refused);
+    fleet.mark('forja', { ...syncOf('failed'), reason: 'upgrade-busy' });
+    expect(await route.execute('chats:list', {})).toStrictEqual(refused);
+    fleet.mark('forja', { ...syncOf('failed'), reason: 'contested' });
+    expect(await route.execute('chats:list', {})).toStrictEqual(refused);
+    fleet.mark('forja', { ...syncOf('failed'), reason: 'outro' });
+    expect(await route.execute('chats:list', {})).toStrictEqual(refused);
+    expect(fleet.calls).toStrictEqual([
+      ['focus', 'forja'],
+      ['call', null, 'chats:list', {}],
+      ['call', null, 'chats:list', {}],
+      ['call', null, 'chats:list', {}],
+    ]);
+  });
+
   test('[ROUTE-BUS-U06] what always goes to this machine still does, with a remote in focus held by its sync', async () => {
     const fleet = new Fleet({
       states: ok([HERE, FORJA]),
