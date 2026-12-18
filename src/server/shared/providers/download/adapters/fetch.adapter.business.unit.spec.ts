@@ -15,6 +15,7 @@ const PAGES: Readonly<Record<string, string>> = {
   '/modelo': BODY,
   '/pacote.sha256': `${SHA256}  pacote.tar.gz\n`,
   '/grande': 'x'.repeat(2048),
+  '/grande-modelo': 'x'.repeat(1024 * 1024),
 };
 
 const cleanups: (() => void)[] = [];
@@ -146,5 +147,25 @@ describe('FetchAdapter', () => {
       ),
     ).toStrictEqual(refused('http://example.com/pacote'));
     expect(readdirSync(dir)).toStrictEqual([]);
+  });
+
+  test('[FETCH-BUS-U08] a file that cannot be written is a failed download that leaves nothing behind', async () => {
+    const [url, dir] = [await serving(), folder()];
+    // O `.part` (`<nome>.<8 hex>.part`, 264 bytes) passa do limite de 255 bytes de um nome.
+    const fetched = await new FetchAdapter().fetch(
+      { url: `${url}/grande-modelo`, target: join(dir, 'modelo', 'a'.repeat(250)), sha256: SHA256 },
+      () => {},
+    );
+    expect([
+      fetched.ok,
+      !fetched.ok && fetched.error.code,
+      !fetched.ok && fetched.error.message.split(", open '")[0],
+      readdirSync(join(dir, 'modelo')),
+    ]).toStrictEqual([
+      false,
+      'download-failed',
+      `Não deu para baixar ${url}/grande-modelo: ENAMETOOLONG: name too long`,
+      [],
+    ]);
   });
 });
