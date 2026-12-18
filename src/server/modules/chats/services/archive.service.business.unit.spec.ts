@@ -29,6 +29,9 @@ afterEach(() => {
   roots.splice(0).forEach((dir) => rmSync(dir, { recursive: true, force: true }));
 });
 
+/** O que todo chat do mundo tem (o título, o runtime, quando nasceu). */
+const BASE = { title: 'Oi', runtime: CODEX, createdAt: '2026-11-26T10:00:00.000Z' };
+
 /**
  * A tarefa `c1`, que delegou a `c2` (que delegou a `c3`), e o chat solto `c4`, com os comandos em
  * background da máquina (os processos de mentira do supervisor).
@@ -37,11 +40,10 @@ function world() {
   const dir = mkdtempSync(join(tmpdir(), 'verbo-chats-archive-'));
   roots.push(dir);
   const transcripts = new TranscriptsRepository(new FsAdapter(dir));
-  const base = { title: 'Oi', runtime: CODEX, createdAt: '2026-11-26T10:00:00.000Z' };
-  transcripts.save({ ...base, id: 'c1' });
-  transcripts.save({ ...base, id: 'c2', parent: 'c1' });
-  transcripts.save({ ...base, id: 'c3', parent: 'c2' });
-  transcripts.save({ ...base, id: 'c4' });
+  transcripts.save({ ...BASE, id: 'c1' });
+  transcripts.save({ ...BASE, id: 'c2', parent: 'c1' });
+  transcripts.save({ ...BASE, id: 'c3', parent: 'c2' });
+  transcripts.save({ ...BASE, id: 'c4' });
   const turns = new TurnsRepository();
   const supervisor = new ScriptedMock();
   const background = new BackgroundRepository();
@@ -126,5 +128,25 @@ describe('ArchiveService', () => {
     expect(w.archive.execute('c1', false).ok).toBe(true);
     expect(w.supervisor.spawned.map((spawned) => spawned.stopped)).toStrictEqual([false]);
     expect(w.background.ids()).toStrictEqual(['bg-t1']);
+  });
+
+  test("[CHARCS-BUS-U07] archiving also stops the background commands of the subagents the chats of the task called, at any level, and not those of a loose chat's subagent", async () => {
+    const w = world();
+    w.transcripts.save({ ...BASE, id: 's1', subagent: { caller: 'c2', label: 'mapa' } });
+    w.transcripts.save({ ...BASE, id: 's2', subagent: { caller: 's1', label: 'parte' } });
+    w.transcripts.save({ ...BASE, id: 's3', subagent: { caller: 'c4', label: 'outra' } });
+    await w.start.execute({ chat: 's1', command: 'pnpm dev', home: '/work' });
+    await w.start.execute({ chat: 's2', command: 'pnpm watch', home: '/work' });
+    await w.start.execute({ chat: 's3', command: 'pnpm build', home: '/work' });
+    expect(w.archive.execute('c1', true)).toStrictEqual({
+      ok: true,
+      value: { id: 'c1', archived: true },
+    });
+    expect(w.supervisor.spawned.map((spawned) => spawned.stopped)).toStrictEqual([
+      true,
+      true,
+      false,
+    ]);
+    expect(w.background.ids()).toStrictEqual(['bg-t3']);
   });
 });

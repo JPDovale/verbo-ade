@@ -227,6 +227,28 @@ export class TranscriptsRepository {
   }
 
   /**
+   * Os subagentes chamados pelos chats dados, em qualquer nível (os de um subagente também), sem os
+   * dados. Eles ficam fora da `family` (não têm `parent`, só `subagent.caller`), mas trabalham para
+   * esses chats: os comandos em background deles param junto.
+   */
+  subagents(ids: readonly string[]): Result<string[], AppError> {
+    const listed = this.list();
+    if (!listed.ok) return listed;
+    const reached = new Set(ids);
+    const found: string[] = [];
+    const queue = [...ids];
+    for (let caller = queue.shift(); caller !== undefined; caller = queue.shift()) {
+      for (const chat of listed.value.chats) {
+        if (chat.subagent?.caller !== caller || reached.has(chat.id)) continue;
+        reached.add(chat.id);
+        found.push(chat.id);
+        queue.push(chat.id);
+      }
+    }
+    return ok(found);
+  }
+
+  /**
    * A raiz da execução do chat: sobe por quem o chamou (o subagente, por quem o chamou; o agente
    * delegado, por quem delegou) enquanto quem chamou é um agente. Para no agente que recebeu a tarefa
    * da pessoa (ou de uma sala, ou de ninguém), que é a raiz dele e de todos os que ele chamou.

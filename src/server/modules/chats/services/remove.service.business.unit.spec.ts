@@ -53,6 +53,7 @@ function world(failures: Readonly<Record<string, typeof BROKEN>> = {}) {
   const close = new CloseService(background);
   return {
     config,
+    transcripts,
     links,
     turns,
     supervisor,
@@ -101,5 +102,22 @@ describe('RemoveService', () => {
     expect(w.remove.execute('c1')).toStrictEqual({ ok: true, value: { id: 'c1' } });
     expect(w.supervisor.spawned.map((spawned) => spawned.stopped)).toStrictEqual([true, false]);
     expect(w.background.ids()).toStrictEqual(['bg-t2']);
+  });
+
+  test("[CHREMS-BUS-U05] removing a chat also stops the background commands of the subagents it called, at any level; another chat's subagent keeps its own", async () => {
+    const w = world();
+    w.transcripts.save({ ...CHAT, id: 's1', subagent: { caller: 'c1', label: 'mapa' } });
+    w.transcripts.save({ ...CHAT, id: 's2', subagent: { caller: 's1', label: 'parte' } });
+    w.transcripts.save({ ...CHAT, id: 's3', subagent: { caller: 'c2', label: 'outra' } });
+    await w.start.execute({ chat: 's1', command: 'pnpm dev', home: '/work' });
+    await w.start.execute({ chat: 's2', command: 'pnpm watch', home: '/work' });
+    await w.start.execute({ chat: 's3', command: 'pnpm build', home: '/work' });
+    expect(w.remove.execute('c1')).toStrictEqual({ ok: true, value: { id: 'c1' } });
+    expect(w.supervisor.spawned.map((spawned) => spawned.stopped)).toStrictEqual([
+      true,
+      true,
+      false,
+    ]);
+    expect(w.background.ids()).toStrictEqual(['bg-t3']);
   });
 });
