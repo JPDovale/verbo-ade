@@ -1,5 +1,5 @@
 import { AidesService } from './aides.service';
-import { fail, ok } from '../../../../shared/kernel/result';
+import { fail, ok, type Result } from '../../../../shared/kernel/result';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { FollowService } from '../../tests/services/follow.service';
 import { CancelService } from '../../tests/services/cancel.service';
@@ -43,7 +43,6 @@ import { PlansRepository } from '../../rooms/repositories/plans.repository';
 import { LinksRepository } from '../repositories/links.repository';
 import { TranscriptsRepository } from '../repositories/transcripts.repository';
 import type { AppError } from '../../../../shared/kernel/error';
-import type { Result } from '../../../../shared/kernel/result';
 import { BriefService } from './brief.service';
 import { MemberService } from './member.service';
 import type { Launch, Reply } from '../../../../shared/schemas/chat.schema';
@@ -329,6 +328,7 @@ function world() {
   );
   const member = new MemberService(new CastService(definitions, mine));
   const runtimes = new RuntimeService(new HarnessMock(), new HarnessMock({ harness: 'codex' }));
+  const tests = testTools(new GitMock([tested, untested]), secret);
   const brief = new BriefService(
     new ResolveService(
       transcripts,
@@ -353,7 +353,7 @@ function world() {
         ),
         idleRounds(definitions, transcripts),
       ),
-      testTools(new GitMock([tested, untested]), secret),
+      { tests, background: { execute: () => [] } },
       new AidesService(idleResume(definitions, plans, transcripts), { execute: () => ok(null) }),
       new BenchService(
         new GithubToolsService(

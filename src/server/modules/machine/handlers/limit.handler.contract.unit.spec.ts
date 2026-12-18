@@ -36,7 +36,7 @@ describe('LimitHandler (contract)', () => {
     const handler = new LimitHandler(new LimitService(limits, new RecordedMock()));
     expect(await dispatch(handler, { tests: 1, sandboxes: 20, commands: 64 })).toStrictEqual({
       ok: true,
-      value: { tests: 1, sandboxes: 20, commands: 64 },
+      value: { tests: 1, sandboxes: 20, commands: 64, background: 8 },
     });
   });
 

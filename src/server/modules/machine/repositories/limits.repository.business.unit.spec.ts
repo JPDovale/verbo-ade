@@ -26,7 +26,7 @@ function written(text: string): string {
   return dir;
 }
 
-const NONE = { tests: null, sandboxes: null, commands: null };
+const NONE = { tests: null, sandboxes: null, commands: null, background: 8 };
 
 describe('LimitsRepository', () => {
   test('[MCLMR-BUS-U01] without the file, none of the three has a limit', () => {
@@ -40,7 +40,7 @@ describe('LimitsRepository', () => {
     const limits = new LimitsRepository(new FsAdapter(dir));
     expect(limits.read()).toStrictEqual({
       ok: true,
-      value: { tests: 2, sandboxes: 3, commands: 40 },
+      value: { tests: 2, sandboxes: 3, commands: 40, background: 8 },
     });
     expect([
       limits.limit('tests'),
@@ -55,7 +55,7 @@ describe('LimitsRepository', () => {
     );
     expect(limits.read()).toStrictEqual({
       ok: true,
-      value: { tests: 1, sandboxes: null, commands: null },
+      value: { tests: 1, sandboxes: null, commands: null, background: 8 },
     });
   });
 
@@ -76,14 +76,14 @@ describe('LimitsRepository', () => {
     const limits = new LimitsRepository(new FsAdapter(dir));
     expect(limits.write({ tests: 3, sandboxes: null, commands: 8 })).toStrictEqual({
       ok: true,
-      value: { tests: 3, sandboxes: null, commands: 8 },
+      value: { tests: 3, sandboxes: null, commands: 8, background: 8 },
     });
     expect(readFileSync(join(dir, 'machine.yaml'), 'utf8')).toBe(
       'version: 1\nlimits:\n  tests: 3\n  commands: 8\n',
     );
     expect(limits.read()).toStrictEqual({
       ok: true,
-      value: { tests: 3, sandboxes: null, commands: 8 },
+      value: { tests: 3, sandboxes: null, commands: 8, background: 8 },
     });
   });
 
@@ -117,5 +117,50 @@ describe('LimitsRepository', () => {
     );
     expect(limits.read()).toStrictEqual({ ok: false, error });
     expect(limits.limit('sandboxes')).toBe(null);
+  });
+
+  test('[MCLMR-BUS-U10] reads the limit of background commands, always a number: 8 without the key', () => {
+    const dir = written('version: 1\nlimits:\n  background: 3\n');
+    expect([
+      new LimitsRepository(new FsAdapter(dir)).limit('background'),
+      new LimitsRepository(new FsAdapter(folder())).limit('background'),
+    ]).toStrictEqual([3, 8]);
+  });
+
+  test('[MCLMR-BUS-U11] a background limit out of 1 to 32 makes the file invalid, and everything is the default', () => {
+    const dir = written('version: 1\nlimits:\n  tests: 2\n  background: 33\n');
+    const limits = new LimitsRepository(new FsAdapter(dir));
+    expect(limits.read()).toStrictEqual({ ok: true, value: NONE });
+    expect(limits.limit('background')).toBe(8);
+  });
+
+  test('[MCLMR-BUS-U12] writes the background limit and reads it back', () => {
+    const dir = folder();
+    const limits = new LimitsRepository(new FsAdapter(dir));
+    limits.write({ tests: null, sandboxes: null, commands: null, background: 16 });
+    expect(readFileSync(join(dir, 'machine.yaml'), 'utf8')).toBe(
+      'version: 1\nlimits:\n  background: 16\n',
+    );
+    expect(limits.limit('background')).toBe(16);
+  });
+
+  test('[MCLMR-BUS-U13] a write without background keeps the one in the file', () => {
+    const dir = written('version: 1\nlimits:\n  background: 2\n');
+    const limits = new LimitsRepository(new FsAdapter(dir));
+    expect(limits.write({ tests: 4, sandboxes: null, commands: null })).toStrictEqual({
+      ok: true,
+      value: { tests: 4, sandboxes: null, commands: null, background: 2 },
+    });
+    expect(readFileSync(join(dir, 'machine.yaml'), 'utf8')).toBe(
+      'version: 1\nlimits:\n  tests: 4\n  background: 2\n',
+    );
+  });
+
+  test('[MCLMR-BUS-U14] a read the documents refuse gives the background commands the default limit', () => {
+    const error = { code: 'io-failed', message: 'sem permissão' };
+    const limits = new LimitsRepository(
+      new FaultyMock(new FsAdapter(folder()), { 'machine.yaml': error }),
+    );
+    expect(limits.limit('background')).toBe(8);
   });
 });

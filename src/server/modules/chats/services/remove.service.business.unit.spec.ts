@@ -2,8 +2,15 @@ import { existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, test } from 'vitest';
+import { FixedMock } from '../../../shared/providers/clock/mocks/fixed.mock';
 import { FsAdapter } from '../../../shared/providers/documents/adapters/fs.adapter';
 import { FaultyMock } from '../../../shared/providers/documents/mocks/faulty.mock';
+import { FixedMock as GitMock } from '../../../shared/providers/git/mocks/fixed.mock';
+import { ScriptedMock } from '../../../shared/providers/supervisor/mocks/scripted.mock';
+import { BackgroundRepository } from '../../commands/repositories/background.repository';
+import { CloseService } from '../../commands/services/close.service';
+import { StartService } from '../../commands/services/start.service';
+import { LimitsRepository } from '../../machine/repositories/limits.repository';
 import { LinksRepository } from '../repositories/links.repository';
 import { TranscriptsRepository } from '../repositories/transcripts.repository';
 import { TurnsRepository } from '../repositories/turns.repository';
@@ -40,7 +47,21 @@ function world(failures: Readonly<Record<string, typeof BROKEN>> = {}) {
   links.link('c1', 'codex-trabalho');
   links.link('c2', 'codex-trabalho');
   const turns = new TurnsRepository();
-  return { config, links, turns, remove: new RemoveService(transcripts, links, turns) };
+  const supervisor = new ScriptedMock();
+  const background = new BackgroundRepository();
+  const machine = { limits: new LimitsRepository(new FsAdapter(config)), clock: new FixedMock() };
+  const close = new CloseService(background);
+  return {
+    config,
+    transcripts,
+    links,
+    turns,
+    supervisor,
+    background,
+    close,
+    start: new StartService(background, supervisor, new GitMock([]), machine),
+    remove: new RemoveService(transcripts, links, turns, close),
+  };
 }
 
 describe('RemoveService', () => {
@@ -68,8 +89,35 @@ describe('RemoveService', () => {
       new TranscriptsRepository(new FsAdapter(broken.config)),
       new LinksRepository(new FaultyMock(new FsAdapter(root()), { 'chats.yaml': BROKEN })),
       new TurnsRepository(),
+      broken.close,
     );
     expect(remove.execute('nada').ok).toBe(false);
     expect(faulty.execute('c1')).toStrictEqual({ ok: false, error: BROKEN });
+  });
+
+  test('[CHREMS-BUS-U04] removing a chat stops its background commands, whole groups, and they leave the list; the other chats keep theirs', async () => {
+    const w = world();
+    await w.start.execute({ chat: 'c1', command: 'pnpm dev', home: '/work' });
+    await w.start.execute({ chat: 'c2', command: 'pnpm watch', home: '/work' });
+    expect(w.remove.execute('c1')).toStrictEqual({ ok: true, value: { id: 'c1' } });
+    expect(w.supervisor.spawned.map((spawned) => spawned.stopped)).toStrictEqual([true, false]);
+    expect(w.background.ids()).toStrictEqual(['bg-t2']);
+  });
+
+  test("[CHREMS-BUS-U05] removing a chat also stops the background commands of the subagents it called, at any level; another chat's subagent keeps its own", async () => {
+    const w = world();
+    w.transcripts.save({ ...CHAT, id: 's1', subagent: { caller: 'c1', label: 'mapa' } });
+    w.transcripts.save({ ...CHAT, id: 's2', subagent: { caller: 's1', label: 'parte' } });
+    w.transcripts.save({ ...CHAT, id: 's3', subagent: { caller: 'c2', label: 'outra' } });
+    await w.start.execute({ chat: 's1', command: 'pnpm dev', home: '/work' });
+    await w.start.execute({ chat: 's2', command: 'pnpm watch', home: '/work' });
+    await w.start.execute({ chat: 's3', command: 'pnpm build', home: '/work' });
+    expect(w.remove.execute('c1')).toStrictEqual({ ok: true, value: { id: 'c1' } });
+    expect(w.supervisor.spawned.map((spawned) => spawned.stopped)).toStrictEqual([
+      true,
+      true,
+      false,
+    ]);
+    expect(w.background.ids()).toStrictEqual(['bg-t3']);
   });
 });

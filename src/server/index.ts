@@ -24,7 +24,7 @@ import { adoptLoginShell, folders, prepareFolders } from './assembly/places';
 import { projects } from './assembly/projects';
 import { remotes } from './assembly/remotes';
 import { rooms } from './assembly/rooms';
-import { relayContainers, sandboxes } from './assembly/sandboxes';
+import { relayContainers, sandboxes, supervision } from './assembly/sandboxes';
 import { settings } from './assembly/settings';
 import * as survival from './assembly/survival';
 import { appMounts, systemService } from './assembly/system';
@@ -65,8 +65,13 @@ function assemble(base: Base, headless: boolean) {
   const approved = approvals(base, owned.exports);
   const viewer = browser(base);
   const computer = machine(base);
-  const queue = commands(base, computer.exports);
-  const boxes = sandboxes(base, owned.exports, computer.exports);
+  // Um supervisor só, antes de quem o usa: os comandos em background e os sandboxes dividem o livro dele.
+  const supervisor = supervision(base);
+  const queue = commands(base, computer.exports, {
+    supervisor,
+    harnesses: linked.exports.runtimes,
+  });
+  const boxes = sandboxes(base, owned.exports, computer.exports, supervisor);
   const checks = tests(base, boxes.exports, {
     machine: computer.exports,
     definitions: known.exports.definitions,

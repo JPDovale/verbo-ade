@@ -76,10 +76,13 @@ export interface Wording {
     readonly tests: string;
     readonly sandboxes: string;
     readonly commands: string;
+    /** Os comandos que os agentes deixam rodando em background (fora da fila de comandos). */
+    readonly background: string;
     /** A frase curta de cada linha, abaixo do nome do limite. */
     readonly testsHint: string;
     readonly sandboxesHint: string;
     readonly commandsHint: string;
+    readonly backgroundHint: string;
     /** Um limite vazio: só o de cada projeto vale. */
     readonly none: string;
     readonly loading: string;
@@ -153,9 +156,11 @@ export const enCatalog: Wording = {
     tests: 'Test runs',
     sandboxes: 'Sandboxes up',
     commands: 'Queued commands',
+    background: 'Background commands',
     testsHint: 'How many run together; the others wait in line.',
     sandboxesHint: 'How many stay up together; the others wait.',
     commandsHint: 'Those that match the queue of each project.',
+    backgroundHint: 'How many the agents leave running together.',
     none: 'No limit',
     loading: 'Loading…',
   },
