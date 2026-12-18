@@ -1,8 +1,9 @@
 import { z } from 'zod';
 import type { Answer, AppTool, Chat } from '../../../../shared/schemas/chat.schema';
-import type { ClockProvider } from '../../../shared/providers/clock/clock.provider';
 import type { AskService } from './ask.service';
-import type { GrantsPort, ScopePort } from '../../approvals/public.port';
+import type { GrantService } from './grant.service';
+import type { ScopePort } from '../../approvals/public.port';
+import type { DefinitionsPort } from '../../agents/public.port';
 
 /** A entrada da `request_approval`. */
 const requestInput = z.object({
@@ -59,23 +60,24 @@ function report(
 }
 
 /**
- * A ferramenta de aprovação de um chat da pessoa num projeto: `request_approval` mostra à pessoa os
- * itens que um eval apontou numa branch, no lugar da caixa de mensagem, e espera. Só o que ela marcar
- * e confirmar na interface fica aprovado (no estado privado, com quem, quando e em qual chat): o
- * agente pede, mas não tem como se aprovar. Subagentes e tarefas delegadas não pedem: ninguém está
- * olhando esses chats, e quem fala com a pessoa é quem delegou.
+ * A ferramenta de aprovação de um chat num projeto: `request_approval` mostra à pessoa os itens que um
+ * eval apontou numa branch, no lugar da caixa de mensagem, e espera. Só o que ela marcar e confirmar
+ * na interface fica aprovado (no estado privado, com quem, quando e em qual chat): o agente pede, mas
+ * não tem como se aprovar. Pedem o chat da pessoa e a tarefa delegada de um agente do projeto com
+ * `requestApproval: true` (o pedido aparece no chat dele, e a marca sobe para quem delegou);
+ * subagentes nunca pedem.
  */
 export class ApprovalToolsService {
   constructor(
     private readonly asks: AskService,
     private readonly scope: ScopePort,
-    private readonly clock: ClockProvider,
-    private readonly grants: GrantsPort,
+    private readonly grant: GrantService,
+    private readonly definitions: DefinitionsPort,
   ) {}
 
   execute(chat: Chat): AppTool[] {
     const { project } = chat;
-    if (project === undefined || chat.parent !== undefined || chat.subagent !== undefined)
+    if (project === undefined || chat.subagent !== undefined || !this.mayAsk(chat, project))
       return [];
     return [
       {
@@ -92,6 +94,18 @@ export class ApprovalToolsService {
     ];
   }
 
+  /**
+   * Se o chat do projeto pede aprovações: o da pessoa sempre; uma tarefa delegada só quando é de um
+   * agente da `.verbo` do projeto que lê bem e tem `requestApproval: true` (sala, sem assunto, slug
+   * que não existe ou arquivo inválido não pedem).
+   */
+  private mayAsk(chat: Chat, project: string): boolean {
+    if (chat.parent === undefined) return true;
+    if (chat.subject?.kind !== 'agent') return false;
+    const agent = this.definitions.read(chat.subject.slug, project);
+    return agent.ok && agent.value.requestApproval === true;
+  }
+
   private async request(chat: Chat, folder: string, request: Request): Promise<string> {
     const branch = request.branch ?? chat.worktree?.branch;
     if (branch === undefined)
@@ -105,11 +119,8 @@ export class ApprovalToolsService {
     const approved = approvedOf(items, answer);
     const left = items.filter((item) => !approved.includes(item));
     if (approved.length === 0) return report(branch, by, approved, left);
-    const at = this.clock.now();
-    if (!at.ok) return at.error.message;
-    const saved = this.grants.add(project, branch, {
+    const saved = this.grant.execute(project, branch, {
       by,
-      at: at.value,
       chat: chat.id,
       items: approved,
       ...reason,
