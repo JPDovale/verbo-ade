@@ -188,7 +188,7 @@ describe('OpenaiSdkAdapter.login', () => {
     const { runner, calls } = starting([
       'Abra https://auth.openai.com/oauth/authorize?client_id=app\n',
     ]);
-    const result = await adapter(runner).login(SUBSCRIPTION);
+    const result = await adapter(runner).login(SUBSCRIPTION, false);
     assert(result.ok);
     expect({ url: result.value.url, needsCode: result.value.needsCode }).toStrictEqual({
       url: 'https://auth.openai.com/oauth/authorize?client_id=app',
@@ -202,7 +202,7 @@ describe('OpenaiSdkAdapter.login', () => {
       [],
       Promise.resolve(ok({ code: 1, stdout: 'Login cancelado\n', stderr: '' })),
     );
-    expect(await adapter(runner).login(SUBSCRIPTION)).toStrictEqual({
+    expect(await adapter(runner).login(SUBSCRIPTION, false)).toStrictEqual({
       ok: false,
       error: { code: 'login-failed', message: 'O login não terminou: Login cancelado' },
     });
@@ -210,7 +210,7 @@ describe('OpenaiSdkAdapter.login', () => {
 
   test('[CODEX-BUS-U09] an account with an API key has no login', async () => {
     const { runner, calls } = starting(['https://auth.openai.com/oauth/authorize?client_id=app']);
-    expect(await adapter(runner).login(WITH_KEY)).toStrictEqual({
+    expect(await adapter(runner).login(WITH_KEY, false)).toStrictEqual({
       ok: false,
       error: { code: 'login-not-needed', message: 'Esta conta usa uma API key: não há login.' },
     });

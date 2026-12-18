@@ -53,14 +53,48 @@ const FLOW: SignInFlow = {
   done: new Promise(() => {}),
 };
 
+/** Um login por dispositivo: a página, sem código para colar de volta, e o código de uso único. */
+const DEVICE: SignInFlow = {
+  ...FLOW,
+  url: 'https://auth.example/device',
+  needsCode: false,
+  userCode: 'ABCD-12345',
+};
+
+/** O que o serviço responde ao login por dispositivo da conta `codex-pessoal`. */
+const STARTED = ok({
+  id: 'codex-pessoal',
+  url: 'https://auth.example/device',
+  needsCode: false,
+  userCode: 'ABCD-12345',
+});
+
+/** O login da conta `codex-pessoal` (por assinatura), num servidor com interface ou sem (`headless`). */
+function codexLogin(headless: boolean): {
+  home: string;
+  codex: HarnessMock;
+  service: LoginService;
+} {
+  const { dir, service: accountService } = accounts();
+  const codex = new HarnessMock({ harness: 'codex', login: ok(DEVICE) });
+  const runtimes = new RuntimeService(new HarnessMock(), codex);
+  return {
+    home: join(dir, 'connections', 'codex-pessoal', 'home'),
+    codex,
+    service: new LoginService(accountService, runtimes, new LoginsRepository(), { headless }),
+  };
+}
+
 describe('LoginService', () => {
   test('[CNLOGS-BUS-U01] starts the login of a claude-code account inside its own home, and keeps it', async () => {
     const { dir, service: accountService } = accounts();
     const claude = new HarnessMock({ login: ok(FLOW) });
     const codex = new HarnessMock({ harness: 'codex' });
     const logins = new LoginsRepository();
-    const service = new LoginService(accountService, new RuntimeService(claude, codex), logins);
-    expect(await service.execute('claude-code-pessoal')).toStrictEqual({
+    const service = new LoginService(accountService, new RuntimeService(claude, codex), logins, {
+      headless: false,
+    });
+    expect(await service.execute('claude-code-pessoal', false)).toStrictEqual({
       ok: true,
       value: {
         id: 'claude-code-pessoal',
@@ -75,6 +109,7 @@ describe('LoginService', () => {
           home: join(dir, 'connections', 'claude-code-pessoal', 'home'),
           apiKey: undefined,
         },
+        remote: false,
       },
     ]);
     expect(codex.calls).toStrictEqual([]);
@@ -90,12 +125,18 @@ describe('LoginService', () => {
     const claude = new HarnessMock();
     const codex = new HarnessMock({ harness: 'codex', login: fail(refused) });
     const logins = new LoginsRepository();
-    const service = new LoginService(accountService, new RuntimeService(claude, codex), logins);
-    expect(await service.execute('codex-trabalho')).toStrictEqual({ ok: false, error: refused });
+    const service = new LoginService(accountService, new RuntimeService(claude, codex), logins, {
+      headless: false,
+    });
+    expect(await service.execute('codex-trabalho', false)).toStrictEqual({
+      ok: false,
+      error: refused,
+    });
     expect(codex.calls).toStrictEqual([
       {
         method: 'login',
         account: { home: join(dir, 'connections', 'codex-trabalho', 'home'), apiKey: 'sk-1' },
+        remote: false,
       },
     ]);
     expect(claude.calls).toStrictEqual([]);
@@ -107,8 +148,10 @@ describe('LoginService', () => {
     const claude = new HarnessMock();
     const codex = new HarnessMock({ harness: 'codex' });
     const logins = new LoginsRepository();
-    const service = new LoginService(accountService, new RuntimeService(claude, codex), logins);
-    expect(await service.execute('codex-fantasma')).toStrictEqual({
+    const service = new LoginService(accountService, new RuntimeService(claude, codex), logins, {
+      headless: false,
+    });
+    expect(await service.execute('codex-fantasma', false)).toStrictEqual({
       ok: false,
       error: { code: 'not-found', message: 'Não há conta "codex-fantasma".' },
     });
@@ -130,8 +173,9 @@ describe('LoginService', () => {
       accountService,
       new RuntimeService(new HarnessMock(), codex),
       logins,
+      { headless: false },
     );
-    expect(await service.execute('codex-pessoal')).toStrictEqual({
+    expect(await service.execute('codex-pessoal', false)).toStrictEqual({
       ok: true,
       value: {
         id: 'codex-pessoal',
@@ -141,5 +185,29 @@ describe('LoginService', () => {
       },
     });
     expect(logins.find('codex-pessoal')).toBe(device);
+  });
+
+  test('[CNLOGS-BUS-U05] on the server with the app, a login asked by this machine stays local: the harness gets remote false', async () => {
+    const { home, codex, service } = codexLogin(false);
+    expect(await service.execute('codex-pessoal', false)).toStrictEqual(STARTED);
+    expect(codex.calls).toStrictEqual([
+      { method: 'login', account: { home, apiKey: undefined }, remote: false },
+    ]);
+  });
+
+  test('[CNLOGS-BUS-U06] on the server with the app, a login asked by the interface of another machine is by device: the harness gets remote true', async () => {
+    const { home, codex, service } = codexLogin(false);
+    expect(await service.execute('codex-pessoal', true)).toStrictEqual(STARTED);
+    expect(codex.calls).toStrictEqual([
+      { method: 'login', account: { home, apiKey: undefined }, remote: true },
+    ]);
+  });
+
+  test('[CNLOGS-BUS-U07] on the server without the app (headless), the login is by device even when the input does not say remote', async () => {
+    const { home, codex, service } = codexLogin(true);
+    expect(await service.execute('codex-pessoal', false)).toStrictEqual(STARTED);
+    expect(codex.calls).toStrictEqual([
+      { method: 'login', account: { home, apiKey: undefined }, remote: true },
+    ]);
   });
 });

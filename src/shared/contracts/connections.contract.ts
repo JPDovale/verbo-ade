@@ -51,7 +51,11 @@ export const connectionsContract = defineContract('connections', {
    * por dispositivo (a interface é de outra máquina), também o código de uso único para digitar nela.
    */
   login: {
-    input: byId,
+    input: z.strictObject({
+      id: slugSchema,
+      /** A interface que pede é de outra máquina: o login volta por dispositivo. */
+      remote: z.boolean().optional(),
+    }),
     output: z.strictObject({
       id: slugSchema,
       url: z.url(),
