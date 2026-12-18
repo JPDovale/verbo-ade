@@ -1572,7 +1572,8 @@
       "categories": {
         "business": true,
         "validation": false,
-        "contract": false
+        "contract": false,
+        "browser": true
       },
       "level": "unit"
     },

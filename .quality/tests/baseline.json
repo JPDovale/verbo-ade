@@ -2237,6 +2237,14 @@
       "spec": "src/renderer/src/modules/chats/components/composer.component.business.unit.spec.tsx",
       "assertions": 1
     },
+    "CHCMPC-BUS-U13": {
+      "spec": "src/renderer/src/modules/chats/components/composer.component.business.unit.spec.tsx",
+      "assertions": 2
+    },
+    "CHCMPC-BUS-U14": {
+      "spec": "src/renderer/src/modules/chats/components/composer.component.business.unit.spec.tsx",
+      "assertions": 2
+    },
     "CHCNVK-BUS-U01": {
       "spec": "src/renderer/src/modules/chats/hooks/use-conversation.hook.business.unit.spec.ts",
       "assertions": 3
@@ -8221,6 +8229,26 @@
       "spec": "src/server/modules/transcription/repositories/heard.repository.business.unit.spec.ts",
       "assertions": 1
     },
+    "HEARD-BUS-U13": {
+      "spec": "src/server/modules/transcription/repositories/heard.repository.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "HEARD-BUS-U14": {
+      "spec": "src/server/modules/transcription/repositories/heard.repository.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "HEARD-BUS-U15": {
+      "spec": "src/server/modules/transcription/repositories/heard.repository.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "HEARD-BUS-U16": {
+      "spec": "src/server/modules/transcription/repositories/heard.repository.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "HEARD-BUS-U17": {
+      "spec": "src/server/modules/transcription/repositories/heard.repository.business.unit.spec.ts",
+      "assertions": 1
+    },
     "HILITE-BUS-U01": {
       "spec": "src/renderer/src/design-system/primitives/highlight.primitive.business.unit.spec.tsx",
       "assertions": 5
@@ -9586,6 +9614,34 @@
       "assertions": 1
     },
     "LISTEN-BUS-U10": {
+      "spec": "src/server/modules/transcription/services/listen.service.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "LISTEN-BUS-U11": {
+      "spec": "src/server/modules/transcription/services/listen.service.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "LISTEN-BUS-U12": {
+      "spec": "src/server/modules/transcription/services/listen.service.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "LISTEN-BUS-U13": {
+      "spec": "src/server/modules/transcription/services/listen.service.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "LISTEN-BUS-U14": {
+      "spec": "src/server/modules/transcription/services/listen.service.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "LISTEN-BUS-U15": {
+      "spec": "src/server/modules/transcription/services/listen.service.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "LISTEN-BUS-U16": {
+      "spec": "src/server/modules/transcription/services/listen.service.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "LISTEN-BUS-U17": {
       "spec": "src/server/modules/transcription/services/listen.service.business.unit.spec.ts",
       "assertions": 1
     },
@@ -17421,6 +17477,10 @@
       "spec": "src/renderer/src/design-system/primitives/text.primitive.business.unit.spec.tsx",
       "assertions": 1
     },
+    "TEXTAR-BRW-U01": {
+      "spec": "src/renderer/src/design-system/primitives/text-area.primitive.browser.unit.spec.tsx",
+      "assertions": 1
+    },
     "TEXTAR-BUS-U01": {
       "spec": "src/renderer/src/design-system/primitives/text-area.primitive.business.unit.spec.tsx",
       "assertions": 1
@@ -17454,6 +17514,26 @@
       "assertions": 1
     },
     "TEXTAR-BUS-U09": {
+      "spec": "src/renderer/src/design-system/primitives/text-area.primitive.business.unit.spec.tsx",
+      "assertions": 1
+    },
+    "TEXTAR-BUS-U10": {
+      "spec": "src/renderer/src/design-system/primitives/text-area.primitive.business.unit.spec.tsx",
+      "assertions": 1
+    },
+    "TEXTAR-BUS-U11": {
+      "spec": "src/renderer/src/design-system/primitives/text-area.primitive.business.unit.spec.tsx",
+      "assertions": 1
+    },
+    "TEXTAR-BUS-U12": {
+      "spec": "src/renderer/src/design-system/primitives/text-area.primitive.business.unit.spec.tsx",
+      "assertions": 1
+    },
+    "TEXTAR-BUS-U13": {
+      "spec": "src/renderer/src/design-system/primitives/text-area.primitive.business.unit.spec.tsx",
+      "assertions": 1
+    },
+    "TEXTAR-BUS-U14": {
       "spec": "src/renderer/src/design-system/primitives/text-area.primitive.business.unit.spec.tsx",
       "assertions": 1
     },
@@ -18837,6 +18917,10 @@
       "spec": "src/server/modules/transcription/services/transcribe.service.business.unit.spec.ts",
       "assertions": 1
     },
+    "TRAN0-BUS-U15": {
+      "spec": "src/server/modules/transcription/services/transcribe.service.business.unit.spec.ts",
+      "assertions": 1
+    },
     "TRANSC-BUS-U01": {
       "spec": "src/server/modules/transcription/handlers/transcribe.handler.business.unit.spec.ts",
       "assertions": 1
@@ -19398,6 +19482,18 @@
       "assertions": 1
     },
     "USEDIC-BUS-U13": {
+      "spec": "src/renderer/src/modules/chats/hooks/use-dictation.hook.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "USEDIC-BUS-U14": {
+      "spec": "src/renderer/src/modules/chats/hooks/use-dictation.hook.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "USEDIC-BUS-U15": {
+      "spec": "src/renderer/src/modules/chats/hooks/use-dictation.hook.business.unit.spec.ts",
+      "assertions": 1
+    },
+    "USEDIC-BUS-U16": {
       "spec": "src/renderer/src/modules/chats/hooks/use-dictation.hook.business.unit.spec.ts",
       "assertions": 1
     },
