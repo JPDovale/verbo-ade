@@ -45,7 +45,7 @@ A release sai como uma release comum, nunca como pré-lançamento: o app só enx
 
 O processo principal tem uma vigia (`src/main/modules/updates`): ela procura uma versão nova assim que o app abre e, depois, a cada 30 minutos (5, depois de uma procura que falhou). Achada uma, o download começa sozinho, em segundo plano.
 
-Com a versão baixada, a barra de título ganha um botão verde, ao lado do uso das contas: clicar nele fecha o app, instala e o abre de novo, já na versão nova.
+Com a versão baixada, a barra de título ganha um botão verde, junto dos botões da janela (minimizar, maximizar, fechar): clicar nele fecha o app, instala e o abre de novo, já na versão nova.
 
 | Sistema | Quando a versão baixada entra                     |
 | ------- | ------------------------------------------------- |

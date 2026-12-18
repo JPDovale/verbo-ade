@@ -60,10 +60,9 @@ function AccountChip({
 }
 
 /**
- * O uso do plano de cada conta, na barra de título, perto dos controles da janela: a marca do
- * provedor (numerada, quando ele tem mais de uma conta) e as barras da janela de 5 horas e da
- * semanal, na cor do estado; passar o mouse abre os detalhes (cada janela, quanto foi usado e quando
- * recomeça).
+ * O uso do plano de cada conta, na barra de status: a marca do provedor (numerada, quando ele tem
+ * mais de uma conta) e as barras da janela de 5 horas e da semanal, na cor do estado; passar o
+ * mouse abre os detalhes (cada janela, quanto foi usado e quando recomeça).
  */
 export function UsageComponent({
   accounts,
