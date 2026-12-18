@@ -352,6 +352,22 @@ const ACCOUNTS = ['um', 'dois', 'tres', 'quatro', 'cinco'].map((name) => ({
 /** Os quadros ao lado das contas: depois delas e do respiro da barra, sem tomar o ponteiro delas. */
 const BESIDE = { apart: true, pointer: true, panel: INSIDE };
 
+/** Uma caixa vazia, no canto da janela: a de um elemento que não está lá. */
+const NOWHERE: Box = { x: 0, y: 0, width: 0, height: 0 };
+
+/** Se a caixa da direita começa depois da da esquerda e do respiro da barra (8px). */
+function apartOf(left: Box | undefined, right: Box | undefined): boolean {
+  const one = left ?? NOWHERE;
+  const other = right ?? NOWHERE;
+  return other.x >= one.x + one.width + 8;
+}
+
+/** O que recebe o ponteiro na borda direita de uma caixa, à meia altura dela. */
+function atRightEdge(box: Box | undefined): Element | null {
+  const { x, y, width, height } = box ?? NOWHERE;
+  return document.elementFromPoint(x + width - 2, y + height / 2);
+}
+
 /**
  * Abre o app numa janela da largura dada, com as primeiras contas lidas (até a do nome dado, a
  * última) e só a local, com o disco e os limites; espera o quadro dela chegar ao passo sem o disco e
@@ -372,19 +388,10 @@ async function besideAccounts(width: number, count: number, last: string) {
   );
   await painted();
   const { status } = areasOf(container);
-  const accounts = boxOf(status?.children[0]);
-  const frames = boxOf(status?.children[2]?.firstElementChild);
-  const box = boxOf(account);
-  const edge = document.elementFromPoint(
-    (box?.x ?? 0) + (box?.width ?? 0) - 2,
-    (box?.y ?? 0) + (box?.height ?? 0) / 2,
-  );
+  const apart = apartOf(boxOf(status?.children[0]), boxOf(status?.children[2]?.firstElementChild));
+  const pointer = account.contains(atRightEdge(boxOf(account)));
   const { panel } = await hovered(account);
-  return {
-    apart: (frames?.x ?? 0) >= (accounts?.x ?? 0) + (accounts?.width ?? Infinity) + 8,
-    pointer: account.contains(edge),
-    panel,
-  };
+  return { apart, pointer, panel };
 }
 
 /** Uma troca com a máquina de destino lenta, medindo cada fase: pedida, confirmada sem os dados, com eles. */
