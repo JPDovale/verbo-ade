@@ -6,7 +6,7 @@ import { Text } from '../../../design-system/primitives/text.primitive';
 import { LOCAL_MACHINE } from '../../../../../shared/schemas/remote.schema';
 import { useGauges } from '../../machines/hooks/use-gauges.hook';
 import type { Gauges, Machine, Fleet, Reading } from '../../machines/hooks/use-fleet.hook';
-import { useFit, type Step } from '../hooks/use-fit.hook';
+import type { Fitting, Step } from '../hooks/use-fit.hook';
 import { useMachine } from '../hooks/use-machine.hook';
 import { useWording } from '../hooks/use-wording.hook';
 import { MachineComponent } from './machine.component';
@@ -36,6 +36,11 @@ function readOf(readings: ReadonlyMap<string, Reading>, id: string) {
 export interface MachinesProps {
   /** As máquinas desta interface; sem elas (ou sem ninguém que as diga), só o uso da local. */
   readonly machines?: Pick<Fleet, 'status' | 'list' | 'several' | 'focused' | 'gauges'> | undefined;
+  /**
+   * O encolhimento dos quadros, de quem não remonta (a casca): uma barra que nasce de novo (na troca
+   * de máquina) já nasce no passo de antes.
+   */
+  readonly fitting: Fitting;
 }
 
 /**
@@ -47,10 +52,10 @@ export interface MachinesProps {
  * mostra de todas vem do `overview` (um pedido só); quando ninguém diz as máquinas (o modo web), o
  * uso da local é lido à parte, como antes, sem limites nem contas.
  */
-export function MachinesComponent({ machines }: MachinesProps): ReactElement | null {
+export function MachinesComponent({ machines, fitting }: MachinesProps): ReactElement | null {
   const readings = useGauges(machines?.gauges ?? NONE);
   const alone = useMachine(undefined, machines === undefined || machines.status === 'unavailable');
-  const { step, onFit } = useFit(machines?.list);
+  const { step, onFit } = fitting;
   if (machines !== undefined && machines.several)
     return (
       <Fit onFit={onFit}>
