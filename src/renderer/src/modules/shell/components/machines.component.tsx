@@ -64,11 +64,12 @@ export function MachinesComponent({
   const readings = useGauges(machines?.gauges ?? NONE);
   const alone = useMachine(undefined, machines === undefined || machines.status === 'unavailable');
   const { step, onFit } = fitting;
-  // A área nasce de novo a cada passo e mede: um passo que não muda a largura (sem os nomes, com só
-  // a local) também chega ao ajuste, que segue para o próximo, em vez de os quadros passarem da área.
+  // A área mede de novo a cada passo, sem montar os quadros de novo (os detalhes abertos seguem
+  // abertos): um passo que não muda a largura (sem os nomes, com só a local) também chega ao ajuste,
+  // que segue para o próximo, em vez de os quadros passarem da área.
   if (machines !== undefined && machines.several)
     return (
-      <Fit key={step} onFit={onFit}>
+      <Fit onFit={onFit} shape={step}>
         <Several machines={machines} readings={readings} running={running} step={step} />
       </Fit>
     );
@@ -77,7 +78,7 @@ export function MachinesComponent({
   // Sem leitura do uso, o quadro só fica para levar o que anda no projeto (que mora nos detalhes dele).
   if (usage === null && running === undefined) return null;
   return (
-    <Fit key={step} onFit={onFit}>
+    <Fit onFit={onFit} shape={step}>
       <MachineComponent
         {...local}
         running={running}

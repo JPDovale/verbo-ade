@@ -1,6 +1,6 @@
 import { act, cleanup, fireEvent, render, waitFor, within } from '@testing-library/react';
 import { describe, expect, test } from 'vitest';
-import { page } from 'vitest/browser';
+import { page, userEvent } from 'vitest/browser';
 import { verboContracts } from '../../../../../shared/bridge/verbo.bridge';
 import { hostEvents } from '../../../../../shared/contracts/host.contract';
 import { remotesContract, remotesEvents } from '../../../../../shared/contracts/remotes.contract';
@@ -261,6 +261,12 @@ async function opened(answers: Record<string, unknown> = {}) {
  */
 const NARROW = 480;
 
+/**
+ * Uma janela estreita com uma conta à esquerda (uns 80px dela e do respiro): os quadros das máquinas
+ * não cabem com os nomes, e cabem sem eles ao lado da conta (em `NARROW`, nem sem eles).
+ */
+const NARROW_BESIDE = 560;
+
 /** Os quadros das duas máquinas sem os nomes. */
 const NAMELESS = [
   'ConnectedCPU100%40%RAM8.0/8.0 GB2.0/8.0 GB',
@@ -369,6 +375,29 @@ function atRightEdge(box: Box | undefined): Element | null {
 }
 
 /**
+ * Abre o app com as primeiras contas lidas (até a do nome dado, a última, que ele espera aparecer) e
+ * passa a ter só a local, com o disco e os limites.
+ */
+async function loaded(count: number, last: string) {
+  const answers = { 'connections:usage': ok({ accounts: ACCOUNTS.slice(0, count) }) };
+  const { state, container, view } = await opened(answers);
+  state.machines = [LOADED];
+  act(() => state.bus.emit(remotesEvents.changed.channel, {}));
+  const account = await view.findByRole('button', { name: `Usage of ${last}` });
+  return { container, view, account };
+}
+
+/** Espera o quadro da local chegar ao passo sem o disco, com a tela pintada. */
+async function diskless(view: ReturnType<typeof within>): Promise<void> {
+  await waitFor(() =>
+    expect(view.getByRole('button', { name: 'Machine usage' }).textContent?.includes('Disk')).toBe(
+      false,
+    ),
+  );
+  await painted();
+}
+
+/**
  * Abre o app numa janela da largura dada, com as primeiras contas lidas (até a do nome dado, a
  * última) e só a local, com o disco e os limites; espera o quadro dela chegar ao passo sem o disco e
  * diz: se o conteúdo dele começa depois das contas e do respiro da barra (8px), se a borda direita da
@@ -376,17 +405,8 @@ function atRightEdge(box: Box | undefined): Element | null {
  */
 async function besideAccounts(width: number, count: number, last: string) {
   await page.viewport(width, 800);
-  const answers = { 'connections:usage': ok({ accounts: ACCOUNTS.slice(0, count) }) };
-  const { state, container, view } = await opened(answers);
-  state.machines = [LOADED];
-  act(() => state.bus.emit(remotesEvents.changed.channel, {}));
-  const account = await view.findByRole('button', { name: `Usage of ${last}` });
-  await waitFor(() =>
-    expect(view.getByRole('button', { name: 'Machine usage' }).textContent?.includes('Disk')).toBe(
-      false,
-    ),
-  );
-  await painted();
+  const { container, view, account } = await loaded(count, last);
+  await diskless(view);
   const { status } = areasOf(container);
   const apart = apartOf(boxOf(status?.children[0]), boxOf(status?.children[2]?.firstElementChild));
   const pointer = account.contains(atRightEdge(boxOf(account)));
@@ -610,13 +630,18 @@ describe('AppView in a real browser', () => {
     ]);
   });
 
-  test('[SHAPPV-BRW-U10] with an account read, the pointer over it opens its details whole inside the window, narrow or wide; in the narrow one the account keeps its box and the frames of the machines stay without the names', async () => {
-    await page.viewport(NARROW, 800);
-    const { view } = await opened(PLAN);
+  test('[SHAPPV-BRW-U10] with an account read, the pointer over it opens its details whole inside the window, narrow or wide; in the narrow one the account keeps its box and the frames of the machines go without the names, past the account and the gap of the bar', async () => {
+    await page.viewport(NARROW_BESIDE, 800);
+    const { container, view } = await opened(PLAN);
     const account = await view.findByRole('button', { name: 'Usage of Assinatura' });
     await painted();
     const narrow = await hovered(account);
     const frames = framesOf(view);
+    const { status } = areasOf(container);
+    const apart = apartOf(
+      boxOf(status?.children[0]),
+      boxOf(status?.children[2]?.firstElementChild),
+    );
     await page.viewport(1280, 800);
     await painted();
     const wide = await hovered(account);
@@ -624,6 +649,7 @@ describe('AppView in a real browser', () => {
     expect(wide.panel).toStrictEqual(INSIDE);
     expect(narrow.account).toStrictEqual(wide.account);
     expect(frames).toStrictEqual(NAMELESS);
+    expect(apart).toBe(true);
   });
 
   test('[SHAPPV-BRW-U11] with several accounts and only this machine, with its disk and limits, the frame shrinks past the steps that keep its width and stays beside the accounts: in 560 with three and in 720 (the least width of the app) with five, it starts past them and the gap of the bar, and the last account takes the pointer and opens its details whole', async () => {
@@ -632,5 +658,26 @@ describe('AppView in a real browser', () => {
     await page.viewport(1280, 800);
     expect(three).toStrictEqual(BESIDE);
     expect(five).toStrictEqual(BESIDE);
+  });
+
+  test('[SHAPPV-BRW-U12] the details of the machine, opened from the keyboard, stay open and keep the focus while the window narrows past a step (the frame goes without the disk): the frame is not mounted again', async () => {
+    await page.viewport(1280, 800);
+    const { view } = await loaded(3, 'tres');
+    const button = await view.findByRole('button', { name: 'Machine usage' });
+    await painted();
+    const wide = button.textContent?.includes('Disk');
+    button.focus();
+    await userEvent.keyboard('{Enter}');
+    const opened = button.getAttribute('aria-expanded');
+    await page.viewport(560, 800);
+    await diskless(view);
+    const after = view.getByRole('button', { name: 'Machine usage' });
+    const expanded = after.getAttribute('aria-expanded');
+    const focused = document.activeElement;
+    await page.viewport(1280, 800);
+    expect([wide, opened]).toStrictEqual([true, 'true']);
+    expect(after).toBe(button);
+    expect(expanded).toBe('true');
+    expect(focused).toBe(button);
   });
 });

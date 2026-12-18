@@ -7273,6 +7273,10 @@
       "spec": "src/renderer/src/design-system/primitives/fit.primitive.business.unit.spec.tsx",
       "assertions": 3
     },
+    "FIT-BUS-U03": {
+      "spec": "src/renderer/src/design-system/primitives/fit.primitive.business.unit.spec.tsx",
+      "assertions": 4
+    },
     "FIT0-BUS-U01": {
       "spec": "src/renderer/src/modules/shell/reducers/fit.reducer.business.unit.spec.ts",
       "assertions": 1
@@ -15215,11 +15219,15 @@
     },
     "SHAPPV-BRW-U10": {
       "spec": "src/renderer/src/modules/shell/views/app.view.browser.unit.spec.tsx",
-      "assertions": 4
+      "assertions": 5
     },
     "SHAPPV-BRW-U11": {
       "spec": "src/renderer/src/modules/shell/views/app.view.browser.unit.spec.tsx",
       "assertions": 2
+    },
+    "SHAPPV-BRW-U12": {
+      "spec": "src/renderer/src/modules/shell/views/app.view.browser.unit.spec.tsx",
+      "assertions": 4
     },
     "SHAPPV-BUS-U01": {
       "spec": "src/renderer/src/modules/shell/views/app.view.business.unit.spec.tsx",
