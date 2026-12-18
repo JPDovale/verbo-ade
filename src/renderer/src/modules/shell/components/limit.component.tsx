@@ -4,8 +4,8 @@ import { Meter } from '../../../design-system/primitives/meter.primitive';
 import { Spacer } from '../../../design-system/primitives/spacer.primitive';
 import { Stack } from '../../../design-system/primitives/stack.primitive';
 import { Text } from '../../../design-system/primitives/text.primitive';
+import type { MachineJob, MachineJobKind } from '../../../../../shared/schemas/remote.schema';
 import { CountComponent } from '../../projects/components/count.component';
-import type { Limit, LimitKind } from '../hooks/use-occupancy.hook';
 import { useWording } from '../hooks/use-wording.hook';
 
 /** O ícone de cada limite, o mesmo do item dele na barra. */
@@ -21,7 +21,7 @@ const ICON_TONES = { ok: 'positive', warning: 'accent', limited: 'danger' } as c
 const TWO_DIGITS = 99;
 
 /** Compara o em uso com o limite: sem limite (ou sem o limite lido, ou sem contagem), sempre há vaga. */
-function toneOf({ limit, occupancy }: Limit): Tone {
+function toneOf({ limit, occupancy }: MachineJob): Tone {
   if (typeof limit !== 'number' || occupancy === null) return 'ok';
   if (occupancy.running > limit) return 'limited';
   return occupancy.running === limit ? 'warning' : 'ok';
@@ -42,8 +42,8 @@ function Mark({
   limit,
   max,
 }: {
-  readonly kind: LimitKind;
-  readonly limit: Limit;
+  readonly kind: MachineJobKind;
+  readonly limit: MachineJob;
   readonly max: boolean;
 }): ReactElement {
   const text = useWording();
@@ -62,7 +62,13 @@ function Mark({
  * Um limite nos detalhes: o ícone, o nome e o uso (na largura de um em uso de dois dígitos); com
  * limite e contagem, a barra no mesmo tom do botão; e quantos esperam, se algum.
  */
-function Line({ kind, limit }: { readonly kind: LimitKind; readonly limit: Limit }): ReactElement {
+function Line({
+  kind,
+  limit,
+}: {
+  readonly kind: MachineJobKind;
+  readonly limit: MachineJob;
+}): ReactElement {
   const text = useWording();
   const tone = toneOf(limit);
   const { occupancy } = limit;
@@ -96,8 +102,8 @@ function Line({ kind, limit }: { readonly kind: LimitKind; readonly limit: Limit
 }
 
 export interface LimitProps {
-  readonly kind: LimitKind;
-  readonly limit: Limit;
+  readonly kind: MachineJobKind;
+  readonly limit: MachineJob;
   /** Na barra (o ícone e o em uso, do limite) ou nos detalhes (a linha com o nome, o uso e a barra). */
   readonly place?: 'bar' | 'details';
   /** Na barra, com o máximo do limite (`1/2`); sem ele (um quadro encolhido), só o em uso. */

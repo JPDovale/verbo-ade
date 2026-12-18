@@ -1,10 +1,10 @@
 import { render, within } from '@testing-library/react';
 import { describe, expect, test } from 'vitest';
-import type { Limit } from '../hooks/use-occupancy.hook';
+import type { MachineJob } from '../../../../../shared/schemas/remote.schema';
 import { LimitComponent } from './limit.component';
 
 /** Um limite (`null`, sem limite) com quantos rodam e quantos esperam. */
-function limited(limit: number | null, running: number, queued = 0): Limit {
+function limited(limit: number | null, running: number, queued = 0): MachineJob {
   return { limit, occupancy: { running, queued } };
 }
 

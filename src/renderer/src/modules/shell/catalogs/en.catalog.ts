@@ -33,10 +33,6 @@ export interface Wording {
   readonly accounts: string;
   /** A memória usada e a total, já escritas em GB. */
   readonly gigabytes: (used: string, total: string) => string;
-  /** O botão dos limites da máquina e o título dos detalhes. */
-  readonly limits: string;
-  /** Embaixo do título: as contagens são de todos os projetos. */
-  readonly limitsSummed: string;
   /** O nome de cada limite nos detalhes. */
   readonly limitKinds: Readonly<Record<'tests' | 'sandboxes' | 'commands', string>>;
   /** Com limite: quantos ocupam uma vaga, de quantas. */
@@ -55,8 +51,6 @@ export interface Wording {
   readonly unread: string;
   /** Quantos esperam a vez. */
   readonly queuedCount: (queued: number) => string;
-  /** O que o botão dos limites diz a quem não o vê: o uso da fila de comandos. */
-  readonly limitsSpoken: (commands: string) => string;
 }
 
 export const enCatalog: Wording = {
@@ -85,8 +79,6 @@ export const enCatalog: Wording = {
   volumes: { private: 'Private folder', containers: 'Containers' },
   accounts: 'Accounts',
   gigabytes: (used, total) => `${used}/${total} GB`,
-  limits: 'Machine limits',
-  limitsSummed: 'summing every project',
   limitKinds: { tests: 'Test runs', sandboxes: 'Sandboxes up', commands: 'Queued commands' },
   inUseOf: (running, limit) => `${String(running)} of ${String(limit)} in use`,
   inUseUnlimited: (running) => `${String(running)} in use · No limit`,
@@ -96,5 +88,4 @@ export const enCatalog: Wording = {
   inUseLimitUnknown: (running) => `${String(running)} of – in use`,
   unread: '–',
   queuedCount: (queued) => `${String(queued)} queued`,
-  limitsSpoken: (commands) => `Machine limits: commands ${commands}`,
 };

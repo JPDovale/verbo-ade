@@ -116,9 +116,17 @@ function changing(first: ReadonlyMap<string, Reading>) {
  */
 function Fitted({
   machines,
+  running,
   round = 0,
-}: Pick<MachinesProps, 'machines'> & { readonly round?: number }) {
-  return <MachinesComponent fitting={useFit(machines?.list)} key={round} machines={machines} />;
+}: Pick<MachinesProps, 'machines' | 'running'> & { readonly round?: number }) {
+  return (
+    <MachinesComponent
+      fitting={useFit(machines?.list)}
+      key={round}
+      machines={machines}
+      running={running}
+    />
+  );
 }
 
 /** O que cada botão da barra mostra, na ordem. */
@@ -395,5 +403,61 @@ describe('MachinesComponent', () => {
       'Usage of Fazenda|ConnectedCPU100%96%RAM64.0/64.0 GB60.0/64.0 GB',
     ]);
     expect(buttonsOf(container)).toStrictEqual(shrunk);
+  });
+
+  test('[MACHIN-BUS-U11] what goes on in the project goes only to the details of the machine in focus: not to the ones out of focus, nor to the list of the other machines', () => {
+    mainAnswering();
+    const running = <p>Neste projeto</p>;
+    const list = [local, remote('fazenda', 'Fazenda'), remote('porao', 'Porão')];
+    const usage = { local: calm, fazenda: busy, porao: calm };
+    const side = render(
+      <Fitted machines={machinesOf(list, usage, { focused: 'fazenda' })} running={running} />,
+    ).container;
+    const crowded = render(
+      <Fitted
+        machines={machinesOf([...list, remote('nuvem', 'Nuvem')], usage, { focused: 'fazenda' })}
+        running={running}
+      />,
+    ).container;
+    fireEvent.click(within(side).getByRole('button', { name: 'Usage of notebook' }));
+    fireEvent.click(within(side).getByRole('button', { name: 'Usage of Porão' }));
+    const outOfFocus = within(side).queryByText('Neste projeto');
+    fireEvent.click(within(crowded).getByRole('button', { name: 'Other machines' }));
+    const others = within(crowded).queryByText('Neste projeto');
+    fireEvent.click(within(side).getByRole('button', { name: 'Usage of Fazenda' }));
+    fireEvent.click(within(crowded).getByRole('button', { name: 'Usage of Fazenda' }));
+    expect([outOfFocus, others]).toStrictEqual([null, null]);
+    expect(
+      within(side)
+        .getByRole('button', { name: 'Usage of Fazenda' })
+        .parentElement?.contains(within(side).getByText('Neste projeto')),
+    ).toBe(true);
+    expect(within(crowded).getAllByText('Neste projeto').length).toBe(1);
+  });
+
+  test('[MACHIN-BUS-U12] with only the local machine, what goes on in the project goes in the details of its frame', () => {
+    mainAnswering();
+    const { container } = render(
+      <Fitted machines={machinesOf([local], { local: calm })} running={<p>Neste projeto</p>} />,
+    );
+    const view = within(container);
+    expect(view.queryByText('Neste projeto')).toBe(null);
+    fireEvent.click(view.getByRole('button', { name: 'Machine usage' }));
+    expect(view.getByText('Neste projeto').tagName).toBe('P');
+  });
+
+  test('[MACHIN-BUS-U13] with only the local machine and no usage reading of it, the frame stays when something goes on in the project, with a dash in place of the usage, and its details reach it; with nothing going on, nothing shows', async () => {
+    mainAnswering();
+    const reached = render(
+      <Fitted machines={machinesOf([local], { local: null })} running={<p>Neste projeto</p>} />,
+    ).container;
+    const empty = render(<Fitted machines={machinesOf([local], { local: null })} />).container;
+    await act(() => Promise.resolve());
+    const shown = buttonsOf(reached);
+    fireEvent.click(within(reached).getByRole('button', { name: 'Machine usage' }));
+    expect(empty.innerHTML).toBe('');
+    expect(shown).toStrictEqual(['Machine usage|CPU–RAM–']);
+    expect(within(reached).getByText('Neste projeto').tagName).toBe('P');
+    expect(within(reached).getByText('No usage reading now.').tagName).toBe('P');
   });
 });

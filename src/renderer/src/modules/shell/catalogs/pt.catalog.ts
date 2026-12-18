@@ -26,8 +26,6 @@ export const ptCatalog: Wording = {
   volumes: { private: 'Pasta privada', containers: 'Contêineres' },
   accounts: 'Contas',
   gigabytes: (used, total) => `${used}/${total} GB`,
-  limits: 'Limites da máquina',
-  limitsSummed: 'somando todos os projetos',
   limitKinds: {
     tests: 'Execuções de testes',
     sandboxes: 'Sandboxes no ar',
@@ -41,5 +39,4 @@ export const ptCatalog: Wording = {
   inUseLimitUnknown: (running) => `${String(running)} de – em uso`,
   unread: '–',
   queuedCount: (queued) => `${String(queued)} na fila`,
-  limitsSpoken: (commands) => `Limites da máquina: comandos ${commands}`,
 };

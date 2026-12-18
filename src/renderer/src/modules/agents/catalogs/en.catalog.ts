@@ -6,6 +6,8 @@ export interface Wording {
   readonly galleryOf: (name: string) => string;
   /** O botão dos testes no cabeçalho de um projeto. */
   readonly testsOf: (name: string) => string;
+  /** O título do que anda no projeto escolhido, nos detalhes da máquina em foco. */
+  readonly inThisProject: string;
   readonly noAgentsYet: string;
   readonly noRoomsYet: string;
   readonly mcp: string;
@@ -86,6 +88,7 @@ export const enCatalog: Wording = {
   gallery: 'Agents and rooms',
   galleryOf: (name) => `Agents and rooms of ${name}`,
   testsOf: (name) => `Tests of ${name}`,
+  inThisProject: 'In this project',
   noAgentsYet: 'No agents yet.',
   noRoomsYet: 'No rooms yet.',
   mcp: 'MCP servers',

@@ -1,5 +1,6 @@
 import type { z } from 'zod';
 import { codeHostContract, codeHostEvents } from '../../../../shared/contracts/code-host.contract';
+import { commandsContract, commandsEvents } from '../../../../shared/contracts/commands.contract';
 import {
   connectionsContract,
   connectionsEvents,
@@ -33,7 +34,7 @@ export interface Asked {
   readonly cause: string;
 }
 
-/** Os limites e as contas de uma máquina, os que já foram lidos. */
+/** Os limites (com a ocupação) e as contas de uma máquina, os que já foram lidos. */
 export interface Details {
   readonly jobs?: MachineJobs;
   readonly accounts?: MachineAccount[];
@@ -68,6 +69,7 @@ interface Known {
   readonly limits: Part<MachineLimits>;
   readonly tests: Part<MachineOccupancy>;
   readonly sandboxes: Part<MachineOccupancy>;
+  readonly commands: Part<MachineOccupancy>;
   readonly connections: Part<readonly Connection[]>;
   readonly hosted: Part<Hosted>;
   /** O login de cada conta de provedor, pelo id. */
@@ -75,12 +77,12 @@ interface Known {
 }
 
 /** O que se relê: cada parte lida de uma operação (ou duas, na hospedagem), sem os logins. */
-type Reread = 'limits' | 'tests' | 'sandboxes' | 'connections' | 'hosted';
+type Reread = 'limits' | 'tests' | 'sandboxes' | 'commands' | 'connections' | 'hosted';
 
 /** As contas: as de provedor (e depois o login de cada uma) e as da hospedagem do código. */
 const ACCOUNTS: readonly Reread[] = ['connections', 'hosted'];
 
-const EVERYTHING: readonly Reread[] = ['limits', 'tests', 'sandboxes', ...ACCOUNTS];
+const EVERYTHING: readonly Reread[] = ['limits', 'tests', 'sandboxes', 'commands', ...ACCOUNTS];
 
 /** A amostra do overview: relê só as partes sem leitura nem pergunta no ar. */
 const SAMPLE = 'sample';
@@ -91,6 +93,7 @@ const CAUSES: Readonly<Record<string, readonly Reread[]>> = {
   [machineEvents.changed.channel]: ['limits'],
   [testsEvents.changed.channel]: ['tests'],
   [sandboxesEvents.changed.channel]: ['sandboxes'],
+  [commandsEvents.changed.channel]: ['commands'],
   [connectionsEvents.changed.channel]: ACCOUNTS,
   [codeHostEvents.changed.channel]: ACCOUNTS,
   [SAMPLE]: EVERYTHING,
@@ -111,7 +114,14 @@ function settle<T>(slot: Part<T>, read: Result<T, AppError>): void {
 
 /** As partes de uma máquina lidas de uma operação (ou duas, na hospedagem), sem os logins. */
 function partsOf(known: Known): Part<unknown>[] {
-  return [known.limits, known.tests, known.sandboxes, known.connections, known.hosted];
+  return [
+    known.limits,
+    known.tests,
+    known.sandboxes,
+    known.commands,
+    known.connections,
+    known.hosted,
+  ];
 }
 
 /**
@@ -168,8 +178,8 @@ function jobOf(limit: number | null | undefined, occupancy: MachineOccupancy | u
 }
 
 /**
- * Os limites de testes e de sandboxes de cada máquina, com a ocupação, e as contas conectadas nela,
- * lidos da própria máquina e guardados aqui. Cada evento dela relê só a parte que mudou (a conexão
+ * Os limites de testes, de sandboxes e de comandos de cada máquina, com a ocupação, e as contas
+ * conectadas nela, lidos da própria máquina e guardados aqui. Cada evento dela relê só a parte que mudou (a conexão
  * que entra, tudo); a amostra do overview relê cada parte sem leitura (a que falhou na primeira vez
  * é perguntada de novo na amostra seguinte), e a conferência de 5 em 5 minutos pergunta de novo o
  * login de cada conta de provedor já conhecida, sem reler a lista, e esquece as máquinas que saíram
@@ -198,6 +208,9 @@ export class DetailsService {
       },
       sandboxes: () => {
         this.load(machine, known.sandboxes, sandboxesContract.occupancy);
+      },
+      commands: () => {
+        this.load(machine, known.commands, commandsContract.occupancy);
       },
       connections: () => {
         this.list(machine, known);
@@ -239,6 +252,7 @@ export class DetailsService {
       limits: part(),
       tests: part(),
       sandboxes: part(),
+      commands: part(),
       connections: part(),
       hosted: part(),
       statuses: new Map(),
@@ -354,12 +368,19 @@ export class DetailsService {
   }
 }
 
-/** Os limites com a ocupação, quando algum deles já foi lido. */
-function jobsOf({ limits, tests, sandboxes }: Known): MachineJobs | undefined {
-  if ([limits, tests, sandboxes].every((slot) => slot.value === undefined)) return undefined;
+/**
+ * Os limites com a ocupação, quando algum deles já foi lido; os comandos, só com a ocupação deles lida
+ * (um servidor mais velho, sem a operação, não os diz).
+ */
+function jobsOf({ limits, tests, sandboxes, commands }: Known): MachineJobs | undefined {
+  if ([limits, tests, sandboxes, commands].every((slot) => slot.value === undefined))
+    return undefined;
   return {
     tests: jobOf(limits.value?.tests, tests.value),
     sandboxes: jobOf(limits.value?.sandboxes, sandboxes.value),
+    ...(commands.value === undefined
+      ? {}
+      : { commands: jobOf(limits.value?.commands, commands.value) }),
   };
 }
 

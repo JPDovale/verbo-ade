@@ -1,9 +1,9 @@
+import type { MachineJob } from '../../../../../shared/schemas/remote.schema';
 import type { Language } from '../../../../../shared/schemas/settings.schema';
 import { enCatalog, type Wording as Catalog } from '../catalogs/en.catalog';
 import { ptCatalog } from '../catalogs/pt.catalog';
 import { useFormats } from '../../language/hooks/use-formats.hook';
 import { useText } from '../../language/hooks/use-text.hook';
-import type { Limit } from './use-occupancy.hook';
 
 /** Os textos da moldura do app, com o instante e a memória ainda por escrever. */
 export interface Wording extends Omit<Catalog, 'resets' | 'gigabytes'> {
@@ -15,11 +15,11 @@ export interface Wording extends Omit<Catalog, 'resets' | 'gigabytes'> {
    * O uso de um limite por extenso: quantos em uso, de quantos; sem contagem, só o limite; sem o
    * limite lido, que ele é desconhecido.
    */
-  readonly limitUsage: (limit: Limit) => string;
+  readonly limitUsage: (limit: MachineJob) => string;
 }
 
 /** O uso de um limite por extenso, com os textos do catálogo. */
-function usageOf(catalog: Catalog, { limit, occupancy }: Limit): string {
+function usageOf(catalog: Catalog, { limit, occupancy }: MachineJob): string {
   if (limit === undefined)
     return occupancy === null ? catalog.limitUnknown : catalog.inUseLimitUnknown(occupancy.running);
   if (occupancy === null) return limit === null ? catalog.unlimited : catalog.limitOnly(limit);
