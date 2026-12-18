@@ -149,10 +149,10 @@ describe('UsageService', () => {
   });
 
   test('[MCUSGS-BUS-U12] a machine with more GPUs than the usage carries keeps the 16 most used', async () => {
-    const gpu = new ScriptedMock([ok([...Array(16).fill(SMALL), RTX])]);
+    const gpu = new ScriptedMock([ok([...Array.from({ length: 16 }, () => SMALL), RTX])]);
     expect(await usageOf(new FixedMock(), new DiskRepository(), gpu).execute()).toStrictEqual({
       ok: true,
-      value: { ...IDLE, gpu: [RTX, ...Array(15).fill(SMALL)] },
+      value: { ...IDLE, gpu: [RTX, ...Array.from({ length: 15 }, () => SMALL)] },
     });
   });
 
