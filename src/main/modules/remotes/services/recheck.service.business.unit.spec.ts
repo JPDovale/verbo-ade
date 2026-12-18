@@ -2,7 +2,6 @@ import { describe, expect, test } from 'vitest';
 import { fail, ok } from '../../../../shared/kernel/result';
 import type { MachineState } from '../../../shared/providers/fleet/fleet.provider';
 import { ScriptedMock as Fleet } from '../../../shared/providers/fleet/mocks/scripted.mock';
-import { EndlessMock } from '../../../shared/providers/timer/mocks/endless.mock';
 import { DetailsService } from './details.service';
 import { RecheckService } from './recheck.service';
 
@@ -54,7 +53,7 @@ describe('RecheckService', () => {
         'porao connections:status': [SIGNED, SIGNED],
       },
     });
-    const details = new DetailsService(fleet, new EndlessMock([5_000]));
+    const details = new DetailsService(fleet);
     ['local', 'forja', 'porao'].forEach((machine) =>
       details.execute({ machine, cause: 'connections:changed' }),
     );
@@ -72,9 +71,10 @@ describe('RecheckService', () => {
 
   test('[RECHEC-BUS-U02] a fleet that does not say its machines is the error, and nothing is asked', () => {
     const fleet = new Fleet({ states: fail({ code: 'closed', message: 'A frota fechou.' }) });
-    expect(
-      new RecheckService(fleet, new DetailsService(fleet, new EndlessMock([5_000]))).execute(),
-    ).toStrictEqual({ ok: false, error: { code: 'closed', message: 'A frota fechou.' } });
+    expect(new RecheckService(fleet, new DetailsService(fleet)).execute()).toStrictEqual({
+      ok: false,
+      error: { code: 'closed', message: 'A frota fechou.' },
+    });
     expect(fleet.calls).toStrictEqual([]);
   });
 });
