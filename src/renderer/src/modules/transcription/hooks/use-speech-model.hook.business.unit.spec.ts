@@ -72,7 +72,10 @@ describe('useSpeechModel', () => {
     });
     const { result } = renderHook(() => useSpeechModel());
     await act(() => result.current.download('parakeet-tdt-0.6b-v3'));
-    expect(result.current.failed).toBe('disco cheio');
+    expect(result.current.refused).toStrictEqual({
+      model: 'parakeet-tdt-0.6b-v3',
+      message: 'disco cheio',
+    });
   });
 
   test('[USES1-BUS-U03] with the catalog, reads the models and the chosen one, and chooses another', async () => {
@@ -137,9 +140,10 @@ describe('useSpeechModel', () => {
     );
     const listed = [result.current.models, result.current.selected];
     await act(() => result.current.erase('whisper-large-v3-turbo'));
-    expect([listed, result.current.failed]).toStrictEqual([
+    expect([listed, result.current.refused, result.current.failed]).toStrictEqual([
       [undefined, undefined],
-      'Esse modelo está baixando.',
+      { model: 'whisper-large-v3-turbo', message: 'Esse modelo está baixando.' },
+      'O servidor não conhece transcription:models.',
     ]);
   });
 

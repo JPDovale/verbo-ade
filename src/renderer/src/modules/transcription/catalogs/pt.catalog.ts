@@ -13,6 +13,7 @@ export const ptCatalog: Wording = {
   useModel: 'Usar este',
   eraseModel: 'Remover o modelo',
   modelMissing: (size) => `${size} para baixar · o ditado precisa dele`,
+  modelToDownload: (size) => `${size} para baixar`,
   modelDownloading: (received, total) => `Baixando: ${received} de ${total}`,
   modelFailed: (reason) => `O download parou: ${reason}`,
   download: 'Baixar',

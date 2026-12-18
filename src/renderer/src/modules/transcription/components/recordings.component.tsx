@@ -14,7 +14,10 @@ import { useRecordings, type Recordings } from '../hooks/use-recordings.hook';
 import { useSpeechModel, type SpeechModelState } from '../hooks/use-speech-model.hook';
 import { useWording, type Wording } from '../hooks/use-wording.hook';
 
-/** O modelo em uso (a marca) ou o botão de escolhê-lo. */
+/**
+ * O modelo em uso (a marca, verde só com ele pronto: sem ele baixado, o ditado não anda, e quem
+ * manda no cartão é o que falta baixar) ou o botão de escolhê-lo.
+ */
 function ModelChoice({
   model,
   speech,
@@ -23,11 +26,12 @@ function ModelChoice({
   readonly speech: SpeechModelState;
 }): ReactElement {
   const wording = useWording();
+  const ready = model.status === 'ready';
   if (speech.selected === model.id)
     return (
       <Stack align="center" direction="row" gap="tiny">
-        <Icon name="ok" size="tiny" tone="positive" />
-        <Text inline size="small" tone="positive">
+        <Icon name="ok" size="tiny" tone={ready ? 'positive' : 'faint'} />
+        <Text inline size="small" tone={ready ? 'positive' : 'muted'}>
           {wording.modelInUse}
         </Text>
       </Stack>
@@ -66,11 +70,14 @@ function ModelAction({
   );
 }
 
-/** A linha de baixo do modelo: quanto ocupa, quanto falta baixar ou quanto já chegou. */
-function modelDetail(wording: Wording, model: SpeechModel): string {
+/**
+ * A linha de baixo do modelo: quanto ocupa, quanto já chegou ou quanto falta baixar (e, no
+ * escolhido, que o ditado precisa dele).
+ */
+function modelDetail(wording: Wording, model: SpeechModel, chosen: boolean): string {
   if (model.status === 'ready') return wording.modelAbout(model.total);
   if (model.status === 'downloading') return wording.modelDownloading(model.received, model.total);
-  return wording.modelMissing(model.total);
+  return chosen ? wording.modelMissing(model.total) : wording.modelToDownload(model.total);
 }
 
 /**
@@ -85,9 +92,10 @@ function ModelCard({
   readonly speech: SpeechModelState;
 }): ReactElement {
   const wording = useWording();
+  const refused = speech.refused?.model === model.id ? speech.refused.message : undefined;
   return (
     <ItemCard
-      detail={modelDetail(wording, model)}
+      detail={modelDetail(wording, model, speech.selected === model.id)}
       leading={<IconTile accent={model.status === 'ready'} name="transcription" />}
       title={model.name}
       trailing={
@@ -105,11 +113,19 @@ function ModelCard({
           {wording.modelFailed(model.error ?? '')}
         </Text>
       )}
+      {refused !== undefined && (
+        <Text size="small" tone="danger">
+          {refused}
+        </Text>
+      )}
     </ItemCard>
   );
 }
 
-/** Os modelos de fala, um cartão cada, e o pedido que não foi aceito (ou a lista que não veio). */
+/**
+ * Os modelos de fala, um cartão cada (o pedido de um modelo que não foi aceito fica no cartão dele),
+ * e, acima deles, por que a lista não veio.
+ */
 function ModelCards(): ReactElement {
   const speech = useSpeechModel(true);
   return (

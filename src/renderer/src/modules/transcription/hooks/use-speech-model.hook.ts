@@ -39,8 +39,10 @@ export interface SpeechModelState {
   readonly models: readonly SpeechModel[] | undefined;
   /** O modelo escolhido, pela lista (`undefined` enquanto ela não veio). */
   readonly selected: SpeechModelId | undefined;
-  /** Um pedido não foi aceito, ou a lista dos modelos não veio (o motivo). */
+  /** A lista dos modelos não veio (o motivo). */
   readonly failed: string | undefined;
+  /** O último pedido não foi aceito: de qual modelo, e o motivo (para mostrar no cartão dele). */
+  readonly refused: { readonly model: SpeechModelId; readonly message: string } | undefined;
   /** Começa a baixar o modelo; o andamento chega pelos avisos do servidor. */
   readonly download: (id: SpeechModelId) => Promise<void>;
   /** Remove os arquivos do modelo desta máquina. */
@@ -56,7 +58,7 @@ export interface SpeechModelState {
 export function useSpeechModel(catalog = false): SpeechModelState {
   const chosen = useResources([MODEL], modelOf);
   const listed = useResources(catalog ? [MODELS] : [], modelsOf);
-  const [failed, setFailed] = useState<string>();
+  const [refused, setRefused] = useState<SpeechModelState['refused']>();
   const model = chosen.values.get(MODEL) ?? undefined;
   const list = listed.values.get(MODELS);
   const models = typeof list === 'string' ? undefined : list;
@@ -73,20 +75,21 @@ export function useSpeechModel(catalog = false): SpeechModelState {
     model,
     models: models?.models,
     selected: models?.selected,
-    failed: failed ?? (typeof list === 'string' ? list : undefined),
+    failed: typeof list === 'string' ? list : undefined,
+    refused,
     download: async (id) => {
       const started = await window.verbo.transcription.download({ model: id });
-      setFailed(started.ok ? undefined : started.error.message);
+      setRefused(started.ok ? undefined : { model: id, message: started.error.message });
       if (started.ok) settle(started.value);
     },
     erase: async (id) => {
       const erased = await window.verbo.transcription.erase({ model: id });
-      setFailed(erased.ok ? undefined : erased.error.message);
+      setRefused(erased.ok ? undefined : { model: id, message: erased.error.message });
       if (erased.ok) settle(erased.value);
     },
     select: async (id) => {
       const picked = await window.verbo.transcription.select({ model: id });
-      setFailed(picked.ok ? undefined : picked.error.message);
+      setRefused(picked.ok ? undefined : { model: id, message: picked.error.message });
       if (!picked.ok) return;
       listed.put(MODELS, picked.value);
       const now = picked.value.models.find((known) => known.id === picked.value.selected);

@@ -97,7 +97,7 @@ describe('RecordingsComponent', () => {
     await waitFor(() => expect(view.getByText('Whisper large-v3-turbo').tagName).toBe('SPAN'));
     const cards = [
       view.getByText('Parakeet TDT 0.6B v3').tagName,
-      view.getByText('640 MB para baixar · o ditado precisa dele').tagName,
+      view.getByText('640 MB para baixar').tagName,
       view.getByText('989 MB · o áudio não sai desta máquina').tagName,
       view.getByText('Em uso').tagName,
     ];
@@ -151,5 +151,79 @@ describe('RecordingsComponent', () => {
     await waitFor(() =>
       expect(old.getByText('O servidor não conhece transcription:models.').tagName).toBe('P'),
     );
+  });
+
+  test('[RECO3-BUS-U04] the chosen model is green only when ready, and only it says dictation needs it', async () => {
+    document.documentElement.lang = 'pt';
+    serverAnswering({
+      'transcription:model': ok(MISSING),
+      'transcription:models': ok({
+        selected: MISSING.id,
+        models: [MISSING, { ...WHISPER, status: 'missing', received: 0 }],
+      }),
+      'transcription:list': ok({ recordings: [] }),
+    });
+    const view = within(render(<RecordingsComponent />).container);
+    await waitFor(() =>
+      expect(view.getByText('Em uso').className).toBe('min-w-0 truncate text-xs text-muted'),
+    );
+    const missing = [
+      view
+        .getByText('Em uso')
+        .parentElement?.querySelector('[data-icon="ok"]')
+        ?.getAttribute('class'),
+      view.getByText('640 MB para baixar · o ditado precisa dele').tagName,
+      view.getByText('989 MB para baixar').tagName,
+    ];
+    cleanup();
+    serverAnswering({
+      'transcription:model': ok(WHISPER),
+      'transcription:models': ok({ selected: WHISPER.id, models: [MISSING, WHISPER] }),
+      'transcription:list': ok({ recordings: [] }),
+    });
+    const ready = within(render(<RecordingsComponent />).container);
+    await waitFor(() =>
+      expect(ready.getByText('Em uso').className).toBe('min-w-0 truncate text-xs text-positive'),
+    );
+    expect([
+      missing,
+      ready
+        .getByText('Em uso')
+        .parentElement?.querySelector('[data-icon="ok"]')
+        ?.getAttribute('class'),
+    ]).toStrictEqual([
+      ['lucide lucide-check shrink-0 size-3.5 text-faint', 'SPAN', 'SPAN'],
+      'lucide lucide-check shrink-0 size-3.5 text-positive',
+    ]);
+  });
+
+  test('[RECO3-BUS-U05] a removal refused shows in the card of its model, not above the list', async () => {
+    document.documentElement.lang = 'pt';
+    serverAnswering({
+      'transcription:model': ok(WHISPER),
+      'transcription:models': ok({
+        selected: WHISPER.id,
+        models: [{ ...MISSING, status: 'ready', received: MISSING.total }, WHISPER],
+      }),
+      'transcription:list': ok({ recordings: [] }),
+      'transcription:erase': fail({ code: 'busy', message: 'Esse modelo está baixando.' }),
+    });
+    const view = within(render(<RecordingsComponent />).container);
+    await waitFor(() =>
+      expect(view.getAllByRole('button', { name: 'Remover o modelo' }).length).toBe(2),
+    );
+    await act(async () => {
+      fireEvent.click(
+        view.getAllByRole('button', { name: 'Remover o modelo' })[0] ?? document.body,
+      );
+      await Promise.resolve();
+    });
+    const card = within(
+      view.getByText('Esse modelo está baixando.').parentElement?.parentElement ?? document.body,
+    );
+    expect([
+      card.getAllByText('Parakeet TDT 0.6B v3').length,
+      card.queryAllByText('Whisper large-v3-turbo').length,
+    ]).toStrictEqual([1, 0]);
   });
 });

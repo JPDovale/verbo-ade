@@ -25,4 +25,20 @@ describe('useWording', () => {
       '640 MB para baixar · o ditado precisa dele',
     ]);
   });
+
+  test('[USEW0-BUS-U02] a model not chosen only says how much there is to download, in each language', () => {
+    document.documentElement.lang = 'en';
+    const en = renderHook(() => useWording()).result.current;
+    document.documentElement.lang = 'pt';
+    const pt = renderHook(() => useWording()).result.current;
+    expect([
+      en.modelToDownload(1_036_613_791),
+      en.modelMissing(1_036_613_791),
+      pt.modelToDownload(1_036_613_791),
+    ]).toStrictEqual([
+      '989 MB to download',
+      '989 MB to download · dictation needs it',
+      '989 MB para baixar',
+    ]);
+  });
 });
