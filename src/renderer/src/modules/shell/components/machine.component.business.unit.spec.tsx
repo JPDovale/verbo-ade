@@ -17,6 +17,27 @@ const disked: MachineUsage = {
   ],
 };
 
+/** Uma máquina com uma GPU em 37%, com 8 de 24 GB da memória dela em uso. */
+const gpued: MachineUsage = {
+  ...calm,
+  gpu: [{ name: 'NVIDIA GeForce RTX 4090', used: 37, memory: { used: 8 * GB, total: 24 * GB } }],
+};
+
+/** Uma GPU apertada (75%) com a memória quase toda tomada (90%). */
+const hot: MachineUsage = {
+  ...calm,
+  gpu: [{ name: 'NVIDIA A100', used: 75, memory: { used: 72 * GB, total: 80 * GB } }],
+};
+
+/** Duas GPUs, a mais usada primeiro (como o servidor manda). */
+const twin: MachineUsage = {
+  ...calm,
+  gpu: [
+    { name: 'NVIDIA A100', used: 91, memory: { used: 40 * GB, total: 80 * GB } },
+    { name: 'NVIDIA T4', used: 10, memory: { used: 1 * GB, total: 16 * GB } },
+  ],
+};
+
 /** Os testes, 1 de 2 com 3 na fila; os sandboxes, 2 de 2 (cheio). */
 const jobs: MachineJobs = {
   tests: { limit: 2, occupancy: { running: 1, queued: 3 } },
@@ -551,5 +572,99 @@ describe('MachineComponent', () => {
     fireEvent.click(tests);
     expect(pressed).toStrictEqual(['tests']);
     expect(view.getByRole('button', { name: 'Tests' }).textContent).toBe('Tests');
+  });
+
+  test('[SHMCHC-BUS-U26] with a GPU, the button shows it after the memory: the GPU in percent and its memory used and total, each with a bar in the colour of its state', () => {
+    document.documentElement.lang = 'en';
+    const calmView = within(render(<MachineComponent usage={gpued} />).container);
+    const button = calmView.getByRole('button', { name: 'Machine usage' });
+    expect(button.textContent).toBe(
+      'CPU100%25%RAM32.0/32.0 GB12.0/32.0 GBGPU100%37%VRAM24.0/24.0 GB8.0/24.0 GB',
+    );
+    expect(tonesOf(button)).toStrictEqual([
+      'fill-positive',
+      'fill-positive',
+      'fill-positive',
+      'fill-positive',
+    ]);
+    const hotView = within(render(<MachineComponent usage={hot} />).container);
+    expect(tonesOf(hotView.getByRole('button', { name: 'Machine usage' }))).toStrictEqual([
+      'fill-positive',
+      'fill-positive',
+      'fill-accent',
+      'fill-danger',
+    ]);
+  });
+
+  test('[SHMCHC-BUS-U27] with two GPUs, the button shows the first; opened, each one has its use with the name of the device below and its memory with used and total', () => {
+    document.documentElement.lang = 'pt';
+    const { container } = render(<MachineComponent usage={twin} />);
+    const view = within(container);
+    const button = view.getByRole('button', { name: 'Uso da máquina' });
+    expect(button.textContent).toBe(
+      'CPU100%25%RAM32,0/32,0 GB12,0/32,0 GBGPU100%91%VRAM80,0/80,0 GB40,0/80,0 GB',
+    );
+    fireEvent.click(button);
+    expect(view.getByText('NVIDIA A100').className).toBe('text-xs text-faint');
+    expect(view.getByText('NVIDIA T4').className).toBe('text-xs text-faint');
+    expect(view.getAllByText('Memória da GPU').map((node) => node.tagName)).toStrictEqual([
+      'SPAN',
+      'SPAN',
+    ]);
+    expect(view.getByText('1,0/16,0 GB').className).toBe('text-xs text-faint');
+    expect(view.getByText('6%').className).toBe(
+      'inline-block shrink-0 text-right whitespace-nowrap text-xs text-muted tabular-nums',
+    );
+    expect(container.textContent).toBe(
+      'CPU100%25%RAM32,0/32,0 GB12,0/32,0 GBGPU100%91%VRAM80,0/80,0 GB40,0/80,0 GBUso da máquinaCPU100%25%8 núcleosMemória100%38%12,0/32,0 GBGPU100%91%NVIDIA A100Memória da GPU100%50%40,0/80,0 GBGPU100%10%NVIDIA T4Memória da GPU100%6%1,0/16,0 GB',
+    );
+    document.documentElement.lang = 'en';
+  });
+
+  test('[SHMCHC-BUS-U28] the GPU stands before the disk, upright in the colour of its state, and stays when the disk leaves the button', () => {
+    document.documentElement.lang = 'en';
+    const usage = { ...disked, gpu: gpued.gpu };
+    const full = within(
+      render(<MachineComponent jobs={jobs} machine={FORJA} step="full" usage={usage} />).container,
+    ).getByRole('button');
+    expect(full.textContent).toBe(
+      'ConnectedForja de bu…CPU100%25%RAM32.0/32.0 GB12.0/32.0 GBGPU100%37%VRAM24.0/24.0 GB8.0/24.0 GBDisk100%92%99/21/299/22/2',
+    );
+    expect(
+      Array.from(full.querySelectorAll('svg[viewBox="0 0 4 100"] rect:last-child')).map((bar) => [
+        bar.getAttribute('class'),
+        bar.getAttribute('height'),
+      ]),
+    ).toStrictEqual([
+      ['fill-positive', '25'],
+      ['fill-positive', '38'],
+      ['fill-positive', '37'],
+      ['fill-positive', '33'],
+      ['fill-danger', '92'],
+    ]);
+    const diskless = within(
+      render(<MachineComponent jobs={jobs} machine={FORJA} step="diskless" usage={usage} />)
+        .container,
+    ).getByRole('button');
+    expect(diskless.textContent).toBe(
+      'ConnectedCPU100%25%RAM32.0/32.0 GB12.0/32.0 GBGPU100%37%VRAM24.0/24.0 GB8.0/24.0 GB991992',
+    );
+  });
+
+  test('[SHMCHC-BUS-U29] without a GPU, neither the button nor the details show one', () => {
+    document.documentElement.lang = 'en';
+    const view = within(render(<MachineComponent usage={disked} />).container);
+    const button = view.getByRole('button', { name: 'Machine usage' });
+    expect(within(button).queryByText('GPU')).toBe(null);
+    expect(within(button).queryByText('VRAM')).toBe(null);
+    fireEvent.click(button);
+    expect(view.queryByText('GPU')).toBe(null);
+    expect(view.queryByText('GPU memory')).toBe(null);
+  });
+
+  test('[SHMCHC-BUS-U30] a machine whose usage did not read shows the dash for the CPU and the memory only, with no GPU', () => {
+    document.documentElement.lang = 'en';
+    const view = within(render(<MachineComponent running={null} usage={null} />).container);
+    expect(view.getByRole('button', { name: 'Machine usage' }).textContent).toBe('CPU–RAM–');
   });
 });
