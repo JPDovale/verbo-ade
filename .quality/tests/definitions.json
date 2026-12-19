@@ -7726,6 +7726,15 @@
       },
       "level": "unit"
     },
+    "src/server/modules/transcription/handlers/erase.handler.ts": {
+      "code": "ERASE",
+      "categories": {
+        "business": true,
+        "validation": true,
+        "contract": true
+      },
+      "level": "unit"
+    },
     "src/server/modules/transcription/handlers/list.handler.ts": {
       "code": "LIST",
       "categories": {
@@ -7744,8 +7753,26 @@
       },
       "level": "unit"
     },
+    "src/server/modules/transcription/handlers/models.handler.ts": {
+      "code": "MODELS",
+      "categories": {
+        "business": true,
+        "validation": true,
+        "contract": true
+      },
+      "level": "unit"
+    },
     "src/server/modules/transcription/handlers/remove.handler.ts": {
       "code": "REMOVE",
+      "categories": {
+        "business": true,
+        "validation": true,
+        "contract": true
+      },
+      "level": "unit"
+    },
+    "src/server/modules/transcription/handlers/select.handler.ts": {
+      "code": "SELECT",
       "categories": {
         "business": true,
         "validation": true,
@@ -7861,6 +7888,15 @@
       },
       "level": "unit"
     },
+    "src/server/modules/transcription/services/erase.service.ts": {
+      "code": "ERAS0",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
     "src/server/modules/transcription/services/interrupt.service.ts": {
       "code": "INTERR",
       "categories": {
@@ -7897,6 +7933,15 @@
       },
       "level": "unit"
     },
+    "src/server/modules/transcription/services/models.service.ts": {
+      "code": "MODE3",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
     "src/server/modules/transcription/services/preload.service.ts": {
       "code": "PRELOA",
       "categories": {
@@ -7908,6 +7953,15 @@
     },
     "src/server/modules/transcription/services/remove.service.ts": {
       "code": "REMO0",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/server/modules/transcription/services/select.service.ts": {
+      "code": "SELE0",
       "categories": {
         "business": true,
         "validation": false,

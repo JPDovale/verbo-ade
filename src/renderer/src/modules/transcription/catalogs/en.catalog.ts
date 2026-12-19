@@ -16,9 +16,16 @@ export interface Wording {
   readonly modelTitle: string;
   /** Baixado: quanto ocupa (já escrito) e que o áudio não sai da máquina. */
   readonly modelAbout: (size: string) => string;
-  readonly modelReady: string;
-  /** Ainda por baixar: quanto (já escrito). */
+  /** O modelo que o ditado usa (a marca no cartão dele). */
+  readonly modelInUse: string;
+  /** Escolher o modelo do cartão para o ditado. */
+  readonly useModel: string;
+  /** Remover os arquivos do modelo desta máquina (o rótulo do botão, sem texto visível). */
+  readonly eraseModel: string;
+  /** O escolhido ainda por baixar: quanto (já escrito), e que o ditado precisa dele. */
   readonly modelMissing: (size: string) => string;
+  /** Um modelo não escolhido ainda por baixar: só quanto (já escrito). */
+  readonly modelToDownload: (size: string) => string;
   /** Quanto do download já chegou (já escrito). */
   readonly modelDownloading: (received: string, total: string) => string;
   readonly modelFailed: (reason: string) => string;
@@ -64,8 +71,11 @@ export const enCatalog: Wording = {
   microphoneFailed: (reason) => `The microphone did not open: ${reason}`,
   modelTitle: 'Speech model',
   modelAbout: (size) => `${size} · the audio never leaves this machine`,
-  modelReady: 'Ready',
+  modelInUse: 'In use',
+  useModel: 'Use this one',
+  eraseModel: 'Remove the model',
   modelMissing: (size) => `${size} to download · dictation needs it`,
+  modelToDownload: (size) => `${size} to download`,
   modelDownloading: (received, total) => `Downloading: ${received} of ${total}`,
   modelFailed: (reason) => `The download stopped: ${reason}`,
   download: 'Download',

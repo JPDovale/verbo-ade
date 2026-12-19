@@ -1,13 +1,24 @@
 import type { AppError } from '../../../../shared/kernel/error';
 import type { Result } from '../../../../shared/kernel/result';
 
-/** Os arquivos de um modelo de fala (um transdutor), pelo caminho absoluto de cada um. */
-export interface SpeechFiles {
-  readonly encoder: string;
-  readonly decoder: string;
-  readonly joiner: string;
-  readonly tokens: string;
-}
+/**
+ * Os arquivos de um modelo de fala, pelo caminho absoluto de cada um, conforme a família dele: um
+ * transdutor (como o Parakeet) ou um Whisper.
+ */
+export type SpeechFiles =
+  | {
+      readonly family: 'transducer';
+      readonly encoder: string;
+      readonly decoder: string;
+      readonly joiner: string;
+      readonly tokens: string;
+    }
+  | {
+      readonly family: 'whisper';
+      readonly encoder: string;
+      readonly decoder: string;
+      readonly tokens: string;
+    };
 
 /**
  * Um modelo de fala que roda nesta máquina, sem rede: ouve trechos de áudio (PCM de 16 bits, mono)
