@@ -3982,6 +3982,15 @@
       },
       "level": "unit"
     },
+    "src/renderer/src/modules/transcription/components/tuning.component.tsx": {
+      "code": "TUNING",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
     "src/renderer/src/modules/transcription/hooks/use-recorder.hook.ts": {
       "code": "USER0",
       "categories": {
@@ -4002,6 +4011,15 @@
     },
     "src/renderer/src/modules/transcription/hooks/use-speech-model.hook.ts": {
       "code": "USES1",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/renderer/src/modules/transcription/hooks/use-tuning.hook.ts": {
+      "code": "USETUN",
       "categories": {
         "business": true,
         "validation": false,
@@ -7753,6 +7771,24 @@
       },
       "level": "unit"
     },
+    "src/server/modules/transcription/handlers/tune.handler.ts": {
+      "code": "TUNE",
+      "categories": {
+        "business": true,
+        "validation": true,
+        "contract": true
+      },
+      "level": "unit"
+    },
+    "src/server/modules/transcription/handlers/tuning.handler.ts": {
+      "code": "TUNI0",
+      "categories": {
+        "business": true,
+        "validation": true,
+        "contract": true
+      },
+      "level": "unit"
+    },
     "src/server/modules/transcription/repositories/heard.repository.ts": {
       "code": "HEARD",
       "categories": {
@@ -7773,6 +7809,15 @@
     },
     "src/server/modules/transcription/repositories/recordings.repository.ts": {
       "code": "RECO4",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/server/modules/transcription/repositories/tuning.repository.ts": {
+      "code": "TUNI1",
       "categories": {
         "business": true,
         "validation": false,
@@ -7881,6 +7926,24 @@
     },
     "src/server/modules/transcription/services/transcribe.service.ts": {
       "code": "TRAN0",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/server/modules/transcription/services/tune.service.ts": {
+      "code": "TUNE0",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/server/modules/transcription/services/tuning.service.ts": {
+      "code": "TUNI2",
       "categories": {
         "business": true,
         "validation": false,

@@ -38,6 +38,21 @@ export interface Wording {
   readonly copy: string;
   readonly copied: string;
   readonly remove: string;
+  /** Os ajustes do ditado: o tamanho do pedaço, as threads da CPU e a supressão de ruído. */
+  readonly dictation: {
+    readonly title: string;
+    readonly chunk: string;
+    readonly chunkHint: string;
+    /** Um tamanho de pedaço em segundos (já escrito). */
+    readonly seconds: (amount: string) => string;
+    readonly threads: string;
+    /** Até quantas threads: os núcleos do servidor (já escrito). */
+    readonly threadsHint: (cores: string) => string;
+    /** A escolha que é o padrão desta máquina (já escrita). */
+    readonly standard: (choice: string) => string;
+    readonly noiseSuppression: string;
+    readonly noiseSuppressionHint: string;
+  };
 }
 
 export const enCatalog: Wording = {
@@ -73,4 +88,15 @@ export const enCatalog: Wording = {
   copy: 'Copy the text',
   copied: 'Copied',
   remove: 'Delete the recording',
+  dictation: {
+    title: 'Dictation',
+    chunk: 'Audio chunk',
+    chunkHint: 'Shorter: the live text shows up sooner, more work for the server.',
+    seconds: (amount) => `${amount} s`,
+    threads: 'CPU threads',
+    threadsHint: (cores) => `More threads hear faster; up to ${cores}, the cores of the server.`,
+    standard: (choice) => `${choice} (default)`,
+    noiseSuppression: 'Noise suppression',
+    noiseSuppressionHint: 'The microphone takes out the background noise before sending the audio.',
+  },
 };

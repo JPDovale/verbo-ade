@@ -78,8 +78,13 @@ export class SherpaOnnxAdapter extends SpeechProvider {
   /** Quantas transcrições estão em andamento ou na fila (com alguma, o modelo não sai). */
   private pending = 0;
 
+  /**
+   * `threads` diz quantas threads da CPU o modelo usa, lido a cada pedido: um número novo carrega
+   * outro reconhecedor no próximo `load` ou na próxima transcrição (as que já ouvem terminam com o
+   * de antes, que sai da memória com elas).
+   */
   constructor(
-    private readonly threads: number,
+    private readonly threads: () => number,
     private readonly native: () => unknown,
   ) {
     super();
@@ -149,9 +154,13 @@ export class SherpaOnnxAdapter extends SpeechProvider {
     this.idle.unref();
   }
 
-  /** O reconhecedor do modelo, carregado uma vez (dois pedidos ao mesmo tempo esperam o mesmo). */
+  /**
+   * O reconhecedor do modelo com as threads de agora, carregado uma vez (dois pedidos ao mesmo tempo
+   * esperam o mesmo); com outro número de threads, um novo toma o lugar do de antes.
+   */
   private recognizer(files: SpeechFiles, rate: number): Promise<Recognizer> {
-    const key = Object.values(files).join('\n');
+    const threads = this.threads();
+    const key = [...Object.values(files), String(threads)].join('\n');
     if (this.loaded?.key === key) return this.loaded.recognizer;
     const sherpa = this.native();
     if (!isSherpa(sherpa)) return Promise.reject(new Error('o sherpa-onnx não carregou.'));
@@ -160,7 +169,7 @@ export class SherpaOnnxAdapter extends SpeechProvider {
       modelConfig: {
         transducer: { encoder: files.encoder, decoder: files.decoder, joiner: files.joiner },
         tokens: files.tokens,
-        numThreads: this.threads,
+        numThreads: threads,
         provider: 'cpu',
         debug: 0,
         modelType: 'nemo_transducer',

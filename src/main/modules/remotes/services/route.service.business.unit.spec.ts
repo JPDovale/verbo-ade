@@ -15,6 +15,8 @@ const LOCAL = [
   'transcription:audio',
   'transcription:remove',
   'transcription:cancel',
+  'transcription:tuning',
+  'transcription:tune',
   'settings:appearance',
   'settings:theme',
   'settings:font',

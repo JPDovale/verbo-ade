@@ -43,18 +43,28 @@ class Stream {
   }
 }
 
+/** O que o adapter pede ao carregar um modelo: só o que a spec confere. */
+interface Config {
+  readonly modelConfig: { readonly numThreads: number };
+}
+
 /**
- * O addon do sherpa-onnx de mentira: anota cada modelo carregado e cada decodificação (o começo e o
- * fim, pelo tamanho do trecho), e segura cada decodificação até `finish`. O texto de um trecho é o
- * tamanho dele.
+ * O addon do sherpa-onnx de mentira: anota cada modelo carregado (e com quantas threads) e cada
+ * decodificação (o começo e o fim, pelo tamanho do trecho, e as threads do reconhecedor que a fez), e
+ * segura cada decodificação até `finish`. O texto de um trecho é o tamanho dele.
  */
 function sherpa() {
   const log: string[] = [];
+  const threads: number[] = [];
+  const decoded: number[] = [];
   const held: (() => void)[] = [];
   class OfflineRecognizer {
-    static createAsync(): Promise<OfflineRecognizer> {
+    constructor(private readonly config: Config) {}
+
+    static createAsync(config: Config): Promise<OfflineRecognizer> {
       log.push('load');
-      return Promise.resolve(new OfflineRecognizer());
+      threads.push(config.modelConfig.numThreads);
+      return Promise.resolve(new OfflineRecognizer(config));
     }
 
     createStream(): Stream {
@@ -63,6 +73,7 @@ function sherpa() {
 
     decodeAsync(stream: Stream): Promise<{ readonly text: string }> {
       log.push(`start ${String(stream.size)}`);
+      decoded.push(this.config.modelConfig.numThreads);
       return new Promise((resolve) => {
         held.push(() => {
           log.push(`end ${String(stream.size)}`);
@@ -74,6 +85,8 @@ function sherpa() {
   return {
     native: () => ({ OfflineRecognizer }),
     log,
+    threads,
+    decoded,
     finish: () => held.shift()?.(),
   };
 }
@@ -84,7 +97,7 @@ const MINUTE = 60_000;
 describe('SherpaOnnxAdapter', () => {
   test('[SHERPA-BUS-U01] says which file of the model is missing, without loading anything', async () => {
     expect(
-      await new SherpaOnnxAdapter(1, sherpa().native).transcribe(MISSING, [], 16_000),
+      await new SherpaOnnxAdapter(() => 1, sherpa().native).transcribe(MISSING, [], 16_000),
     ).toStrictEqual(
       fail({
         code: 'model-missing',
@@ -96,7 +109,7 @@ describe('SherpaOnnxAdapter', () => {
   test('[SHERPA-BUS-U02] loading with a missing file of the model says which, without loading anything', async () => {
     const fake = sherpa();
     expect([
-      await new SherpaOnnxAdapter(1, fake.native).load(MISSING, 16_000),
+      await new SherpaOnnxAdapter(() => 1, fake.native).load(MISSING, 16_000),
       fake.log,
     ]).toStrictEqual([
       fail({
@@ -111,7 +124,7 @@ describe('SherpaOnnxAdapter', () => {
     vi.useFakeTimers();
     const fake = sherpa();
     const files = model();
-    const adapter = new SherpaOnnxAdapter(1, fake.native);
+    const adapter = new SherpaOnnxAdapter(() => 1, fake.native);
     const rest = adapter.transcribe(files, [new Int16Array(3)], 16_000);
     const background = adapter.transcribe(files, [new Int16Array(5)], 16_000);
     await vi.advanceTimersByTimeAsync(0);
@@ -131,7 +144,7 @@ describe('SherpaOnnxAdapter', () => {
     vi.useFakeTimers();
     const fake = sherpa();
     const files = model();
-    const adapter = new SherpaOnnxAdapter(1, fake.native);
+    const adapter = new SherpaOnnxAdapter(() => 1, fake.native);
     const long = adapter.transcribe(files, [new Int16Array(3)], 16_000);
     await vi.advanceTimersByTimeAsync(4 * MINUTE);
     const during = vi.getTimerCount();
@@ -152,7 +165,7 @@ describe('SherpaOnnxAdapter', () => {
     vi.useFakeTimers();
     const fake = sherpa();
     const files = model();
-    const adapter = new SherpaOnnxAdapter(1, fake.native);
+    const adapter = new SherpaOnnxAdapter(() => 1, fake.native);
     const first = await adapter.load(files, 16_000);
     await vi.advanceTimersByTimeAsync(2 * MINUTE);
     await adapter.load(files, 16_000);
@@ -166,6 +179,58 @@ describe('SherpaOnnxAdapter', () => {
       [1, ['load']],
       0,
       ['load', 'load'],
+    ]);
+  });
+
+  test('[SHERPA-BUS-U06] the recognizer uses the threads read, and the same number keeps it loaded', async () => {
+    const fake = sherpa();
+    const files = model();
+    const adapter = new SherpaOnnxAdapter(() => 6, fake.native);
+    expect([
+      await adapter.load(files, 16_000),
+      await adapter.load(files, 16_000),
+      fake.log,
+      fake.threads,
+    ]).toStrictEqual([ok(files), ok(files), ['load'], [6]]);
+  });
+
+  test('[SHERPA-BUS-U07] another number of threads loads a new recognizer at the next load', async () => {
+    const fake = sherpa();
+    const files = model();
+    const chosen = { threads: 2 };
+    const adapter = new SherpaOnnxAdapter(() => chosen.threads, fake.native);
+    await adapter.load(files, 16_000);
+    chosen.threads = 5;
+    expect([await adapter.load(files, 16_000), fake.log, fake.threads]).toStrictEqual([
+      ok(files),
+      ['load', 'load'],
+      [2, 5],
+    ]);
+  });
+
+  test('[SHERPA-BUS-U08] a transcription under way ends with the recognizer it started with, and the next one uses the new threads', async () => {
+    vi.useFakeTimers();
+    const fake = sherpa();
+    const files = model();
+    const chosen = { threads: 2 };
+    const adapter = new SherpaOnnxAdapter(() => chosen.threads, fake.native);
+    const first = adapter.transcribe(files, [new Int16Array(3), new Int16Array(5)], 16_000);
+    await vi.advanceTimersByTimeAsync(0);
+    chosen.threads = 4;
+    const loaded = await adapter.load(files, 16_000);
+    fake.finish();
+    await vi.advanceTimersByTimeAsync(0);
+    fake.finish();
+    const heard = await first;
+    const next = adapter.transcribe(files, [new Int16Array(7)], 16_000);
+    await vi.advanceTimersByTimeAsync(0);
+    fake.finish();
+    expect([heard, loaded, await next, fake.threads, fake.decoded]).toStrictEqual([
+      ok('t3 t5'),
+      ok(files),
+      ok('t7'),
+      [2, 4],
+      [2, 2, 4],
     ]);
   });
 });
