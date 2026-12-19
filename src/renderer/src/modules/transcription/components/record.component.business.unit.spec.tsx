@@ -8,6 +8,7 @@ import { RecordComponent } from './record.component';
 afterEach(cleanup);
 
 const MODEL = {
+  id: 'parakeet-tdt-0.6b-v3',
   name: 'Parakeet TDT 0.6B v3',
   status: 'missing',
   received: 0,
@@ -166,7 +167,12 @@ describe('RecordComponent', () => {
     });
     expect(recording).toStrictEqual(['', 'true', 'svg', 'finishRecording']);
     expect([calls, container.textContent]).toStrictEqual([
-      ['transcription:model', 'transcription:start', 'transcription:transcribe'],
+      [
+        'transcription:model',
+        'transcription:tuning',
+        'transcription:start',
+        'transcription:transcribe',
+      ],
       'Transcrevendo…',
     ]);
   });
@@ -225,7 +231,12 @@ describe('RecordComponent', () => {
       view.getByRole('button', { name: 'Ditar (grava e transcreve nesta máquina)' }).tagName,
     ]).toStrictEqual([
       ['start', 'cancel'],
-      ['transcription:model', 'transcription:start', 'transcription:cancel'],
+      [
+        'transcription:model',
+        'transcription:tuning',
+        'transcription:start',
+        'transcription:cancel',
+      ],
       'BUTTON',
     ]);
   });

@@ -1,4 +1,7 @@
-/** Os textos da moldura do app (o uso das contas e da máquina e a atualização, na barra de título). */
+/**
+ * Os textos da moldura do app (o uso das contas e da máquina, na barra de status; a atualização, na
+ * barra de título).
+ */
 export interface Wording {
   /** O nome do botão de uso de uma conta. */
   readonly usageOf: (label: string) => string;
@@ -25,6 +28,11 @@ export interface Wording {
   readonly ram: string;
   readonly memory: string;
   readonly cores: (count: number) => string;
+  /** A GPU na barra (a mais usada) e nos detalhes (cada uma, com o nome do aparelho embaixo). */
+  readonly gpu: string;
+  /** A memória da GPU na barra (curta) e nos detalhes. */
+  readonly vram: string;
+  readonly gpuMemory: string;
   /** O disco na barra (o mais cheio) e nos detalhes. */
   readonly disk: string;
   /** Cada disco nos detalhes: o da pasta privada e o dos contêineres, quando é outro. */
@@ -75,6 +83,9 @@ export const enCatalog: Wording = {
   ram: 'RAM',
   memory: 'Memory',
   cores: (count) => (count === 1 ? '1 core' : `${String(count)} cores`),
+  gpu: 'GPU',
+  vram: 'VRAM',
+  gpuMemory: 'GPU memory',
   disk: 'Disk',
   volumes: { private: 'Private folder', containers: 'Containers' },
   accounts: 'Accounts',

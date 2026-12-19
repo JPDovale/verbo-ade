@@ -131,15 +131,14 @@ const unusedSdk: OpenaiSdkOptions['codex'] = () => ({
   startThread: () => ({ run: () => Promise.reject(new Error('só no teste da conta')) }),
 });
 
-/** O adapter das specs; `remote`: o servidor atende a interface de outra máquina. */
-function adapter(runner: CommandRunner, remote = false): OpenaiSdkAdapter {
+/** O adapter das specs. */
+function adapter(runner: CommandRunner): OpenaiSdkAdapter {
   return new OpenaiSdkAdapter({
     baseEnv: BASE_ENV,
     longWait: 86_400_000,
     runner,
     codex: unusedSdk,
     binary: '/bin/codex',
-    remote,
   });
 }
 
@@ -776,7 +775,7 @@ const DEVICE_EXPIRED = 'Error logging in: device auth timed out after 15 minutes
 describe('OpenaiSdkAdapter.login by device (contract)', () => {
   test('[CODEX-CTR-U21] for an interface on another machine, runs `codex login --device-auth` in the isolated environment and reads the link and the one-time code of its output; cancel kills it', async () => {
     const cli = appServer({}, undefined, DEVICE_AUTH);
-    const flow = await adapter(cli.runner, true).login(SUBSCRIPTION);
+    const flow = await adapter(cli.runner).login(SUBSCRIPTION, true);
     assert(flow.ok);
     flow.value.cancel();
     const { url, needsCode, userCode } = flow.value;
@@ -788,7 +787,7 @@ describe('OpenaiSdkAdapter.login by device (contract)', () => {
   test('[CODEX-CTR-U22] a code nobody types before the CLI gives up fails the login with the reason of the CLI', async () => {
     const exit = Promise.withResolvers<Result<CommandOutput, AppError>>();
     const cli = appServer({}, exit.promise, DEVICE_AUTH);
-    const flow = await adapter(cli.runner, true).login(SUBSCRIPTION);
+    const flow = await adapter(cli.runner).login(SUBSCRIPTION, true);
     assert(flow.ok);
     exit.resolve(ok({ code: 1, stdout: DEVICE_AUTH, stderr: `${DEVICE_EXPIRED}\n` }));
     expect(await flow.value.done).toStrictEqual(
@@ -798,7 +797,7 @@ describe('OpenaiSdkAdapter.login by device (contract)', () => {
 
   test('[CODEX-CTR-U23] an account with an API key has no device login, and nothing runs', async () => {
     const cli = appServer({}, undefined, DEVICE_AUTH);
-    expect(await adapter(cli.runner, true).login(WITH_KEY)).toStrictEqual(
+    expect(await adapter(cli.runner).login(WITH_KEY, true)).toStrictEqual(
       fail({ code: 'login-not-needed', message: 'Esta conta usa uma API key: não há login.' }),
     );
     expect(cli.started).toStrictEqual([]);
@@ -806,7 +805,7 @@ describe('OpenaiSdkAdapter.login by device (contract)', () => {
 
   test('[CODEX-CTR-U24] on this machine the login stays `codex login`, without a one-time code', async () => {
     const cli = appServer({}, undefined, 'Abra https://auth.openai.com/oauth/authorize?a=b\n');
-    const flow = await adapter(cli.runner).login(SUBSCRIPTION);
+    const flow = await adapter(cli.runner).login(SUBSCRIPTION, false);
     assert(flow.ok);
     expect(Object.keys(flow.value)).toStrictEqual(['url', 'needsCode', 'answer', 'cancel', 'done']);
     expect(cli.started).toStrictEqual([['/bin/codex', ['login'], ISOLATED]]);

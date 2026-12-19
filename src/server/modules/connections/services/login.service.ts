@@ -17,24 +17,31 @@ interface Started {
   readonly userCode?: string;
 }
 
+/** O servidor desta montagem: `headless`, sem interface nesta máquina (quem o usa é sempre outra). */
+interface ServerPort {
+  readonly headless: boolean;
+}
+
 /**
  * Começa o login por assinatura de uma conta no CLI do provedor: devolve a página de login dele (e o
- * código de uso único, quando o CLI mostra um).
+ * código de uso único, quando o CLI mostra um). Por dispositivo quando a interface que pede é de outra
+ * máquina (`remote`) ou o servidor não tem interface: o navegador dela não alcança o `localhost` daqui.
  */
 export class LoginService {
   constructor(
     private readonly accounts: AccountService,
     private readonly runtimes: RuntimeService,
     private readonly logins: LoginsRepository,
+    private readonly server: ServerPort,
   ) {}
 
-  async execute(id: string): Promise<Result<Started, AppError>> {
+  async execute(id: string, remote: boolean): Promise<Result<Started, AppError>> {
     const account = this.accounts.execute(id);
     if (!account.ok) return account;
     const { provider } = account.value.connection;
     const harness = this.runtimes.execute(provider);
     if (!harness) return fail({ code: 'unknown-harness', message: unregistered(provider) });
-    const flow = await harness.login(account.value.environment);
+    const flow = await harness.login(account.value.environment, remote || this.server.headless);
     if (!flow.ok) return flow;
     this.logins.save(id, flow.value);
     const { url, needsCode, userCode } = flow.value;

@@ -284,6 +284,27 @@ describe('RemoteComponent', () => {
     ).toBe(true);
   });
 
+  test('[REMO5-BUS-U11] a sync that failed while downloading the package still shows on the row: the failure, the reason and the button to try again, which aligns that machine', () => {
+    document.documentElement.lang = 'en';
+    const { remotes, done } = remotesOf();
+    const { container } = render(
+      <RemoteComponent
+        machine={synced('failed', { reason: 'download-failed' })}
+        remotes={remotes}
+      />,
+    );
+    const view = within(container);
+    expect(view.getByText('The server there did not move to version 0.1.0.').className).toBe(
+      'text-xs text-danger',
+    );
+    expect(view.getByText('The download of the package failed.').className).toBe(
+      'text-xs text-faint',
+    );
+    expect(buttonsOf(container)).toStrictEqual(['Reconnect', 'Remove Fazenda', 'Try again']);
+    fireEvent.click(view.getByRole('button', { name: 'Try again' }));
+    expect(done).toStrictEqual(['align fazenda']);
+  });
+
   test('[REMO5-BUS-U10] a server that only changes by hand (manual, or unavailable with the reason) shows the warning of versions with the commands; one that syncs does not', () => {
     document.documentElement.lang = 'en';
     const warning =

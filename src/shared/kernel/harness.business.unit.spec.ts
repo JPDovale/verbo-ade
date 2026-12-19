@@ -57,6 +57,7 @@ describe('harness', () => {
   test('[HRNSCH-BUS-U04] tells how free a runtime runs, and translates it to the other harness with the same freedom', () => {
     expect(autonomyOf(CLAUDE, claude)).toBe('edits');
     expect(autonomyOf(CODEX, codex)).toBe('full');
+    expect(autonomyOf(CODEX, { ...codex, sandbox: 'workspace-write' })).toBe('auto');
     expect(
       translate(CLAUDE, {
         model: 'claude-haiku-5-5',

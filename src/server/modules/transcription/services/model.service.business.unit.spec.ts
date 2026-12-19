@@ -29,10 +29,26 @@ describe('ModelService', () => {
     const w = world();
     expect(new ModelService(w.model).execute()).toStrictEqual(
       ok({
+        id: 'parakeet-tdt-0.6b-v3',
         name: 'Parakeet TDT 0.6B v3',
         status: 'missing',
         received: 0,
         total: 670576784,
+        error: null,
+      }),
+    );
+  });
+
+  test('[MODE2-BUS-U02] says how the chosen model is', () => {
+    const w = world();
+    w.model.select('whisper-large-v3-turbo');
+    expect(new ModelService(w.model).execute()).toStrictEqual(
+      ok({
+        id: 'whisper-large-v3-turbo',
+        name: 'Whisper large-v3-turbo',
+        status: 'missing',
+        received: 0,
+        total: 1036613791,
         error: null,
       }),
     );

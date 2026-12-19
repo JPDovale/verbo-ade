@@ -247,6 +247,20 @@ function opened() {
   return { container, view: within(container) };
 }
 
+/** A Fazenda em foco, com o trabalho dela na tela. */
+async function onFarm() {
+  const main = fleetOf([HERE, FARM]);
+  const { container, view } = opened();
+  fireEvent.click(await view.findByTitle('API'));
+  await view.findByText('Chat de lá');
+  return { main, container, view };
+}
+
+/** O que foi pedido ao processo principal pelo canal dado, na ordem. */
+function askedOn(calls: readonly Call[], channel: string): unknown[] {
+  return calls.filter((call) => call.channel === channel).map((call) => call.input);
+}
+
 /** A ponte com as máquinas dadas, e só as chamadas anotadas. */
 function fleetAnswering(machines: readonly Readonly<Record<string, unknown>>[]): Call[] {
   return fleetOf(machines).calls;
@@ -283,6 +297,7 @@ function shapeOf(container: HTMLElement) {
 
 /** A fazenda sem responder, como o processo principal a diz. */
 const FARM_DOWN = { ...FARM, state: 'offline', error: 'ssh: timed out', usage: null } as const;
+const SYNC = { version: '0.1.0', received: null, total: null, reason: null } as const;
 
 describe('AppView', () => {
   test('[SHAPPV-BUS-U10] with a project chosen next to the brand, the activity bar gives its windows, with no metrics', async () => {
@@ -646,9 +661,7 @@ describe('AppView', () => {
     await waitFor(() => expect(windowsOf(container)).toStrictEqual(['Machines']));
     expect(view.getByText('Permission denied (publickey).').tagName).toBe('P');
     expect(view.getByRole('button', { name: 'Reconnect' }).tagName).toBe('BUTTON');
-    expect(
-      calls.filter((call) => call.channel === 'remotes:focus').map((call) => call.input),
-    ).toStrictEqual([{ machine: 'local' }]);
+    expect(askedOn(calls, 'remotes:focus')).toStrictEqual([{ machine: 'local' }]);
     expect(
       view.getAllByTitle('Personal').map((one) => one.getAttribute('aria-current')),
     ).toStrictEqual(['page', null]);
@@ -679,10 +692,7 @@ describe('AppView', () => {
   });
 
   test('[SHAPPV-BUS-U21] with the machine in focus out of reach, a notice takes the place of its windows, saying which machine, the state and what ssh said; nothing of it is read meanwhile, reconnecting asks the main process, and when it is back its work mounts again', async () => {
-    const main = fleetOf([HERE, FARM]);
-    const { container, view } = opened();
-    fireEvent.click(await view.findByTitle('API'));
-    await view.findByText('Chat de lá');
+    const { main, container, view } = await onFarm();
     const before = main.calls.length;
     main.place([HERE, FARM_DOWN]);
     expect((await view.findByText('No connection to Fazenda')).tagName).toBe('P');
@@ -695,9 +705,7 @@ describe('AppView', () => {
     );
     fireEvent.click(view.getByText('Reconnect'));
     await waitFor(() =>
-      expect(main.calls.filter((call) => call.channel === 'remotes:reconnect')).toStrictEqual([
-        { channel: 'remotes:reconnect', input: { machine: 'fazenda' } },
-      ]),
+      expect(askedOn(main.calls, 'remotes:reconnect')).toStrictEqual([{ machine: 'fazenda' }]),
     );
     const read = main.calls.slice(before).map((call) => call.channel);
     expect(read.includes('projects:list')).toBe(false);
@@ -709,10 +717,7 @@ describe('AppView', () => {
   });
 
   test('[SHAPPV-BUS-U22] from the notice, going back lands on this machine, and the shortcut lands on it with the machines open in Settings, where the one out of reach shows what to do', async () => {
-    const main = fleetOf([HERE, FARM]);
-    const { container, view } = opened();
-    fireEvent.click(await view.findByTitle('API'));
-    await view.findByText('Chat de lá');
+    const { main, container, view } = await onFarm();
     main.place([HERE, FARM_DOWN]);
     fireEvent.click(await view.findByText('Back to this machine'));
     await view.findByText('Chat daqui');
@@ -735,9 +740,7 @@ describe('AppView', () => {
       'true',
     );
     expect(localStorage.getItem('verbo-ade.machine')).toBe('local');
-    expect(
-      main.calls.filter((call) => call.channel === 'remotes:focus').map((call) => call.input),
-    ).toStrictEqual([
+    expect(askedOn(main.calls, 'remotes:focus')).toStrictEqual([
       { machine: 'local' },
       { machine: 'fazenda' },
       { machine: 'local' },
@@ -761,9 +764,7 @@ describe('AppView', () => {
     await view.findByTitle('API');
     await act(() => Promise.resolve());
     expect(view.getByText('Chat daqui').tagName).toBe('SPAN');
-    expect(
-      main.calls.filter((call) => call.channel === 'remotes:focus').map((call) => call.input),
-    ).toStrictEqual([{ machine: 'local' }]);
+    expect(askedOn(main.calls, 'remotes:focus')).toStrictEqual([{ machine: 'local' }]);
     expect(localStorage.getItem('verbo-ade.machine')).toBe('local');
   });
 
@@ -810,16 +811,22 @@ describe('AppView', () => {
   });
 
   test('[SHAPPV-BUS-U26] with the machine in focus held by the sync of its version, a notice with the state of the sync takes the place of its windows; up to date, its work mounts again', async () => {
-    const main = fleetOf([HERE, FARM]);
-    const { view } = opened();
-    fireEvent.click(await view.findByTitle('API'));
-    await view.findByText('Chat de lá');
-    const sync = { version: '0.1.0', received: null, total: null, reason: null };
-    main.place([HERE, { ...FARM, sync: { ...sync, state: 'downloading' } }]);
+    const { main, view } = await onFarm();
+    main.place([HERE, { ...FARM, sync: { ...SYNC, state: 'downloading' } }]);
     expect((await view.findByText('Fazenda is not on the version of this app')).tagName).toBe('P');
     expect(view.queryByText('Chat de lá')).toBe(null);
-    main.place([HERE, { ...FARM, sync: { ...sync, state: 'current' } }]);
+    main.place([HERE, { ...FARM, sync: { ...SYNC, state: 'current' } }]);
     await view.findByText('Chat de lá');
+    expect(view.queryByText('Fazenda is not on the version of this app')).toBe(null);
+  });
+
+  test('[SHAPPV-BUS-U27] with the sync of the machine in focus failed because its install did not finish, the notice takes the place of its windows; failed while downloading the package, its work stays on the screen', async () => {
+    const { main, view } = await onFarm();
+    main.place([HERE, { ...FARM, sync: { ...SYNC, state: 'failed', reason: 'install-failed' } }]);
+    expect((await view.findByText('Fazenda is not on the version of this app')).tagName).toBe('P');
+    expect(view.queryByText('Chat de lá')).toBe(null);
+    main.place([HERE, { ...FARM, sync: { ...SYNC, state: 'failed', reason: 'download-failed' } }]);
+    expect((await view.findByText('Chat de lá')).tagName).toBe('SPAN');
     expect(view.queryByText('Fazenda is not on the version of this app')).toBe(null);
   });
 });

@@ -148,7 +148,6 @@ const CODEX_LIKE: HarnessDescriptor = {
     {
       level: 'edits',
       settings: { approvalPolicy: 'on-request', sandbox: 'workspace-write' },
-      match: {},
     },
     { level: 'auto', settings: { approvalPolicy: 'never', sandbox: 'workspace-write' } },
   ],
@@ -201,6 +200,7 @@ export class ScriptedMock extends HarnessProvider {
   readonly calls: {
     readonly method: 'status' | 'login' | 'ask' | 'converse' | 'usage' | 'tools';
     readonly account: AccountEnvironment;
+    readonly remote?: boolean;
     readonly question?: Question;
     readonly turn?: Omit<
       Turn,
@@ -252,8 +252,11 @@ export class ScriptedMock extends HarnessProvider {
     return Promise.resolve(this.script.status ?? ok({ signedIn: true, detail: 'Conectado.' }));
   }
 
-  override login(account: AccountEnvironment): Promise<Result<SignInFlow, AppError>> {
-    this.calls.push({ method: 'login', account });
+  override login(
+    account: AccountEnvironment,
+    remote: boolean,
+  ): Promise<Result<SignInFlow, AppError>> {
+    this.calls.push({ method: 'login', account, remote });
     return Promise.resolve(this.script.login ?? ok(FLOW));
   }
 

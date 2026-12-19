@@ -54,18 +54,55 @@ function failure(error: unknown): AppError {
   return { code: 'speech-failed', message: `O modelo de fala não conseguiu ouvir: ${message}` };
 }
 
+/** Os caminhos dos arquivos do modelo (sem a família). */
+function pathsOf(files: SpeechFiles): readonly string[] {
+  const { family: _family, ...paths } = files;
+  return Object.values(paths);
+}
+
 /** O arquivo do modelo que falta na pasta, se falta algum. */
 function missingOf(files: SpeechFiles): AppError | undefined {
-  const missing = Object.values(files).find((path) => !existsSync(path));
+  const missing = pathsOf(files).find((path) => !existsSync(path));
   return missing === undefined
     ? undefined
     : { code: 'model-missing', message: `Falta um arquivo do modelo: ${missing}` };
 }
 
+/** O modelo de um transdutor da NeMo (o Parakeet), que ouve 80 bandas. */
+function transducerOf(files: Extract<SpeechFiles, { family: 'transducer' }>) {
+  return {
+    featureDim: 80,
+    model: {
+      transducer: { encoder: files.encoder, decoder: files.decoder, joiner: files.joiner },
+      modelType: 'nemo_transducer',
+    },
+  };
+}
+
 /**
- * O modelo de fala pelo sherpa-onnx (o ONNX Runtime, na CPU), um transdutor da NeMo como o Parakeet.
- * O addon nativo (`native`, que a montagem carrega) só é pedido no primeiro uso, e o modelo fica na
- * memória enquanto é usado: sai 3 minutos depois do último `load` ou do fim da última transcrição,
+ * O modelo de um Whisper multilíngue: o large-v3 ouve 128 bandas (o addon as lê do próprio modelo).
+ * A língua é fixa em português, sem a detecção automática, que decide trecho a trecho e erra nas
+ * prévias curtas e nos trechos cheios de termos em inglês; o preenchimento do fim é o do addon.
+ */
+function whisperOf(files: Extract<SpeechFiles, { family: 'whisper' }>) {
+  return {
+    featureDim: 128,
+    model: {
+      whisper: {
+        encoder: files.encoder,
+        decoder: files.decoder,
+        language: 'pt',
+        task: 'transcribe',
+        tailPaddings: -1,
+      },
+    },
+  };
+}
+
+/**
+ * O modelo de fala pelo sherpa-onnx (o ONNX Runtime, na CPU): um transdutor da NeMo como o Parakeet,
+ * ou um Whisper. O addon nativo (`native`, que a montagem carrega) só é pedido no primeiro uso, e o
+ * modelo fica na memória enquanto é usado (um só: pedir outro solta o anterior): sai 3 minutos depois do último `load` ou do fim da última transcrição,
  * nunca com uma transcrição em andamento ou na fila. As transcrições correm numa fila só, uma depois
  * da outra (com um só reconhecedor e o mesmo teto de núcleos), e cada uma ouve os trechos um de cada
  * vez, fora do laço de eventos do servidor.
@@ -78,8 +115,13 @@ export class SherpaOnnxAdapter extends SpeechProvider {
   /** Quantas transcrições estão em andamento ou na fila (com alguma, o modelo não sai). */
   private pending = 0;
 
+  /**
+   * `threads` diz quantas threads da CPU o modelo usa, lido a cada pedido: um número novo carrega
+   * outro reconhecedor no próximo `load` ou na próxima transcrição (as que já ouvem terminam com o
+   * de antes, que sai da memória com elas).
+   */
   constructor(
-    private readonly threads: number,
+    private readonly threads: () => number,
     private readonly native: () => unknown,
   ) {
     super();
@@ -149,21 +191,27 @@ export class SherpaOnnxAdapter extends SpeechProvider {
     this.idle.unref();
   }
 
-  /** O reconhecedor do modelo, carregado uma vez (dois pedidos ao mesmo tempo esperam o mesmo). */
+  /**
+   * O reconhecedor do modelo com as threads de agora, carregado uma vez (dois pedidos ao mesmo tempo
+   * esperam o mesmo). Um só fica na memória: outro modelo, ou o mesmo com outro número de threads,
+   * solta o anterior antes de carregar o novo (a transcrição em andamento termina com o dela).
+   */
   private recognizer(files: SpeechFiles, rate: number): Promise<Recognizer> {
-    const key = Object.values(files).join('\n');
+    const threads = this.threads();
+    const key = [...pathsOf(files), String(threads)].join('\n');
     if (this.loaded?.key === key) return this.loaded.recognizer;
+    this.loaded = undefined;
     const sherpa = this.native();
     if (!isSherpa(sherpa)) return Promise.reject(new Error('o sherpa-onnx não carregou.'));
+    const family = files.family === 'whisper' ? whisperOf(files) : transducerOf(files);
     const recognizer = sherpa.OfflineRecognizer.createAsync({
-      featConfig: { sampleRate: rate, featureDim: 80 },
+      featConfig: { sampleRate: rate, featureDim: family.featureDim },
       modelConfig: {
-        transducer: { encoder: files.encoder, decoder: files.decoder, joiner: files.joiner },
+        ...family.model,
         tokens: files.tokens,
-        numThreads: this.threads,
+        numThreads: threads,
         provider: 'cpu',
         debug: 0,
-        modelType: 'nemo_transducer',
       },
       decodingMethod: 'greedy_search',
     });

@@ -74,4 +74,24 @@ Toda mensagem de um agente é escrita para quem vai agir sobre ela: objetiva, di
 - **Um item, uma linha.** Listas curtas em vez de parágrafos. Justificativa só para o que não passou ou fugiu do pedido.
 - **Nada despejado.** Código, diffs, logs e arquivos inteiros não vão na resposta: dê o caminho, a linha e o trecho que importa (até umas 5 linhas).
 - **Repasse por referência.** O que já está num arquivo (a spec, um log) se passa pelo caminho, nunca colado.
+- **Texto prolixo é proibido.** Cada frase diz um fato, uma mudança ou um pedido; o que não muda a decisão ou o próximo passo do leitor sai. Na dúvida, corte.
+- **Fale em mudanças e comportamento.** Diga o que passa a acontecer, o que deixa de acontecer e onde (a tela, o fluxo, o módulo), não como o código foi pensado.
+- **Claro para quem não viu o resto.** A mensagem se entende sozinha, sem as outras conversas: nada de "o item 3", "a opção da triagem", "aquele ponto", nem ids, siglas e nomes internos sem dizer em poucas palavras o que são.
 - Sem introdução, sem resumo no fim, sem cortesias.
+
+### Perguntas à pessoa
+
+Uma pergunta à pessoa só existe quando ela precisa decidir algo, e é escrita para ela decidir sem abrir outra conversa, o código ou a spec. Cada pergunta, neste formato:
+
+```
+**<a pergunta, em uma frase, sobre o comportamento a decidir>**
+Área de impacto: <a tela, o fluxo ou a parte do app afetada, nas palavras de quem usa>
+- A) <nome curto>: implementa <o que é feito>. Funcionamento: <o que acontece para quem usa com esta opção>.
+- B) <nome curto>: implementa <o que é feito>. Funcionamento: <o que acontece para quem usa com esta opção>.
+Recomendo: <A ou B>, porque <uma frase>.
+```
+
+- Cada opção diz o que será implementado e como o Verbo ADE se comporta depois dela: o que a pessoa vê, o que muda no fluxo, o que deixa de funcionar. Nunca uma opção só com o nome técnico ou o arquivo.
+- De 2 a 4 opções, uma pergunta por decisão. A recomendação é opcional: só quando há uma.
+- A pergunta cita o que precisa para ser entendida (a tela, o pedido da issue), sem remeter a texto que a pessoa não viu.
+- Uma pergunta que não cabe neste formato ainda não está pronta para a pessoa: falta entender o problema.

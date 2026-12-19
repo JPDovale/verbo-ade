@@ -2,6 +2,27 @@
 
 What changed in each version of Verbo ADE, newest first. It is the same text as the **What's new** page, in the app's Settings, and as the notes of each release on GitHub.
 
+## 0.0.10 — 2026-12-19
+
+### New
+
+- **Choose the speech model, with Whisper.** **Settings → Transcription** now offers Whisper large-v3-turbo next to Parakeet. Each model has its own card with its size and state, and its own **Download** and remove buttons. The model you pick is used for live dictation and for transcribing again, and it stays picked after a restart; if you never picked one, dictation keeps using Parakeet. Whisper always listens in Portuguese, so if you dictate in another language, keep Parakeet. A recording already under way finishes with the model it started with.
+- **Tune dictation.** A new **Dictation** section in **Settings → Transcription** sets how often the audio goes to the model (0.5 to 5 s), how many CPU threads the model uses, and whether the microphone removes noise. The changes apply from the next dictation, with no restart. The defaults are now 1 s chunks (before, 2 s), noise suppression on, and half the cores up to 8 threads (before, up to 4).
+- **GPU usage in the status bar.** On a machine with an NVIDIA GPU, its frame in the status bar shows `GPU` and `VRAM`, refreshed with the CPU and RAM. Hover over it for each GPU's name and use, and its memory. Each remote machine shows its own GPU; a machine without one looks as before.
+- **Plan usage on the left of the status bar.** The plan usage of each Claude and Codex account moves to the bottom-left corner of the status bar. Its details open above the button, from its left edge. The machine frames stay on the right.
+
+### Improvements
+
+- **Sign in to Codex on a remote machine by code.** On a remote machine running the full app, signing in to Codex now shows a link and a one-time code to enter in any browser, instead of opening a page that comes back to that machine's `localhost`. A remote whose server is still on an older version cannot sign in until it restarts on this one.
+- **A Codex chat in auto reads as auto.** A Codex chat set to auto now shows as **auto** everywhere in the app, not as **edits**. A Claude Code subagent recruited from such a chat also runs in auto.
+
+### Fixes
+
+- **A remote whose version download failed stays in use.** When the new version cannot be downloaded or checked, the remote machine keeps getting work on the version it has. **Settings → Machines** still shows the failure, with **Try again**. A failed install still holds the machine.
+- **Failing machine details are no longer asked for every 2 seconds.** After 3 failed reads in a row, the status bar stops asking a remote machine for that detail. It asks again when the connection comes back, when the detail changes, and once every 5 minutes.
+- **Triggers turn on and off against an older remote server.** The switch and **Turn off for you** work again on a remote machine whose server is from the previous version. On that machine, turning a trigger off turns it off for you on every machine.
+- **A model download that cannot write to disk ends with an error.** When the model folder refuses the write (no permission, a full disk), the download ends as failed with the system's message and **Try again**, instead of staying at "Downloading: 0 MB".
+
 ## 0.0.9 — 2026-12-18
 
 ### New

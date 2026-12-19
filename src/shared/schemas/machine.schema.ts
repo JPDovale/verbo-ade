@@ -16,17 +16,38 @@ const machineVolumeSchema = z.strictObject({
 
 export type MachineVolume = z.infer<typeof machineVolumeSchema>;
 
+/** Uma memória em bytes: a em uso e a total. */
+const memorySchema = z.strictObject({
+  used: z.number().nonnegative(),
+  total: z.number().positive(),
+});
+
+/** Quantas GPUs o uso da máquina leva, no máximo (as mais usadas). */
+export const GPU_LIMIT = 16;
+
+/** Uma GPU da máquina agora: o nome do aparelho, o uso (0 a 100) e a memória dela, em bytes. */
+const machineGpuSchema = z.strictObject({
+  name: z.string().min(1),
+  used: z.number().min(0).max(100),
+  memory: memorySchema,
+});
+
+export type MachineGpu = z.infer<typeof machineGpuSchema>;
+
 /**
  * O quanto a máquina do servidor gasta agora: a CPU de todos os núcleos (0 a 100, desde a leitura
  * anterior), quantos núcleos ela tem e a memória em uso e a total, em bytes. `disk`, a última leitura
  * dos sistemas de arquivos (de 5 em 5 minutos), o mais cheio primeiro; não vem antes da primeira
- * leitura, sem como ler, nem de um servidor mais velho.
+ * leitura, sem como ler, nem de um servidor mais velho. `gpu`, as GPUs da máquina lidas agora, a
+ * mais usada primeiro; não vem sem GPU, sem a ferramenta que a lê, numa leitura que falhou, nem de um
+ * servidor mais velho.
  */
 export const machineUsageSchema = z.strictObject({
   cpu: z.number().min(0).max(100),
   cores: z.number().int().positive(),
-  memory: z.strictObject({ used: z.number().nonnegative(), total: z.number().positive() }),
+  memory: memorySchema,
   disk: z.array(machineVolumeSchema).min(1).max(2).optional(),
+  gpu: z.array(machineGpuSchema).min(1).max(GPU_LIMIT).optional(),
 });
 
 export type MachineUsage = z.infer<typeof machineUsageSchema>;

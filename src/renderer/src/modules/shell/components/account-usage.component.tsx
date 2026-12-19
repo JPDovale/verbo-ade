@@ -56,7 +56,7 @@ function badgeOf(account: AccountUsage, all: readonly AccountUsage[]): string | 
 /**
  * O uso do plano de uma conta por inteiro: a marca (com o número, entre várias do provedor), o nome e
  * o plano, cada janela (quanto foi usado e quando recomeça) e, se não deu para ler, por quê. O mesmo
- * no painel da barra de título e na página Uso das configurações.
+ * no painel da barra de status e na página Uso das configurações.
  */
 export function AccountUsageComponent({
   account,

@@ -1,6 +1,6 @@
-import { act, cleanup, fireEvent, render, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, waitFor, within } from '@testing-library/react';
 import { describe, expect, test } from 'vitest';
-import { page } from 'vitest/browser';
+import { page, userEvent } from 'vitest/browser';
 import { verboContracts } from '../../../../../shared/bridge/verbo.bridge';
 import { hostEvents } from '../../../../../shared/contracts/host.contract';
 import { remotesContract, remotesEvents } from '../../../../../shared/contracts/remotes.contract';
@@ -130,9 +130,10 @@ interface Fleet {
  * reler): o processo principal diz as máquinas e guarda o foco; as listagens de cada máquina vêm sem
  * trocar o foco; as outras chamadas respondem o mundo da em foco. A latência é a do que está em `held`:
  * `remotes:focus` espera `held.focus`, e o mundo da máquina (os projetos, os chats e o resto),
- * `held.world`. Trocar `held` por um novo segura a próxima troca.
+ * `held.world`. Trocar `held` por um novo segura a próxima troca. O que vem em `answers` troca, em
+ * qualquer máquina, a resposta de sempre (as contas lidas, por exemplo).
  */
-function slowFleet(): Fleet {
+function slowFleet(answers: Record<string, unknown> = {}): Fleet {
   cleanup();
   localStorage.clear();
   document.documentElement.lang = 'en';
@@ -162,7 +163,7 @@ function slowFleet(): Fleet {
     (channel, input) =>
       own[channel]?.(input) ??
       state.held.world.promise.then(
-        () => ({ ...QUIET, ...ANSWERS, ...WORLDS[main.focused] })[channel],
+        () => ({ ...QUIET, ...ANSWERS, ...answers, ...WORLDS[main.focused] })[channel],
       ),
     bus.subscribe,
   );
@@ -244,9 +245,9 @@ function stageText(container: HTMLElement): string | null | undefined {
   return areasOf(container).stage?.textContent;
 }
 
-/** Abre o app na local, com tudo dela já na tela (e as abas da fazenda na faixa). */
-async function opened() {
-  const state = slowFleet();
+/** Abre o app na local (com as respostas dadas), com tudo dela já na tela e as abas da fazenda na faixa. */
+async function opened(answers: Record<string, unknown> = {}) {
+  const state = slowFleet(answers);
   const { container } = render(<AppView />);
   const view = within(container);
   await view.findByText('Chat daqui');
@@ -259,6 +260,12 @@ async function opened() {
  * sem eles com folga.
  */
 const NARROW = 480;
+
+/**
+ * Uma janela estreita com uma conta à esquerda (uns 80px dela e do respiro): os quadros das máquinas
+ * não cabem com os nomes, e cabem sem eles ao lado da conta (em `NARROW`, nem sem eles).
+ */
+const NARROW_BESIDE = 560;
 
 /** Os quadros das duas máquinas sem os nomes. */
 const NAMELESS = [
@@ -278,6 +285,133 @@ function downloading(state: Fleet, received: number): void {
   const sync = { state: 'downloading', version: '0.1.0', received, total: 1000, reason: null };
   state.machines = [HERE, { ...FARM, sync }];
   act(() => state.bus.emit(remotesEvents.changed.channel, {}));
+}
+
+/** Uma conta lida, com as duas janelas: a marca e as barras dela vão no canto esquerdo da barra de status. */
+const PLAN: Record<string, unknown> = {
+  'connections:usage': ok({
+    accounts: [
+      {
+        connection: 'codex-assinatura',
+        provider: 'codex',
+        label: 'Assinatura',
+        status: 'ok',
+        plan: 'plus',
+        windows: [
+          { kind: 'session', used: 5 },
+          { kind: 'weekly', used: 40 },
+        ],
+      },
+    ],
+  }),
+};
+
+/** Uma caixa inteira dentro da janela: nada dela passa da borda esquerda, da direita nem da de cima. */
+const INSIDE = { left: true, right: true, top: true };
+
+/** De que bordas da janela a caixa não passa (sem caixa, de nenhuma). */
+function insideOf(box: Box | undefined) {
+  return {
+    left: (box?.x ?? -1) >= 0,
+    right: (box?.x ?? 0) + (box?.width ?? Infinity) <= window.innerWidth,
+    top: (box?.y ?? -1) >= 0,
+  };
+}
+
+/**
+ * Passa o mouse sobre o botão de uma conta e, com a tela pintada, mede a caixa dele e de que bordas
+ * da janela o painel que abriu não passa; depois tira o mouse.
+ */
+async function hovered(account: HTMLElement) {
+  fireEvent.pointerEnter(account);
+  await painted();
+  const panel = insideOf(boxOf(account.nextElementSibling?.firstElementChild));
+  fireEvent.pointerLeave(account);
+  return { account: boxOf(account), panel };
+}
+
+/** A local sozinha, com o disco e os limites lidos: o quadro mais largo que ela mostra. */
+const LOADED = {
+  ...HERE,
+  usage: { ...USAGE, disk: [{ kind: 'private', used: 50 * GB, free: 50 * GB, total: 100 * GB }] },
+  jobs: {
+    tests: { limit: 2, occupancy: { running: 2, queued: 3 } },
+    sandboxes: { limit: null, occupancy: { running: 1, queued: 0 } },
+    commands: { limit: 4, occupancy: { running: 0, queued: 0 } },
+  },
+};
+
+/** Contas do Claude Code, cada uma com três janelas, pelo nome. */
+const ACCOUNTS = ['um', 'dois', 'tres', 'quatro', 'cinco'].map((name) => ({
+  connection: `conta-${name}`,
+  provider: 'claude-code',
+  label: name,
+  status: 'ok',
+  plan: 'max',
+  windows: [
+    { kind: 'session', used: 5 },
+    { kind: 'weekly', used: 40 },
+    { kind: 'opus', used: 10 },
+  ],
+}));
+
+/** Os quadros ao lado das contas: depois delas e do respiro da barra, sem tomar o ponteiro delas. */
+const BESIDE = { apart: true, pointer: true, panel: INSIDE };
+
+/** Uma caixa vazia, no canto da janela: a de um elemento que não está lá. */
+const NOWHERE: Box = { x: 0, y: 0, width: 0, height: 0 };
+
+/** Se a caixa da direita começa depois da da esquerda e do respiro da barra (8px). */
+function apartOf(left: Box | undefined, right: Box | undefined): boolean {
+  const one = left ?? NOWHERE;
+  const other = right ?? NOWHERE;
+  return other.x >= one.x + one.width + 8;
+}
+
+/** O que recebe o ponteiro na borda direita de uma caixa, à meia altura dela. */
+function atRightEdge(box: Box | undefined): Element | null {
+  const { x, y, width, height } = box ?? NOWHERE;
+  return document.elementFromPoint(x + width - 2, y + height / 2);
+}
+
+/**
+ * Abre o app com as primeiras contas lidas (até a do nome dado, a última, que ele espera aparecer) e
+ * passa a ter só a local, com o disco e os limites.
+ */
+async function loaded(count: number, last: string) {
+  const answers = { 'connections:usage': ok({ accounts: ACCOUNTS.slice(0, count) }) };
+  const { state, container, view } = await opened(answers);
+  state.machines = [LOADED];
+  act(() => state.bus.emit(remotesEvents.changed.channel, {}));
+  const account = await view.findByRole('button', { name: `Usage of ${last}` });
+  return { container, view, account };
+}
+
+/** Espera o quadro da local chegar ao passo sem o disco, com a tela pintada. */
+async function diskless(view: ReturnType<typeof within>): Promise<void> {
+  await waitFor(() =>
+    expect(view.getByRole('button', { name: 'Machine usage' }).textContent?.includes('Disk')).toBe(
+      false,
+    ),
+  );
+  await painted();
+}
+
+/**
+ * Abre o app numa janela da largura dada, com as primeiras contas lidas (até a do nome dado, a
+ * última) e só a local, com o disco e os limites; espera o quadro dela chegar ao passo sem o disco e
+ * diz: se o conteúdo dele começa depois das contas e do respiro da barra (8px), se a borda direita da
+ * última conta recebe o ponteiro dela e de que bordas da janela o painel dela não passa.
+ */
+async function besideAccounts(width: number, count: number, last: string) {
+  await page.viewport(width, 800);
+  const { container, view, account } = await loaded(count, last);
+  await diskless(view);
+  const { status } = areasOf(container);
+  const apart = apartOf(boxOf(status?.children[0]), boxOf(status?.children[2]?.firstElementChild));
+  const pointer = account.contains(atRightEdge(boxOf(account)));
+  const { panel } = await hovered(account);
+  return { apart, pointer, panel };
 }
 
 /** Uma troca com a máquina de destino lenta, medindo cada fase: pedida, confirmada sem os dados, com eles. */
@@ -375,10 +509,10 @@ describe('AppView in a real browser', () => {
         (part) => `${part.tagName}:${part.getAttribute('aria-hidden')}:${part.textContent}`,
       ),
     ).toStrictEqual([
+      'SPAN:true:',
       'DIV:true:',
       'SPAN:true:',
       'DIV:null:ConnectednotebookCPU100%40%RAM8.0/8.0 GB2.0/8.0 GBConnectedFazendaCPU100%40%RAM8.0/8.0 GB2.0/8.0 GB',
-      'SPAN:true:',
     ]);
     expect(await boxesOf(container)).toStrictEqual(boxes);
     held.focus.resolve();
@@ -494,5 +628,56 @@ describe('AppView in a real browser', () => {
       NAMELESS,
       NAMELESS,
     ]);
+  });
+
+  test('[SHAPPV-BRW-U10] with an account read, the pointer over it opens its details whole inside the window, narrow or wide; in the narrow one the account keeps its box and the frames of the machines go without the names, past the account and the gap of the bar', async () => {
+    await page.viewport(NARROW_BESIDE, 800);
+    const { container, view } = await opened(PLAN);
+    const account = await view.findByRole('button', { name: 'Usage of Assinatura' });
+    await painted();
+    const narrow = await hovered(account);
+    const frames = framesOf(view);
+    const { status } = areasOf(container);
+    const apart = apartOf(
+      boxOf(status?.children[0]),
+      boxOf(status?.children[2]?.firstElementChild),
+    );
+    await page.viewport(1280, 800);
+    await painted();
+    const wide = await hovered(account);
+    expect(narrow.panel).toStrictEqual(INSIDE);
+    expect(wide.panel).toStrictEqual(INSIDE);
+    expect(narrow.account).toStrictEqual(wide.account);
+    expect(frames).toStrictEqual(NAMELESS);
+    expect(apart).toBe(true);
+  });
+
+  test('[SHAPPV-BRW-U11] with several accounts and only this machine, with its disk and limits, the frame shrinks past the steps that keep its width and stays beside the accounts: in 560 with three and in 720 (the least width of the app) with five, it starts past them and the gap of the bar, and the last account takes the pointer and opens its details whole', async () => {
+    const three = await besideAccounts(560, 3, 'tres');
+    const five = await besideAccounts(720, 5, 'cinco');
+    await page.viewport(1280, 800);
+    expect(three).toStrictEqual(BESIDE);
+    expect(five).toStrictEqual(BESIDE);
+  });
+
+  test('[SHAPPV-BRW-U12] the details of the machine, opened from the keyboard, stay open and keep the focus while the window narrows past a step (the frame goes without the disk): the frame is not mounted again', async () => {
+    await page.viewport(1280, 800);
+    const { view } = await loaded(3, 'tres');
+    const button = await view.findByRole('button', { name: 'Machine usage' });
+    await painted();
+    const wide = button.textContent?.includes('Disk');
+    button.focus();
+    await userEvent.keyboard('{Enter}');
+    const pressed = button.getAttribute('aria-expanded');
+    await page.viewport(560, 800);
+    await diskless(view);
+    const after = view.getByRole('button', { name: 'Machine usage' });
+    const expanded = after.getAttribute('aria-expanded');
+    const focused = document.activeElement;
+    await page.viewport(1280, 800);
+    expect([wide, pressed]).toStrictEqual([true, 'true']);
+    expect(after).toBe(button);
+    expect(expanded).toBe('true');
+    expect(focused).toBe(button);
   });
 });

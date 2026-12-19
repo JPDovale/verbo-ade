@@ -413,6 +413,7 @@ describe('ComposerComponent', () => {
     ]).toStrictEqual(['Bom olá dia', 'Bom dia', false, 'Bom dia']);
     expect(calls).toStrictEqual([
       'transcription:model',
+      'transcription:tuning',
       'transcription:start',
       'transcription:cancel',
     ]);
@@ -456,7 +457,13 @@ describe('ComposerComponent', () => {
       'Bom dia',
       false,
       'BUTTON',
-      ['transcription:model', 'transcription:start', 'transcription:model', 'transcription:cancel'],
+      [
+        'transcription:model',
+        'transcription:tuning',
+        'transcription:start',
+        'transcription:model',
+        'transcription:cancel',
+      ],
     ]);
   });
 

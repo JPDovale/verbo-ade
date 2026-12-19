@@ -1,5 +1,5 @@
 import type { ReactElement, ReactNode } from 'react';
-import { SYNC_BLOCKING } from '../../../../../shared/schemas/remote.schema';
+import { syncBlocks } from '../../../../../shared/schemas/remote.schema';
 import { Window } from '../../../design-system/patterns/window.pattern';
 import { Button } from '../../../design-system/primitives/button.primitive';
 import { Dot } from '../../../design-system/primitives/dot.primitive';
@@ -53,8 +53,8 @@ function Notice({ machine, title, children }: NoticeProps): ReactElement {
 
 /**
  * A máquina em foco conectada, mas bloqueada pela sincronização (a versão do servidor de lá está
- * mudando, ou não ficou a deste app): qual máquina é, o estado da sincronização e as saídas: pedir
- * de novo e voltar para esta máquina.
+ * mudando, ou a instalação da deste app não ficou): qual máquina é, o estado da sincronização e as
+ * saídas: pedir de novo e voltar para esta máquina.
  */
 function Blocked({
   machine,
@@ -105,7 +105,7 @@ export function DownComponent({
   const signal = useSignal()(machine.state);
   const remotes = useRemotes(onChanged);
   if (machine.state === 'connected')
-    return SYNC_BLOCKING.has(machine.sync?.state ?? 'current') ? (
+    return syncBlocks(machine.sync) ? (
       <Blocked machine={machine} onChanged={onChanged} onHome={onHome} />
     ) : null;
   const busy = remotes.busy === machine.id;

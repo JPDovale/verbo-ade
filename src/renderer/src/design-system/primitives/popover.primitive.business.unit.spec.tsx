@@ -16,7 +16,7 @@ describe('Popover', () => {
     expect(button.getAttribute('aria-expanded')).toBe('true');
     const panel = within(container).getByText('detalhes').parentElement;
     expect(panel?.className).toBe(
-      'flex w-72 flex-col gap-3 rounded-xl border border-line bg-canvas p-3',
+      'scrollbar-none flex max-h-popover w-72 flex-col gap-3 overflow-x-hidden overflow-y-auto rounded-xl border border-line bg-canvas p-3 *:shrink-0',
     );
     expect(panel?.parentElement?.className).toBe('absolute right-0 bottom-full z-20 pb-1.5');
     expect(opened).toStrictEqual(['open']);
@@ -64,7 +64,7 @@ describe('Popover', () => {
     );
     fireEvent.click(within(container).getByRole('button', { name: 'Uso de Forja' }));
     expect(within(container).getByText('detalhes').parentElement?.className).toBe(
-      'flex w-80 flex-col gap-3 rounded-xl border border-line bg-canvas p-3',
+      'scrollbar-none flex max-h-popover w-80 flex-col gap-3 overflow-x-hidden overflow-y-auto rounded-xl border border-line bg-canvas p-3 *:shrink-0',
     );
   });
 
@@ -79,5 +79,29 @@ describe('Popover', () => {
       'flex items-center gap-2 rounded-md px-2 transition-colors hover:bg-line',
     );
     expect(button.parentElement?.className).toBe('no-drag relative flex h-7 max-h-full');
+  });
+
+  test('[POPOVR-BUS-U06] aligned to the left, the panel opens above the button from its left edge, as wide as always, and closes the same way', () => {
+    const opened: string[] = [];
+    const { container } = render(
+      <Popover
+        align="left"
+        label="Uso de Casa"
+        onOpen={() => opened.push('open')}
+        trigger={<span>C</span>}
+      >
+        <span>detalhes</span>
+      </Popover>,
+    );
+    const button = within(container).getByRole('button', { name: 'Uso de Casa' });
+    fireEvent.click(button);
+    const panel = within(container).getByText('detalhes').parentElement;
+    expect(panel?.className).toBe(
+      'scrollbar-none flex max-h-popover w-72 flex-col gap-3 overflow-x-hidden overflow-y-auto rounded-xl border border-line bg-canvas p-3 *:shrink-0',
+    );
+    expect(panel?.parentElement?.className).toBe('absolute left-0 bottom-full z-20 pb-1.5');
+    expect(opened).toStrictEqual(['open']);
+    fireEvent.keyDown(button, { key: 'Escape' });
+    expect(within(container).queryByText('detalhes')).toBe(null);
   });
 });

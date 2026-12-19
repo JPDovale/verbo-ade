@@ -3,12 +3,15 @@ import { transcriptionEvents } from '../../../../../shared/contracts/transcripti
 import type { AppError } from '../../../../../shared/kernel/error';
 import { encodePcm } from '../../../../../shared/kernel/pcm';
 import type { Result } from '../../../../../shared/kernel/result';
-import { SAMPLE_RATE, type Recording } from '../../../../../shared/schemas/transcription.schema';
+import {
+  DICTATION_DEFAULTS,
+  SAMPLE_RATE,
+  type Dictation,
+  type Recording,
+} from '../../../../../shared/schemas/transcription.schema';
 
 /** Quantas amostras o microfone entrega de cada vez (um quarto de segundo, a 16 kHz). */
 const FRAME = 4096;
-/** De quanto em quanto áudio um pedaço vai ao servidor (e fica no disco), em amostras: 2 s. */
-const FLUSH = SAMPLE_RATE * 2;
 /** O quanto o nível do microfone é ampliado para uma voz normal encher a onda. */
 const GAIN = 4;
 /** Quantas amostras de agora o nível mede (64 ms, a 16 kHz). */
@@ -32,6 +35,8 @@ interface Session {
   readonly analyser: AnalyserNode;
   /** Onde o analisador escreve as amostras de agora, a cada leitura do nível. */
   readonly samples: Float32Array<ArrayBuffer>;
+  /** De quanto em quanto áudio um pedaço vai ao servidor (e fica no disco), em amostras. */
+  readonly flush: number;
   pending: Int16Array[];
   waiting: number;
   sequence: number;
@@ -132,20 +137,35 @@ export interface Recorder {
   readonly level: () => number;
 }
 
-/** Abre o microfone em mono, com o eco e o ruído tirados (ou o erro de não abrir). */
-function microphone(): Promise<MediaStream | Error> {
+/** Os ajustes do ditado que o gravador usa: os do servidor, ou os padrões se não deu para ler. */
+type Tune = Pick<Dictation, 'chunk' | 'noiseSuppression'>;
+
+/**
+ * Lê os ajustes do ditado; uma leitura que falha (um servidor de antes deles) dá os padrões, sem
+ * erro: o ditado começa do mesmo jeito.
+ */
+function tuneOf(): Promise<Tune> {
+  return window.verbo.transcription
+    .tuning({})
+    .then((read) => (read.ok ? read.value.dictation : DICTATION_DEFAULTS))
+    .catch(() => DICTATION_DEFAULTS);
+}
+
+/** Abre o microfone em mono, sem eco e com o ruído como os ajustes dizem (ou o erro de abrir). */
+function microphone(noiseSuppression: boolean): Promise<MediaStream | Error> {
   return navigator.mediaDevices
-    .getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true } })
+    .getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression } })
     .catch((error: unknown) => (error instanceof Error ? error : new Error(String(error))));
 }
 
 /**
- * Liga o microfone aberto à gravação: cada 2 s de áudio vai ao servidor, e o texto que ele já ouviu
- * dela vai a `onHeard` (até o microfone ser solto).
+ * Liga o microfone aberto à gravação: cada pedaço do tamanho dos ajustes (`chunk`, em ms) vai ao
+ * servidor, e o texto que ele já ouviu dela vai a `onHeard` (até o microfone ser solto).
  */
 function sessionOf(
   id: string,
   stream: MediaStream,
+  chunk: number,
   onHeard: ((text: string) => void) | undefined,
 ): Session {
   const context = new AudioContext({ sampleRate: SAMPLE_RATE });
@@ -161,6 +181,7 @@ function sessionOf(
     processor,
     analyser,
     samples: new Float32Array(WINDOW),
+    flush: (SAMPLE_RATE * chunk) / 1000,
     pending: [],
     waiting: 0,
     sequence: 0,
@@ -174,7 +195,7 @@ function sessionOf(
     const samples = pcmOf(input, context.sampleRate);
     live.pending.push(samples);
     live.waiting += samples.length;
-    if (live.waiting >= FLUSH) flush(live);
+    if (live.waiting >= live.flush) flush(live);
   };
   source.connect(processor);
   source.connect(analyser);
@@ -191,7 +212,8 @@ async function abandon(session: Session): Promise<Result<Recording, AppError>> {
 }
 
 /**
- * O ditado: o microfone grava em 16 kHz mono e, a cada 2 s, um pedaço do áudio vai ao servidor, que o
+ * O ditado: o microfone grava em 16 kHz mono e, a cada pedaço do tamanho escolhido nos ajustes do
+ * ditado (lidos a cada ditado que começa; 1 s se não deu para ler), o áudio vai ao servidor, que o
  * guarda no disco na hora. Enquanto grava, o texto que o servidor já ouviu desta gravação vai a
  * `onPartial`. Ao parar, o servidor transcreve a gravação inteira e o texto vai a `onText`; um erro
  * (o microfone, o modelo que falta) vai a `onFailure`. Cancelar avisa `onCancel` na hora e guarda a
@@ -222,13 +244,15 @@ export function useRecorder({
     if (state.step !== 'idle') return;
     onStart?.();
     setState({ step: 'starting' });
+    const tuned = tuneOf();
     const started = await window.verbo.transcription.start({});
     if (!started.ok) {
       setState({ step: 'idle' });
       if (mounted.current) onFailure(started.error.message);
       return;
     }
-    const stream = await microphone();
+    const tune = await tuned;
+    const stream = await microphone(tune.noiseSuppression);
     if (!mounted.current) {
       if (!(stream instanceof Error)) stream.getTracks().forEach((track) => track.stop());
       void window.verbo.transcription.cancel({ id: started.value.id });
@@ -238,7 +262,7 @@ export function useRecorder({
       setState({ step: 'idle' });
       return onFailure(stream.message);
     }
-    session.current = sessionOf(started.value.id, stream, onPartial);
+    session.current = sessionOf(started.value.id, stream, tune.chunk, onPartial);
     setState({ step: 'recording' });
   };
   const stop = async (): Promise<void> => {

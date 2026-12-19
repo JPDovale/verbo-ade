@@ -155,15 +155,14 @@ describe('DownComponent', () => {
   test('[DOWN-BUS-U06] each held state says its own thing, a failure with its reason, in Portuguese too; a refused retry shows why', async () => {
     document.documentElement.lang = 'pt';
     mainAnswering({ 'remotes:align': fail({ code: 'not-found', message: 'Essa máquina saiu.' }) });
-    const failed = shown(held('failed', { reason: 'checksum-mismatch' }));
+    const failed = shown(held('failed', { reason: 'install-failed' }));
     expect(failed.view.getByText('Fazenda não está na versão deste app').tagName).toBe('P');
     expect(failed.view.getByText('O servidor de lá não ficou na versão 0.1.0.').className).toBe(
       'text-xs text-danger',
     );
     expect(
-      failed.view.getByText(
-        'O pacote baixado não confere com o SHA-256 da release: nada foi instalado.',
-      ).className,
+      failed.view.getByText('A instalação não terminou: o servidor de lá segue na versão dele.')
+        .className,
     ).toBe('text-xs text-faint');
     fireEvent.click(failed.view.getByText('Tentar de novo'));
     expect((await failed.view.findByText('Essa máquina saiu.')).className).toBe(
@@ -179,6 +178,18 @@ describe('DownComponent', () => {
     expect(shown(held('manual')).container.innerHTML).toBe('');
     expect(shown(held('unavailable', { reason: 'app' })).container.innerHTML).toBe('');
     expect(shown(held('current')).container.innerHTML).toBe('');
+  });
+
+  test('[DOWN-BUS-U09] connected after a sync that failed while downloading the package, nothing shows: the server there stays whole on its version; busy or contested, the window holds it', () => {
+    document.documentElement.lang = 'en';
+    mainAnswering({});
+    expect(shown(held('failed', { reason: 'download-failed' })).container.innerHTML).toBe('');
+    expect(shown(held('failed', { reason: 'not-found' })).container.innerHTML).toBe('');
+    expect(shown(held('failed', { reason: 'checksum-mismatch' })).container.innerHTML).toBe('');
+    const busy = shown(held('failed', { reason: 'upgrade-busy' }));
+    expect(busy.view.getByText('Fazenda is not on the version of this app').tagName).toBe('P');
+    const contested = shown(held('failed', { reason: 'contested' }));
+    expect(contested.view.getByText('Fazenda is not on the version of this app').tagName).toBe('P');
   });
 
   test('[DOWN-BUS-U08] connected and waiting for the restart (installed, the turns there still going), nothing shows: the machine stays in use, so a turn waiting for the person can be answered', () => {

@@ -66,14 +66,18 @@ export class ListenService {
     return ok(true);
   }
 
-  /** Os arquivos do modelo, quando a gravação está no ar e o modelo está pronto (`null` senão). */
+  /**
+   * Os arquivos do modelo da gravação (o escolhido quando ela começou), quando ela está no ar e o
+   * modelo está pronto (`null` senão).
+   */
   private files(id: string): Result<SpeechFiles | null, AppError> {
     const read = this.recordings.read(id);
     if (!read.ok) return read;
     if (read.value.status !== 'recording') return ok(null);
-    const state = this.model.state();
+    const model = this.model.held();
+    const state = this.model.state(model);
     if (!state.ok) return state;
-    return state.value.status === 'ready' ? this.model.files() : ok(null);
+    return state.value.status === 'ready' ? this.model.files(model) : ok(null);
   }
 
   /** Mantém o modelo na memória (um modelo que não carrega faz a transcrição ouvir tudo de novo). */

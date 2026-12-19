@@ -7,6 +7,13 @@ const WIDTHS = {
   wide: 'w-80',
 } as const;
 
+const ALIGNS = {
+  /** Com a borda direita na do botão, abrindo para a esquerda (num item do canto direito da barra). */
+  right: 'right-0',
+  /** Com a borda esquerda na do botão, abrindo para a direita (num item do canto esquerdo da barra). */
+  left: 'left-0',
+} as const;
+
 export interface PopoverProps {
   /** O que o botão mostra (a marca de uma conta e o uso dela). */
   readonly trigger: ReactNode;
@@ -18,12 +25,17 @@ export interface PopoverProps {
   readonly onOpen?: () => void;
   /** A largura do painel. */
   readonly width?: keyof typeof WIDTHS;
+  /** De que lado do botão o painel se alinha: o de um item à direita da barra, ou o de um à esquerda. */
+  readonly align?: keyof typeof ALIGNS;
 }
 
 /**
- * Um botão pequeno, na barra de status, que abre em cima dele e alinhado à direita um painel no
- * fundo do app (os detalhes do uso de uma conta): ao passar o mouse, fechando quando ele sai do botão e do painel, ou pelo clique
- * (o teclado). Clicar fora, apertar Esc ou o botão de novo fecha.
+ * Um botão pequeno, na barra de status, que abre em cima dele um painel no fundo do app (os detalhes
+ * do uso de uma conta), alinhado a um dos lados do botão (à direita, sem dizer), para o painel caber
+ * na janela: ao passar o mouse, fechando quando ele sai do botão e do painel, ou pelo clique (o
+ * teclado). Clicar fora, apertar Esc ou o botão de novo fecha. O painel não passa da barra de
+ * título: mais alto que a janela, ele rola por dentro, sem encolher o que tem (nem um título que
+ * corta o texto).
  */
 export function Popover({
   trigger,
@@ -31,6 +43,7 @@ export function Popover({
   children,
   onOpen,
   width = 'regular',
+  align = 'right',
 }: PopoverProps): ReactElement {
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
@@ -66,9 +79,9 @@ export function Popover({
         {trigger}
       </button>
       {open && (
-        <div className="absolute right-0 bottom-full z-20 pb-1.5">
+        <div className={`absolute ${ALIGNS[align]} bottom-full z-20 pb-1.5`}>
           <div
-            className={`flex ${WIDTHS[width]} flex-col gap-3 rounded-xl border border-line bg-canvas p-3`}
+            className={`scrollbar-none flex max-h-popover ${WIDTHS[width]} flex-col gap-3 overflow-x-hidden overflow-y-auto rounded-xl border border-line bg-canvas p-3 *:shrink-0`}
           >
             {children}
           </div>

@@ -7,7 +7,7 @@ const ORIENTATIONS = {
   vertical: 'w-12 flex-col gap-1 pb-3',
   /**
    * A barra de status, no pé da janela: da altura da de título, com o mesmo respiro dos lados e entre
-   * os itens (as máquinas e o uso das contas, à direita).
+   * os itens (o uso das contas, à esquerda; as máquinas, à direita).
    */
   status: 'h-9 flex-row gap-2 px-3',
 } as const;

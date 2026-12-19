@@ -31,13 +31,14 @@ export interface Library {
   readonly remove: (project: string, slug: string) => Promise<AppError | undefined>;
   /**
    * Liga o gatilho (para a pessoa e nesta máquina) ou o desliga só nesta máquina (`machine`) ou para
-   * a pessoa, em todas (`person`).
+   * a pessoa, em todas (`person`). Sem `scope` (contra um servidor de versão anterior, que não o
+   * conhece), a chamada vai sem ele: ligar liga e desligar desliga para a pessoa.
    */
   readonly arm: (
     project: string,
     slug: string,
     on: boolean,
-    scope: ArmScope,
+    scope?: ArmScope,
   ) => Promise<AppError | undefined>;
   /** Dispara o gatilho agora, fora do horário. */
   readonly fire: (project: string, slug: string) => Promise<AppError | undefined>;
@@ -93,7 +94,14 @@ export function useLibrary(project?: string): Library {
       ),
     remove: (path, slug) => act(() => window.verbo.triggers.remove({ project: path, slug })),
     arm: (path, slug, on, scope) =>
-      act(() => window.verbo.triggers.arm({ project: path, slug, on, scope })),
+      act(() =>
+        window.verbo.triggers.arm({
+          project: path,
+          slug,
+          on,
+          ...(scope === undefined ? {} : { scope }),
+        }),
+      ),
     fire: (path, slug) => act(() => window.verbo.triggers.fire({ project: path, slug })),
   };
 }
