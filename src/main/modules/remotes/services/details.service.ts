@@ -50,6 +50,8 @@ interface Part<T> {
   missing: boolean;
   /** A pergunta mais recente: só a resposta dela conta (a de antes da conexão voltar, não). */
   round: number;
+  /** As falhas seguidas (fora a operação que o servidor de lá não tem): no limite, a amostra pula. */
+  failed: number;
 }
 
 /** O login de uma conta de provedor. */
@@ -87,6 +89,9 @@ const EVERYTHING: readonly Reread[] = ['limits', 'tests', 'sandboxes', 'commands
 /** A amostra do overview: relê só as partes sem leitura nem pergunta no ar. */
 const SAMPLE = 'sample';
 
+/** As falhas seguidas de uma parte que a amostra tenta: depois delas, ela deixa a parte de lado. */
+const FAILURES = 3;
+
 /** O que cada causa relê. */
 const CAUSES: Readonly<Record<string, readonly Reread[]>> = {
   [hostEvents.restored.channel]: EVERYTHING,
@@ -100,15 +105,17 @@ const CAUSES: Readonly<Record<string, readonly Reread[]>> = {
 };
 
 function part<T>(): Part<T> {
-  return { value: undefined, asking: false, again: false, missing: false, round: 0 };
+  return { value: undefined, asking: false, again: false, missing: false, round: 0, failed: 0 };
 }
 
 /**
- * Guarda a resposta de uma parte: a leitura; numa falha, a leitura de antes fica, menos quando o
- * servidor de lá (mais velho) não tem a operação, que deixa a parte sem leitura.
+ * Guarda a resposta de uma parte: a leitura, que zera as falhas seguidas; numa falha, a leitura de
+ * antes fica e conta mais uma, menos quando o servidor de lá (mais velho) não tem a operação, que
+ * deixa a parte sem leitura.
  */
 function settle<T>(slot: Part<T>, read: Result<T, AppError>): void {
   slot.missing = !read.ok && read.error.code === MISSING;
+  slot.failed = read.ok || slot.missing ? 0 : slot.failed + 1;
   if (read.ok || slot.missing) slot.value = read.ok ? read.value : undefined;
 }
 
@@ -125,22 +132,32 @@ function partsOf(known: Known): Part<unknown>[] {
 }
 
 /**
- * Sem leitura nem pergunta no ar (fora a operação que o servidor de lá não tem): a amostra do
- * overview a lê.
+ * Sem leitura nem pergunta no ar (fora a operação que o servidor de lá não tem e a que já falhou
+ * {@link FAILURES} vezes seguidas): a amostra do overview a lê.
  */
 function unread(slot: Part<unknown>): boolean {
-  return slot.value === undefined && !slot.asking && !slot.missing;
+  return slot.value === undefined && !slot.asking && !slot.missing && slot.failed < FAILURES;
+}
+
+/**
+ * Deixada de lado pela amostra (falhou {@link FAILURES} vezes seguidas, sem leitura nem pergunta no
+ * ar): a conferência de 5 em 5 minutos a pergunta mais uma vez, sem zerar a contagem.
+ */
+function aside(slot: Part<unknown>): boolean {
+  return slot.failed >= FAILURES && slot.value === undefined && !slot.asking && !slot.missing;
 }
 
 /**
  * A conexão voltou: cada parte (e cada login) pode ser perguntada de novo, mesmo com a pergunta da
- * conexão que caiu no ar, e o que o servidor de lá não tinha também (ele pode ter mudado).
+ * conexão que caiu no ar, e o que o servidor de lá não tinha também (ele pode ter mudado); as
+ * falhas seguidas recomeçam do zero.
  */
 function reopen(known: Known): void {
   [...partsOf(known), ...known.statuses.values()].forEach((each) => {
     each.asking = false;
     each.again = false;
     each.missing = false;
+    each.failed = 0;
   });
 }
 
@@ -180,10 +197,12 @@ function jobOf(limit: number | null | undefined, occupancy: MachineOccupancy | u
 /**
  * Os limites de testes, de sandboxes e de comandos de cada máquina, com a ocupação, e as contas
  * conectadas nela, lidos da própria máquina e guardados aqui. Cada evento dela relê só a parte que mudou (a conexão
- * que entra, tudo); a amostra do overview relê cada parte sem leitura (a que falhou na primeira vez
- * é perguntada de novo na amostra seguinte), e a conferência de 5 em 5 minutos pergunta de novo o
- * login de cada conta de provedor já conhecida, sem reler a lista, e esquece as máquinas que saíram
- * da frota. Toda pergunta é lida com tolerância a campos novos, e a resposta vale quando chega, por
+ * que entra, tudo); a amostra do overview relê cada parte sem leitura (a que falhou é perguntada de
+ * novo nas amostras seguintes até falhar 3 vezes seguidas; depois, só o evento dela, a conexão que
+ * volta ou a conferência a perguntam), e a conferência de 5 em 5 minutos pergunta de novo o login de
+ * cada conta de provedor já conhecida, sem reler a lista, pergunta mais uma vez cada parte que a
+ * amostra deixou de lado e esquece as máquinas que saíram da frota. Toda pergunta é lida com
+ * tolerância a campos novos, e a resposta vale quando chega, por
  * mais que demore: até lá, a parte fica com a leitura de antes (as contas aparecem logo, com o login
  * `null`, conferindo). Uma parte não é perguntada de novo enquanto a pergunta de antes não
  * respondeu: o pedido que chega nesse meio-tempo fica guardado e vira uma pergunta só, quando ela
@@ -223,11 +242,15 @@ export class DetailsService {
     (CAUSES[cause] ?? [])
       .filter((reread) => cause !== SAMPLE || unread(known[reread]))
       .forEach((reread) => {
+        if (cause !== SAMPLE) known[reread].failed = 0;
         readers[reread]();
       });
     if (cause === 'recheck') {
       this.forget(machine);
       this.recheck(machine, known);
+      EVERYTHING.filter((reread) => aside(known[reread])).forEach((reread) => {
+        readers[reread]();
+      });
     }
     return this.detailsOf(known);
   }

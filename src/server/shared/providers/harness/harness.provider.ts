@@ -31,8 +31,14 @@ export abstract class HarnessProvider {
   /** O que o harness declara ao app: o id, o nome, os modelos, as escolhas e as ferramentas dele. */
   abstract readonly descriptor: HarnessDescriptor;
   abstract status(account: AccountEnvironment): Promise<Result<SignInStatus, AppError>>;
-  /** O login: o CLI mostra a URL do provedor e espera (ou volta sozinho pelo localhost). */
-  abstract login(account: AccountEnvironment): Promise<Result<SignInFlow, AppError>>;
+  /**
+   * O login: o CLI mostra a URL do provedor e espera (ou volta sozinho pelo localhost). `remote`: a
+   * interface que pede é de outra máquina, cujo navegador não alcança o `localhost` daqui.
+   */
+  abstract login(
+    account: AccountEnvironment,
+    remote: boolean,
+  ): Promise<Result<SignInFlow, AppError>>;
   /** Uma pergunta de um turno, sem ferramentas: a resposta em texto. */
   abstract ask(account: AccountEnvironment, question: Question): Promise<Result<string, AppError>>;
   /** Um turno de um chat, com ferramentas: cada evento sai por `emit`, na ordem em que chega. */

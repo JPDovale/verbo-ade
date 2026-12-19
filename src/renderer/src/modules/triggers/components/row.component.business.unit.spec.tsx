@@ -36,14 +36,18 @@ const VEGA: Agent = {
 const shown = (iso: string): string =>
   new Intl.DateTimeFormat('en', { dateStyle: 'short', timeStyle: 'short' }).format(Date.parse(iso));
 
-/** A linha do gatilho, anotando cada ação pedida. */
+/** A linha do gatilho, anotando cada ação pedida (e os argumentos de cada `onArm`, como vieram). */
 function row(trigger: Trigger, agent?: Agent) {
   document.documentElement.lang = 'en';
   const asked: string[] = [];
+  const armed: unknown[] = [];
   const { container } = render(
     <RowComponent
       agent={agent}
-      onArm={(on, scope) => asked.push(`arm:${String(on)}:${scope}`)}
+      onArm={(...given) => {
+        armed.push(given);
+        asked.push(`arm:${given.join(':')}`);
+      }}
       onEdit={() => asked.push('edit')}
       onFire={() => asked.push('fire')}
       onOpen={(chat) => asked.push(`open:${chat}`)}
@@ -51,7 +55,7 @@ function row(trigger: Trigger, agent?: Agent) {
       trigger={trigger}
     />,
   );
-  return { asked, view: within(container), container };
+  return { asked, armed, view: within(container), container };
 }
 
 describe('RowComponent (triggers)', () => {
@@ -64,7 +68,7 @@ describe('RowComponent (triggers)', () => {
   });
 
   test('[TGROW-BUS-U02] the actions: turning off, firing now, editing and removing', () => {
-    const { view, asked } = row(REVIEW);
+    const { view, asked } = row({ ...REVIEW, person: true });
     fireEvent.click(view.getByLabelText('On on this machine'));
     fireEvent.click(view.getByRole('button', { name: 'Run Review now' }));
     fireEvent.click(view.getByRole('button', { name: 'Edit Review' }));
@@ -186,5 +190,24 @@ describe('RowComponent (triggers)', () => {
     const off = row({ ...REVIEW, armed: false });
     expect(off.view.getByText('Off for you').tagName).toBe('SPAN');
     expect(off.view.queryByRole('button', { name: 'Turn off for you on all machines' })).toBe(null);
+  });
+
+  test('[TGROW-BUS-U11] from a server of before, turning the switch off and turning off for you go with no scope', () => {
+    const { view, armed } = row(REVIEW);
+    fireEvent.click(view.getByLabelText('On on this machine'));
+    fireEvent.click(view.getByRole('button', { name: 'Turn off for you on all machines' }));
+    expect(armed).toStrictEqual([[false], [false]]);
+  });
+
+  test('[TGROW-BUS-U12] from a server of before, turning the switch on goes with no scope', () => {
+    const { view, armed } = row({ ...REVIEW, armed: false });
+    fireEvent.click(view.getByLabelText('On on this machine'));
+    expect(armed).toStrictEqual([[true]]);
+  });
+
+  test('[TGROW-BUS-U13] off for the person on a server that says so, turning the switch on asks for this machine', () => {
+    const { view, armed } = row({ ...REVIEW, armed: false, person: false });
+    fireEvent.click(view.getByLabelText('On on this machine'));
+    expect(armed).toStrictEqual([[true, 'machine']]);
   });
 });

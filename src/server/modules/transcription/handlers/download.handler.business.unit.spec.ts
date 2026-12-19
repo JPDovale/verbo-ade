@@ -32,6 +32,7 @@ describe('DownloadHandler (business)', () => {
     const handler = new DownloadHandler(new DownloadService(w.model, new ScriptedDownload()));
     expect(await handler.handle({})).toStrictEqual(
       ok({
+        id: 'parakeet-tdt-0.6b-v3',
         name: 'Parakeet TDT 0.6B v3',
         status: 'downloading',
         received: 0,

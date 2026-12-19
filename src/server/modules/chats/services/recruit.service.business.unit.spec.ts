@@ -163,7 +163,7 @@ describe('RecruitService', () => {
       ...base,
       permissionMode: 'bypassPermissions',
     });
-    expect(await claude({})).toStrictEqual({ ...base, permissionMode: 'acceptEdits' });
+    expect(await claude({})).toStrictEqual({ ...base, permissionMode: 'auto' });
     expect(await claude({ sandbox: 'read-only' })).toStrictEqual({
       ...base,
       permissionMode: 'plan',

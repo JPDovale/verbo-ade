@@ -21,8 +21,11 @@ export interface RowProps {
   readonly trigger: Trigger;
   /** O agente do gatilho, quando a linha mostra quem roda (na página das automações). */
   readonly agent?: Agent | undefined;
-  /** Liga ou desliga: o interruptor, nesta máquina (`machine`); o "desligar para você", `person`. */
-  readonly onArm: (on: boolean, scope: ArmScope) => void;
+  /**
+   * Liga ou desliga: o interruptor, nesta máquina (`machine`); o "desligar para você", `person`.
+   * Contra um servidor de versão anterior (o gatilho sem `person`), sem o `scope`: lá só há a pessoa.
+   */
+  readonly onArm: (on: boolean, scope?: ArmScope) => void;
   readonly onFire: () => void;
   readonly onEdit: () => void;
   readonly onRemove: () => void;
@@ -73,6 +76,14 @@ function Last({
  */
 function personOf(trigger: Trigger): boolean {
   return trigger.person ?? trigger.armed;
+}
+
+/**
+ * Liga ou desliga com o escopo pedido; contra um servidor de versão anterior (o gatilho sem `person`),
+ * que não conhece o `scope`, sem ele.
+ */
+function armOf(trigger: Trigger, onArm: RowProps['onArm']): (on: boolean, scope: ArmScope) => void {
+  return trigger.person === undefined ? (on) => onArm(on) : onArm;
 }
 
 /**
@@ -151,6 +162,7 @@ export function RowComponent({
   const wording = useWording();
   const formats = useFormats();
   const state = stateOf(trigger, wording, formats.date);
+  const arm = armOf(trigger, onArm);
   const last = trigger.runs[0];
   return (
     <ItemCard
@@ -182,17 +194,13 @@ export function RowComponent({
             shape="small"
             tone="danger"
           />
-          <Switch
-            label={wording.armed}
-            on={trigger.armed}
-            onChange={(on) => onArm(on, 'machine')}
-          />
+          <Switch label={wording.armed} on={trigger.armed} onChange={(on) => arm(on, 'machine')} />
         </>
       }
     >
       {last && <Last onOpen={onOpen} run={last} />}
       {personOf(trigger) && (
-        <Button onPress={() => onArm(false, 'person')} variant="quiet">
+        <Button onPress={() => arm(false, 'person')} variant="quiet">
           {wording.disarmPerson}
         </Button>
       )}

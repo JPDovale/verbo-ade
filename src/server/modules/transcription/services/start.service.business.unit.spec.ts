@@ -101,7 +101,7 @@ describe('StartService', () => {
       starter(w, new HeardRepository(), speech).execute(),
       speech.loaded.map((loaded) => loaded.rate),
       ok(speech.loaded.at(0)?.files),
-    ]).toStrictEqual([STARTED, [16_000], w.model.files()]);
+    ]).toStrictEqual([STARTED, [16_000], w.model.files('parakeet-tdt-0.6b-v3')]);
   });
 
   test('[STAR3-BUS-U03] without the model, loads nothing', () => {

@@ -52,10 +52,19 @@ export const recordingSchema = recordingFileSchema.omit({ version: true });
 export type Recording = z.infer<typeof recordingSchema>;
 
 /**
- * O modelo de fala nesta máquina: `missing` (ainda não baixado), `downloading` (com quanto já
+ * Os modelos de fala que o app sabe baixar, na ordem em que aparecem: o Parakeet TDT 0.6B v3 (o
+ * padrão) e o Whisper large-v3-turbo.
+ */
+export const speechModelIdSchema = z.enum(['parakeet-tdt-0.6b-v3', 'whisper-large-v3-turbo']);
+
+export type SpeechModelId = z.infer<typeof speechModelIdSchema>;
+
+/**
+ * Um modelo de fala nesta máquina: `missing` (ainda não baixado), `downloading` (com quanto já
  * chegou, em bytes, de quanto), `ready` ou `failed` (o download não deu; `error` diz por quê).
  */
 export const speechModelSchema = z.strictObject({
+  id: speechModelIdSchema,
   name: z.string(),
   status: z.enum(['missing', 'downloading', 'ready', 'failed']),
   received: z.number().int().min(0),
@@ -64,6 +73,71 @@ export const speechModelSchema = z.strictObject({
 });
 
 export type SpeechModel = z.infer<typeof speechModelSchema>;
+
+/** Os modelos de fala, na ordem do catálogo, e o escolhido (o que o ditado usa). */
+export const speechModelsSchema = z.strictObject({
+  selected: speechModelIdSchema,
+  models: z.array(speechModelSchema),
+});
+
+export type SpeechModels = z.infer<typeof speechModelsSchema>;
+
+/**
+ * O modelo de fala escolhido nesta máquina, em `<pasta privada>/transcription.yaml` (sem ele, o
+ * Parakeet). Fica na pasta privada, como os modelos baixados: a escolha é desta máquina.
+ */
+const speechChoiceFileSchema = z.strictObject({
+  version: z.literal(1),
+  model: speechModelIdSchema.optional(),
+});
+
+export const speechChoiceFileStored = storedFile(speechChoiceFileSchema, 1, {});
+
+/**
+ * Os ajustes do ditado nesta máquina: de quanto em quanto áudio (em ms) um pedaço vai ao servidor,
+ * quantas threads da CPU o modelo de fala usa e se o microfone tira o ruído.
+ */
+export const dictationSchema = z.strictObject({
+  chunk: z.number().int().min(500).max(5000),
+  threads: z.number().int().min(1).max(256),
+  noiseSuppression: z.boolean(),
+});
+
+export type Dictation = z.infer<typeof dictationSchema>;
+
+/**
+ * Os ajustes do ditado como o servidor os dá: os escolhidos, os padrões desta máquina e quantos
+ * núcleos ela tem (o teto das threads).
+ */
+export const tuningSchema = z.strictObject({
+  dictation: dictationSchema,
+  defaults: dictationSchema,
+  cores: z.number().int().min(1),
+});
+
+export type Tuning = z.infer<typeof tuningSchema>;
+
+/**
+ * O que o gravador usa quando não consegue ler os ajustes (um servidor de antes deles): pedaços de
+ * 1 s, com o ruído tirado.
+ */
+export const DICTATION_DEFAULTS: Omit<Dictation, 'threads'> = {
+  chunk: 1000,
+  noiseSuppression: true,
+};
+
+/**
+ * O `dictation.yaml` da pasta privada (nunca versionado: as threads valem para os núcleos desta
+ * máquina): cada ajuste opcional, e um ausente é o padrão.
+ */
+const dictationFileSchema = z.strictObject({
+  version: z.literal(1),
+  chunk: dictationSchema.shape.chunk.optional(),
+  threads: dictationSchema.shape.threads.optional(),
+  noiseSuppression: dictationSchema.shape.noiseSuppression.optional(),
+});
+
+export const dictationFileStored = storedFile(dictationFileSchema, 1, {});
 
 /** Um pedaço de áudio: PCM de 16 bits, 16 kHz, mono, em base64 (até uns 30 s por pedaço). */
 export const pcmChunkSchema = z

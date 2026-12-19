@@ -184,7 +184,7 @@ describe('ListenService', () => {
     expect([
       speech.loaded.map((loaded) => loaded.rate),
       ok(speech.loaded.at(0)?.files),
-    ]).toStrictEqual([[16_000, 16_000, 16_000], w.model.files()]);
+    ]).toStrictEqual([[16_000, 16_000, 16_000], w.model.files('parakeet-tdt-0.6b-v3')]);
   });
 
   test('[LISTEN-BUS-U08] tells the clients the text of the closed segments, in order, and then the preview of the open one', async () => {
@@ -348,5 +348,27 @@ describe('ListenService', () => {
       transport.published,
       heard.size(),
     ]).toStrictEqual([true, [[32_000]], [], 0]);
+  });
+
+  test('[LISTEN-BUS-U18] hears with the model of its start even after the choice changes', async () => {
+    const w = recorded(ready());
+    ['turbo-encoder.int8.onnx', 'turbo-decoder.int8.onnx', 'turbo-tokens.txt'].forEach((name) =>
+      w.documents.writeText(`models/whisper-large-v3-turbo-int8/${name}`, 'x'),
+    );
+    w.model.select('whisper-large-v3-turbo');
+    w.model.hold('whisper-large-v3-turbo');
+    w.model.select('parakeet-tdt-0.6b-v3');
+    const speech = new ScriptedSpeech(ok('olá'));
+    speak(new ListenService(w.recordings, w.model, w.heard, speech), 2);
+    await settled();
+    expect([
+      speech.loaded.map((loaded) => loaded.files.family),
+      speech.heard.map((heard) => heard.files.family),
+      ok(speech.heard.at(0)?.files),
+    ]).toStrictEqual([
+      ['whisper', 'whisper'],
+      ['whisper', 'whisper'],
+      w.model.files('whisper-large-v3-turbo'),
+    ]);
   });
 });

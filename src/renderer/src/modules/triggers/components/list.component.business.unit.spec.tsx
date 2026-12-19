@@ -37,9 +37,13 @@ const REVIEW: Trigger = {
   runs: [],
 };
 
-/** Os gatilhos de mentira: anotam cada ação e respondem com o erro dado (ou nenhum). */
+/**
+ * Os gatilhos de mentira: anotam cada ação (e os argumentos de cada `arm`, como vieram) e respondem
+ * com o erro dado (ou nenhum).
+ */
 function libraryOf(error?: AppError) {
   const calls: unknown[] = [];
+  const armed: unknown[] = [];
   const answer = (call: unknown): Promise<AppError | undefined> => {
     calls.push(call);
     return Promise.resolve(error);
@@ -49,10 +53,14 @@ function libraryOf(error?: AppError) {
     triggers: [REVIEW],
     save: (project, file, slug) => answer({ save: project, file, slug }),
     remove: (project, slug) => answer({ remove: project, slug }),
-    arm: (project, slug, on, scope) => answer({ arm: project, slug, on, scope }),
+    arm: (...given) => {
+      armed.push(given);
+      const [project, slug, on, scope] = given;
+      return answer({ arm: project, slug, on, scope });
+    },
     fire: (project, slug) => answer({ fire: project, slug }),
   };
-  return { calls, library };
+  return { calls, armed, library };
 }
 
 /** A lista com os gatilhos dados, anotando os chats abertos. */
@@ -81,7 +89,7 @@ describe('ListComponent (triggers)', () => {
 
   test('[TGLIST-BUS-U02] the actions of a row go to the triggers of the project', async () => {
     const { calls, library } = libraryOf();
-    const { view } = list([REVIEW], library);
+    const { view } = list([{ ...REVIEW, person: true }], library);
     fireEvent.click(view.getByLabelText('On on this machine'));
     fireEvent.click(view.getByRole('button', { name: 'Run Review now' }));
     fireEvent.click(view.getByRole('button', { name: 'Remove Review' }));
@@ -129,5 +137,12 @@ describe('ListComponent (triggers)', () => {
     expect(view.queryByText('No trigger yet.')).toBe(null);
     fireEvent.click(view.getByRole('button', { name: 'Cancel' }));
     expect(view.getByRole('button', { name: 'New trigger' }).tagName).toBe('BUTTON');
+  });
+
+  test('[TGLIST-BUS-U06] from a server of before, turning the switch off goes to the triggers with no scope', async () => {
+    const { armed, library } = libraryOf();
+    const { view } = list([REVIEW], library);
+    fireEvent.click(view.getByLabelText('On on this machine'));
+    await waitFor(() => expect(armed).toStrictEqual([['/home/ana/loja', 'revisao', false]]));
   });
 });

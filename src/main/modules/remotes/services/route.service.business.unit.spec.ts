@@ -15,6 +15,8 @@ const LOCAL = [
   'transcription:audio',
   'transcription:remove',
   'transcription:cancel',
+  'transcription:tuning',
+  'transcription:tune',
   'settings:appearance',
   'settings:theme',
   'settings:font',
@@ -128,13 +130,77 @@ describe('RouteService', () => {
   test('[ROUTE-BUS-U07] a remote waiting for the restart (installed, the turns there still going) gets the work: a turn waiting for the person can be answered', async () => {
     const fleet = new Fleet({
       states: ok([HERE, FORJA]),
-      replies: { 'forja chats:list': [ok(1)] },
+      replies: { 'forja chats:list': [ok(1)], 'forja connections:login': [ok(2)] },
     });
     fleet.focus('forja');
     fleet.mark('forja', syncOf('waiting'));
-    expect(await new RouteService(fleet).execute('chats:list', {})).toStrictEqual(ok(1));
+    const route = new RouteService(fleet);
+    expect(await route.execute('chats:list', {})).toStrictEqual(ok(1));
+    expect(await route.execute('connections:login', { id: 'codex-pessoal' })).toStrictEqual(ok(2));
     expect(fleet.calls).toStrictEqual([
       ['focus', 'forja'],
+      ['call', null, 'chats:list', {}],
+      ['call', null, 'connections:login', { id: 'codex-pessoal', remote: true }],
+    ]);
+  });
+
+  test('[ROUTE-BUS-U08] the login of an account asked of a remote in focus says remote (by device); with this machine in focus, or on another channel, the input goes intact', async () => {
+    const fleet = new Fleet({ states: ok([HERE, FORJA]) });
+    const route = new RouteService(fleet);
+    await route.execute('connections:login', { id: 'codex-pessoal' });
+    fleet.focus('forja');
+    await route.execute('connections:login', { id: 'codex-pessoal' });
+    await route.execute('connections:status', { id: 'codex-pessoal' });
+    expect(fleet.calls).toStrictEqual([
+      ['call', null, 'connections:login', { id: 'codex-pessoal' }],
+      ['focus', 'forja'],
+      ['call', null, 'connections:login', { id: 'codex-pessoal', remote: true }],
+      ['call', null, 'connections:status', { id: 'codex-pessoal' }],
+    ]);
+  });
+
+  test('[ROUTE-BUS-U09] the login of an account on a remote in focus held by its sync is out-of-sync too', async () => {
+    const fleet = new Fleet({ states: ok([HERE, FORJA]), focused: ok('forja') });
+    fleet.mark('forja', syncOf('failed'));
+    const login = new RouteService(fleet).execute('connections:login', { id: 'codex-pessoal' });
+    expect(await login).toStrictEqual(
+      fail({
+        code: 'out-of-sync',
+        message: 'O servidor da máquina Forja não está na versão desta interface.',
+      }),
+    );
+    expect(fleet.calls).toStrictEqual([]);
+  });
+
+  test('[ROUTE-BUS-U10] a remote whose sync failed while downloading the package gets the work; one whose install failed, or was busy or contested, or failed for an unknown reason, does not', async () => {
+    const fleet = new Fleet({
+      states: ok([HERE, FORJA]),
+      replies: { 'forja chats:list': [ok('download'), ok('not-found'), ok('checksum')] },
+    });
+    fleet.focus('forja');
+    const route = new RouteService(fleet);
+    const refused = fail({
+      code: 'out-of-sync',
+      message: 'O servidor da máquina Forja não está na versão desta interface.',
+    });
+    fleet.mark('forja', { ...syncOf('failed'), reason: 'download-failed' });
+    expect(await route.execute('chats:list', {})).toStrictEqual(ok('download'));
+    fleet.mark('forja', { ...syncOf('failed'), reason: 'not-found' });
+    expect(await route.execute('chats:list', {})).toStrictEqual(ok('not-found'));
+    fleet.mark('forja', { ...syncOf('failed'), reason: 'checksum-mismatch' });
+    expect(await route.execute('chats:list', {})).toStrictEqual(ok('checksum'));
+    fleet.mark('forja', { ...syncOf('failed'), reason: 'install-failed' });
+    expect(await route.execute('chats:list', {})).toStrictEqual(refused);
+    fleet.mark('forja', { ...syncOf('failed'), reason: 'upgrade-busy' });
+    expect(await route.execute('chats:list', {})).toStrictEqual(refused);
+    fleet.mark('forja', { ...syncOf('failed'), reason: 'contested' });
+    expect(await route.execute('chats:list', {})).toStrictEqual(refused);
+    fleet.mark('forja', { ...syncOf('failed'), reason: 'outro' });
+    expect(await route.execute('chats:list', {})).toStrictEqual(refused);
+    expect(fleet.calls).toStrictEqual([
+      ['focus', 'forja'],
+      ['call', null, 'chats:list', {}],
+      ['call', null, 'chats:list', {}],
       ['call', null, 'chats:list', {}],
     ]);
   });

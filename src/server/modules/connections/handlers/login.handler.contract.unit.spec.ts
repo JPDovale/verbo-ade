@@ -52,6 +52,7 @@ function handler(codex = new HarnessMock({ harness: 'codex' })): LoginHandler {
       account().accounts,
       new RuntimeService(new HarnessMock(), codex),
       new LoginsRepository(),
+      { headless: false },
     ),
   );
 }

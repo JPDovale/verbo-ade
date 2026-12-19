@@ -43,6 +43,7 @@ describe('DownloadHandler (contract)', () => {
       await dispatch(new DownloadHandler(new DownloadService(w.model, new ScriptedDownload())), {}),
     ).toStrictEqual(
       ok({
+        id: 'parakeet-tdt-0.6b-v3',
         name: 'Parakeet TDT 0.6B v3',
         status: 'ready',
         received: 670576784,

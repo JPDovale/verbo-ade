@@ -14,6 +14,6 @@ export class LoginHandler implements Handler {
   constructor(private readonly service: LoginService) {}
 
   handle(input: InputOf<Operation>): Promise<Result<OutputOf<Operation>, AppError>> {
-    return this.service.execute(input.id);
+    return this.service.execute(input.id, input.remote ?? false);
   }
 }

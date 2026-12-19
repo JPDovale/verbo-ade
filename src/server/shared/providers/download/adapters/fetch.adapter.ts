@@ -1,4 +1,5 @@
 import { createHash, randomBytes } from 'node:crypto';
+import { once } from 'node:events';
 import { createWriteStream, mkdirSync, renameSync, rmSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { finished } from 'node:stream/promises';
@@ -31,6 +32,18 @@ function refused(url: string): Result<never, AppError> {
   });
 }
 
+/**
+ * Apaga o temporário de um download que falhou. Uma falha ao apagar (um temporário que nem chegou a
+ * existir, como um nome longo demais) não lança: a volta continua sendo o erro do download.
+ */
+function discard(temporary: string): void {
+  try {
+    rmSync(temporary, { force: true });
+  } catch {
+    // Nada a apagar: o erro que vale é o do download.
+  }
+}
+
 /** O tamanho que o servidor diz que a resposta tem; `null` quando ele não diz. */
 function lengthOf(response: Response): number | null {
   const length = Number(response.headers.get('content-length') ?? Number.NaN);
@@ -40,7 +53,8 @@ function lengthOf(response: Response): number | null {
 /**
  * Baixa pelo `fetch` do Node, gravando aos poucos num temporário novo ao lado do destino (`wx`) e
  * medindo o SHA-256 no caminho. Só um arquivo inteiro e conferido é renomeado para o destino; um
- * download que para no meio, que demora sem chegar nada ou que não confere não deixa nada para trás.
+ * download que para no meio, que demora sem chegar nada, que não confere ou que encontra um disco que
+ * não aceita a gravação não deixa nada para trás.
  */
 export class FetchAdapter extends DownloadProvider {
   override async fetch(
@@ -51,12 +65,19 @@ export class FetchAdapter extends DownloadProvider {
     const temporary = `${remote.target}.${randomBytes(4).toString('hex')}.part`;
     const abort = new AbortController();
     let stalled = setTimeout(() => abort.abort(), STALLED_MS);
+    let unwritable: unknown = null;
     try {
       const response = await fetch(remote.url, { signal: abort.signal, redirect: 'follow' });
       if (!response.ok || response.body === null)
         return fail(failure(remote.url, new Error(`HTTP ${String(response.status)}`)));
       mkdirSync(dirname(remote.target), { recursive: true });
       const file = createWriteStream(temporary, { flags: 'wx' });
+      // Um disco que não aceita a gravação (ao abrir ou no meio) guarda o erro e cancela o pedido: o
+      // laço do corpo para, a espera pelo `drain` destrava e o resto do corpo não é lido.
+      file.on('error', (error) => {
+        unwritable = error;
+        abort.abort(error);
+      });
       const hash = createHash('sha256');
       const total = lengthOf(response);
       let received = 0;
@@ -65,10 +86,7 @@ export class FetchAdapter extends DownloadProvider {
         stalled = setTimeout(() => abort.abort(), STALLED_MS);
         hash.update(chunk);
         received += chunk.length;
-        if (!file.write(chunk))
-          await new Promise<void>((resume) => {
-            file.once('drain', () => resume());
-          });
+        if (!file.write(chunk)) await once(file, 'drain', { signal: abort.signal });
         progress(received, total);
       }
       file.end();
@@ -84,8 +102,8 @@ export class FetchAdapter extends DownloadProvider {
       renameSync(temporary, remote.target);
       return ok(remote.target);
     } catch (error) {
-      rmSync(temporary, { force: true });
-      return fail(failure(remote.url, error));
+      discard(temporary);
+      return fail(failure(remote.url, unwritable ?? error));
     } finally {
       clearTimeout(stalled);
     }

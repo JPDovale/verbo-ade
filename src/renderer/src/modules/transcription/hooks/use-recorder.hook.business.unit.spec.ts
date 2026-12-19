@@ -108,8 +108,8 @@ class FakeContext {
   }
 }
 
-/** O áudio do navegador, com o microfone respondendo como a spec diz. */
-function browserAudio(getUserMedia: () => Promise<unknown>): void {
+/** O áudio do navegador, com o microfone respondendo como a spec diz (ao que se pediu dele). */
+function browserAudio(getUserMedia: (constraints: unknown) => Promise<unknown>): void {
   audio.processors = [];
   audio.stopped = 0;
   audio.closed = 0;
@@ -129,6 +129,9 @@ function frame(samples: number, value: number): Frame {
   return { inputBuffer: { getChannelData: () => new Float32Array(samples).fill(value) } };
 }
 
+/** Os ajustes do ditado de uma máquina de 8 núcleos, os padrões. */
+const TUNED = { chunk: 1000, threads: 4, noiseSuppression: true };
+
 const RECORDING = {
   id: 'rec-t1',
   startedAt: '2026-12-08T12:00:00.000Z',
@@ -142,6 +145,11 @@ describe('useRecorder', () => {
   test('[USER0-BUS-U01] records, sends the audio in pieces of 2 s and gives the text when it stops', async () => {
     browserAudio(microphone);
     const calls = serverAnswering({
+      'transcription:tuning': ok({
+        dictation: { ...TUNED, chunk: 2000 },
+        defaults: TUNED,
+        cores: 8,
+      }),
       'transcription:start': ok(RECORDING),
       'transcription:append': ok({ ...RECORDING, seconds: 2 }),
       'transcription:transcribe': ok({ ...RECORDING, status: 'transcribed', text: 'olá, mundo' }),
@@ -167,12 +175,13 @@ describe('useRecorder', () => {
       1,
     ]);
     expect(calls.map((call) => call.channel)).toStrictEqual([
+      'transcription:tuning',
       'transcription:start',
       'transcription:append',
       'transcription:append',
       'transcription:transcribe',
     ]);
-    expect(calls[2]?.input).toStrictEqual({
+    expect(calls[3]?.input).toStrictEqual({
       id: 'rec-t1',
       sequence: 1,
       data: btoa('\x00\x40'.repeat(8000)),
@@ -350,6 +359,7 @@ describe('useRecorder', () => {
     });
     await waitFor(() =>
       expect(calls.map((call) => call.channel)).toStrictEqual([
+        'transcription:tuning',
         'transcription:start',
         'transcription:append',
       ]),
@@ -369,10 +379,15 @@ describe('useRecorder', () => {
       { step: 'idle' },
       ['start', 'cancel'],
       1,
-      ['transcription:start', 'transcription:append'],
+      ['transcription:tuning', 'transcription:start', 'transcription:append'],
     ]);
     expect([calls.map((call) => call.channel), calls.at(-1)?.input, told]).toStrictEqual([
-      ['transcription:start', 'transcription:append', 'transcription:cancel'],
+      [
+        'transcription:tuning',
+        'transcription:start',
+        'transcription:append',
+        'transcription:cancel',
+      ],
       { id: 'rec-t1' },
       ['start', 'cancel'],
     ]);
@@ -464,7 +479,12 @@ describe('useRecorder', () => {
       told,
       audio.stopped,
     ]).toStrictEqual([
-      ['transcription:start', 'transcription:append', 'transcription:cancel'],
+      [
+        'transcription:tuning',
+        'transcription:start',
+        'transcription:append',
+        'transcription:cancel',
+      ],
       { id: 'rec-t1' },
       [],
       1,
@@ -496,7 +516,7 @@ describe('useRecorder', () => {
     transcribed.deliver(ok({ ...RECORDING, status: 'transcribed', text: 'olá' }));
     await stopping.done;
     expect([calls.map((call) => call.channel), told]).toStrictEqual([
-      ['transcription:start', 'transcription:transcribe'],
+      ['transcription:tuning', 'transcription:start', 'transcription:transcribe'],
       [],
     ]);
   });
@@ -516,6 +536,132 @@ describe('useRecorder', () => {
     expect([result.current.state, told]).toStrictEqual([
       { step: 'idle' },
       ['start', 'Permission denied'],
+    ]);
+  });
+
+  test('[USER0-BUS-U15] with pieces of 500 ms read from the server, a piece goes as soon as half a second arrives', async () => {
+    browserAudio(microphone);
+    const calls = serverAnswering({
+      'transcription:tuning': ok({
+        dictation: { ...TUNED, chunk: 500 },
+        defaults: TUNED,
+        cores: 8,
+      }),
+      'transcription:start': ok(RECORDING),
+      'transcription:append': ok({ ...RECORDING, seconds: 0.512 }),
+    });
+    const { result } = renderHook(() => useRecorder({ onText: () => {}, onFailure: () => {} }));
+    await act(() => result.current.start());
+    await act(async () => {
+      audio.processors[0]?.onaudioprocess?.(frame(4096, 0));
+      await Promise.resolve();
+    });
+    const before = calls.map((call) => call.channel);
+    await act(async () => {
+      audio.processors[0]?.onaudioprocess?.(frame(4096, 0));
+      await Promise.resolve();
+    });
+    await waitFor(() => expect(calls.at(-1)?.channel).toBe('transcription:append'));
+    expect([before, calls.map((call) => call.channel), calls[2]?.input]).toStrictEqual([
+      ['transcription:tuning', 'transcription:start'],
+      ['transcription:tuning', 'transcription:start', 'transcription:append'],
+      { id: 'rec-t1', sequence: 0, data: btoa('\x00\x00'.repeat(8192)) },
+    ]);
+  });
+
+  test('[USER0-BUS-U16] with pieces of 5000 ms read from the server, nothing goes before five seconds arrive', async () => {
+    browserAudio(microphone);
+    const calls = serverAnswering({
+      'transcription:tuning': ok({
+        dictation: { ...TUNED, chunk: 5000 },
+        defaults: TUNED,
+        cores: 8,
+      }),
+      'transcription:start': ok(RECORDING),
+      'transcription:append': ok({ ...RECORDING, seconds: 5 }),
+    });
+    const { result } = renderHook(() => useRecorder({ onText: () => {}, onFailure: () => {} }));
+    await act(() => result.current.start());
+    await act(async () => {
+      audio.processors[0]?.onaudioprocess?.(frame(79_999, 0));
+      await Promise.resolve();
+    });
+    const before = calls.map((call) => call.channel);
+    await act(async () => {
+      audio.processors[0]?.onaudioprocess?.(frame(1, 0));
+      await Promise.resolve();
+    });
+    await waitFor(() => expect(calls.at(-1)?.channel).toBe('transcription:append'));
+    expect([before, calls.map((call) => call.channel), calls[2]?.input]).toStrictEqual([
+      ['transcription:tuning', 'transcription:start'],
+      ['transcription:tuning', 'transcription:start', 'transcription:append'],
+      { id: 'rec-t1', sequence: 0, data: btoa('\x00\x00'.repeat(80_000)) },
+    ]);
+  });
+
+  test('[USER0-BUS-U17] the noise suppression read from the server goes to the microphone, with the echo still taken out', async () => {
+    const asked: unknown[] = [];
+    browserAudio((constraints) => {
+      asked.push(constraints);
+      return microphone();
+    });
+    serverAnswering({
+      'transcription:tuning': ok({
+        dictation: { ...TUNED, noiseSuppression: false },
+        defaults: TUNED,
+        cores: 8,
+      }),
+      'transcription:start': ok(RECORDING),
+    });
+    const { result } = renderHook(() => useRecorder({ onText: () => {}, onFailure: () => {} }));
+    await act(() => result.current.start());
+    expect([result.current.state, asked]).toStrictEqual([
+      { step: 'recording' },
+      [{ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: false } }],
+    ]);
+  });
+
+  test('[USER0-BUS-U18] a server that cannot give the tuning records in pieces of 1 s with the noise taken out, without a failure', async () => {
+    const asked: unknown[] = [];
+    browserAudio((constraints) => {
+      asked.push(constraints);
+      return microphone();
+    });
+    const calls = serverAnswering({
+      'transcription:tuning': fail({
+        code: 'unknown-channel',
+        message: 'O servidor não conhece transcription:tuning.',
+      }),
+      'transcription:start': ok(RECORDING),
+      'transcription:append': ok({ ...RECORDING, seconds: 1 }),
+    });
+    const failures: string[] = [];
+    const { result } = renderHook(() =>
+      useRecorder({ onText: () => {}, onFailure: (message) => failures.push(message) }),
+    );
+    await act(() => result.current.start());
+    await act(async () => {
+      audio.processors[0]?.onaudioprocess?.(frame(15_999, 0));
+      await Promise.resolve();
+    });
+    const before = calls.map((call) => call.channel);
+    await act(async () => {
+      audio.processors[0]?.onaudioprocess?.(frame(1, 0));
+      await Promise.resolve();
+    });
+    await waitFor(() => expect(calls.at(-1)?.channel).toBe('transcription:append'));
+    expect([
+      result.current.state,
+      failures,
+      asked,
+      before,
+      calls.map((call) => call.channel),
+    ]).toStrictEqual([
+      { step: 'recording' },
+      [],
+      [{ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true } }],
+      ['transcription:tuning', 'transcription:start'],
+      ['transcription:tuning', 'transcription:start', 'transcription:append'],
     ]);
   });
 });

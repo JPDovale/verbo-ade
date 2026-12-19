@@ -5,12 +5,14 @@ import { LimitHandler } from '../modules/machine/handlers/limit.handler';
 import { LimitsHandler } from '../modules/machine/handlers/limits.handler';
 import { UsageHandler } from '../modules/machine/handlers/usage.handler';
 import { DiskRepository } from '../modules/machine/repositories/disk.repository';
+import { GpuRepository } from '../modules/machine/repositories/gpu.repository';
 import { LimitsRepository } from '../modules/machine/repositories/limits.repository';
 import { DiskService } from '../modules/machine/services/disk.service';
 import { LimitService } from '../modules/machine/services/limit.service';
 import { LimitsService } from '../modules/machine/services/limits.service';
 import { UsageService } from '../modules/machine/services/usage.service';
 import { DockerCliAdapter } from '../shared/providers/containers/adapters/docker-cli.adapter';
+import { NvidiaSmiAdapter } from '../shared/providers/gpu/adapters/nvidia-smi.adapter';
 import { TreeAdapter } from '../shared/providers/meter/adapters/tree.adapter';
 import type { Assembled, Base } from './base';
 import { containersConfig, processTree } from './system';
@@ -57,17 +59,19 @@ function machineJob(base: Base, disk: DiskService): Job {
 }
 
 /**
- * A máquina do servidor: o quanto ela gasta (a CPU, a memória e os discos, lidos de 5 em 5 minutos)
- * e quantos trabalhos rodam nela ao mesmo tempo, somando todos os projetos (o `machine.yaml` da
- * pasta privada).
+ * A máquina do servidor: o quanto ela gasta (a CPU, a memória, a GPU NVIDIA pelo `nvidia-smi`,
+ * quando ela tem, e os discos, lidos de 5 em 5 minutos) e quantos trabalhos rodam nela ao mesmo
+ * tempo, somando todos os projetos (o `machine.yaml` da pasta privada). O que se sabe da GPU nasce
+ * uma vez: sem ela, o `nvidia-smi` não roda de novo até o servidor reiniciar.
  */
 export function machine(base: Base): Assembled<Machine> {
   const limits = new LimitsRepository(base.documents);
   const meter = new TreeAdapter(processTree);
   const disk = new DiskRepository();
+  const gpu = new GpuRepository();
   return {
     handlers: [
-      new UsageHandler(new UsageService(meter, disk)),
+      new UsageHandler(new UsageService(meter, disk, new NvidiaSmiAdapter(), gpu)),
       new LimitsHandler(new LimitsService(limits)),
       new LimitHandler(new LimitService(limits, base.transport)),
     ],

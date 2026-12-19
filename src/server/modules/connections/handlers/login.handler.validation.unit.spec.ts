@@ -49,6 +49,7 @@ function handler(): LoginHandler {
       account().accounts,
       new RuntimeService(new HarnessMock(), new HarnessMock({ harness: 'codex' })),
       new LoginsRepository(),
+      { headless: false },
     ),
   );
 }
@@ -92,5 +93,26 @@ describe('LoginHandler (validation)', () => {
       ok: false,
       error: { code: 'invalid-input', message: '(raiz): Unrecognized key: "userCode"' },
     });
+  });
+
+  test('[CNLOGH-VAL-U05] refuses a remote that is not a boolean', async () => {
+    expect(await dispatch(handler(), { id: 'codex-trabalho', remote: 'sim' })).toStrictEqual({
+      ok: false,
+      error: {
+        code: 'invalid-input',
+        message: 'remote: Invalid input: expected boolean, received string',
+      },
+    });
+  });
+
+  test('[CNLOGH-VAL-U06] accepts the id alone, or with remote', async () => {
+    const started = {
+      ok: true,
+      value: { id: 'codex-trabalho', url: 'https://login.example/authorize', needsCode: false },
+    };
+    expect(await dispatch(handler(), { id: 'codex-trabalho' })).toStrictEqual(started);
+    expect(await dispatch(handler(), { id: 'codex-trabalho', remote: true })).toStrictEqual(
+      started,
+    );
   });
 });

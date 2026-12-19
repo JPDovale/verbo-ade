@@ -47,8 +47,8 @@ export interface Connections {
 
 /**
  * As conexões: as contas dos harnesses (cada uma com o segredo no cofre), os logins em andamento, os
- * MCPs e os harnesses desta máquina. Sem interface nesta máquina (`headless`), quem a usa é a interface
- * de outra, e os logins não podem voltar pelo `localhost` daqui.
+ * MCPs e os harnesses desta máquina. O login decide a cada chamada se volta por dispositivo: quando a
+ * interface que pede é de outra máquina, ou sem interface nesta (`headless`), quem a usa é a de outra.
  */
 export function connections(base: Base, headless: boolean): Assembled<Connections> {
   const { documents, secrets } = base;
@@ -57,7 +57,7 @@ export function connections(base: Base, headless: boolean): Assembled<Connection
   const mcps = new McpsRepository(secrets);
   const accounts = new AccountService(registry, secrets, documents, mcps);
   const logins = new LoginsRepository();
-  const [first, second] = harnesses(base.limits.longWait, headless);
+  const [first, second] = harnesses(base.limits.longWait);
   const runtimes = new RuntimeService(first, second);
   const status = new StatusService(accounts, runtimes, registry);
   return {
@@ -70,7 +70,7 @@ export function connections(base: Base, headless: boolean): Assembled<Connection
       new RemoveHandler(
         new LeaveService(new RemoveService(registry, secrets, documents, bindings), base.transport),
       ),
-      new LoginHandler(new LoginService(accounts, runtimes, logins)),
+      new LoginHandler(new LoginService(accounts, runtimes, logins, { headless })),
       new AnswerHandler(new AnswerService(logins)),
       new FinishHandler(new FinishService(logins, status, base.transport)),
       new CancelHandler(new CancelService(logins)),
