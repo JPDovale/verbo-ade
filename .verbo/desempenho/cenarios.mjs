@@ -2,14 +2,15 @@
 // janela (headless, perfil novo e temporário, 1280×800), conduz a interface servida pelo producao.sh
 // (ou pelo `pnpm dev:web`) pelo protocolo do DevTools e lê o instrumento do modo web em cada cenário:
 // a carga (1 de aquecimento e 5 medidas), as trocas de chat e de contexto (10 cada), as 100 teclas no
-// composer, o chat longo aberto, a ociosidade de 60 s e o abrir e fechar janelas em ciclos (numa área
-// de 2560×1440). Precisa da carga sintética (carga.sh) no servidor do sandbox. Grava o JSON com cada
+// composer, o chat longo aberto, a ociosidade de 60 s, o abrir e fechar janelas em ciclos (numa área
+// de 2560×1440) e o menu de um chat da barra lateral (abrir e arquivar). Precisa da carga sintética (carga.sh) no servidor do sandbox. Grava o JSON com cada
 // repetição e imprime o resumo (as medianas).
 //
 // Uso: node .verbo/desempenho/cenarios.mjs <url da página> <arquivo .json de saída>
 //      (CHROME=<binário> troca o Chrome; o padrão é google-chrome; CENARIOS=longo roda só os do
 //      chat longo: a troca curto → longo e o chat longo aberto; CENARIOS=janelas roda só o abrir e
-//      fechar janelas; CICLOS=<n> troca os 20 ciclos medidos dele, só para conferir o roteiro)
+//      fechar janelas; CICLOS=<n> troca os 20 ciclos medidos dele, só para conferir o roteiro;
+//      CENARIOS=menu roda só o menu da barra lateral)
 import { execFileSync, spawn } from 'node:child_process';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { cpus, loadavg, tmpdir, totalmem } from 'node:os';
@@ -26,6 +27,10 @@ if (!url || !saida) {
 const SO_LONGO = process.env.CENARIOS === 'longo';
 /** Só o abrir e fechar janelas (CENARIOS=janelas), o cenário 8. */
 const SO_JANELAS = process.env.CENARIOS === 'janelas';
+/** Só o menu de um chat da barra lateral (CENARIOS=menu), o cenário 9. */
+const SO_MENU = process.env.CENARIOS === 'menu';
+/** Os ciclos medidos do cenário 9 (abrir o menu, arquivar e, fora da medida, desarquivar). */
+const CICLOS_MENU = 10;
 
 /** As janelas de cada ciclo, na ordem: 5 chats curtos do Projeto 1 e o do terminal, por último. */
 const JANELAS = [1, 2, 3, 4, 5].map((n) => `Chat do projeto 1 (0${n})`).concat('Chat com terminal');
@@ -217,7 +222,8 @@ async function cenarios(aba) {
     cpuMs: gasto(inicio, await cpu(aba)),
   };
   const janelas = await abrirEFechar(aba);
-  return { carga, troca: { curtoCurto, curtoLongo, contexto }, teclas, longo, ocioso, janelas };
+  const menu = await menuDaBarra(aba);
+  return { carga, troca: { curtoCurto, curtoLongo, contexto }, teclas, longo, ocioso, janelas, menu };
 }
 
 /**
@@ -328,6 +334,25 @@ async function abrirEFechar(aba) {
   }
 }
 
+/**
+ * O cenário 9: o menu de um chat da barra lateral, na carga recém-carregada e assentada (o contexto
+ * pessoal). Um ciclo: o clique direito no chat até o menu à mostra, Arquivar até o chat sair da barra
+ * e, fora da medida, o desarquivar pelo servidor, até ele voltar. 1 ciclo de aquecimento e 10 medidos.
+ */
+async function menuDaBarra(aba) {
+  await carregar(aba);
+  await avaliar(aba, '__cenario.carga()');
+  const ciclo = async () => {
+    const abrir = await avaliar(aba, em('abrirMenu', CHAT_A));
+    const arquivar = await avaliar(aba, em('arquivar', CHAT_A));
+    await avaliar(aba, em('desarquivar', CHAT_A));
+    return { abrir, arquivar };
+  };
+  const aquecimento = await ciclo();
+  const ciclos = await repetir(CICLOS_MENU, ciclo);
+  return { chat: CHAT_A, aquecimento, ciclos };
+}
+
 const mediana = (valores) => {
   const ordem = valores.toSorted((a, b) => a - b);
   return ordem[Math.ceil(ordem.length / 2) - 1];
@@ -423,10 +448,31 @@ function resumoJanelas(dados) {
   };
 }
 
+/** Os números do cenário 9 que se resumem: os tempos (até o efeito na tela e até assentar) e as contagens. */
+const MENU = ['viuMs', 'ms', 'commits', 'componentes', 'longTasks', 'longTasksMs', 'chamadas'];
+
+/**
+ * O resumo do cenário 9: de abrir e de arquivar, as medianas dos ciclos medidos e, do primeiro, quais
+ * componentes renderam, as raízes de cada commit e as chamadas por operação (as contagens se repetem).
+ */
+function resumoMenu(menu) {
+  const de = (acao) => ({
+    ...medianas(
+      menu.ciclos.map((ciclo) => ciclo[acao]),
+      MENU,
+    ),
+    renders: menu.ciclos[0]?.[acao].renders,
+    raizes: menu.ciclos[0]?.[acao].raizes,
+    porOperacao: menu.ciclos[0]?.[acao].porOperacao,
+  });
+  return { chat: menu.chat, abrir: de('abrir'), arquivar: de('arquivar') };
+}
+
 function resumir(dados) {
   const carga = ['fcp', 'lcp', 'assentou', 'commits', 'longTasks', 'longTasksMs', 'chamadas'];
   const troca = TROCA;
   if (SO_JANELAS) return { janelas: resumoJanelas(dados.janelas) };
+  if (SO_MENU) return { menu: resumoMenu(dados.menu) };
   if (SO_LONGO)
     return {
       curtoLongo: medianas(dados.troca.curtoLongo, troca),
@@ -441,6 +487,7 @@ function resumir(dados) {
     longo: resumoLongo(dados.longo),
     ocioso: dados.ocioso,
     janelas: resumoJanelas(dados.janelas),
+    menu: resumoMenu(dados.menu),
   };
 }
 
@@ -464,6 +511,13 @@ const maquina = () => ({
   carga: loadavg().map((valor) => Math.round(valor * 100) / 100),
 });
 
+/** Os cenários pedidos em CENARIOS (sem ele, todos). */
+async function escolhidos(aba) {
+  if (SO_JANELAS) return { janelas: await abrirEFechar(aba) };
+  if (SO_MENU) return { menu: await menuDaBarra(aba) };
+  return SO_LONGO ? soLongo(aba) : cenarios(aba);
+}
+
 const perfil = mkdtempSync(join(tmpdir(), 'verbo-desempenho-'));
 const { chrome, endereco } = abrirChrome(perfil);
 try {
@@ -472,9 +526,7 @@ try {
   await aba.enviar('Performance.enable');
   const antes = maquina();
   const versao = await avaliar(aba, 'navigator.userAgent');
-  const dados = SO_JANELAS
-    ? { janelas: await abrirEFechar(aba) }
-    : await (SO_LONGO ? soLongo(aba) : cenarios(aba));
+  const dados = await escolhidos(aba);
   const resultado = {
     url,
     codigo: codigoMedido(),

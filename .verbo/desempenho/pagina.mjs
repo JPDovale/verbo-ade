@@ -368,6 +368,74 @@ async function vivos(sandbox) {
   };
 }
 
+/**
+ * Espera, quadro a quadro, até `pronto()` valer: o instante do quadro em que valeu (passado o limite,
+ * nada).
+ */
+async function quandoValer(pronto, limite = 10000) {
+  const inicio = performance.now();
+  while (!pronto()) {
+    if (performance.now() - inicio > limite) return null;
+    await quadro();
+  }
+  return performance.now();
+}
+
+/** O menu aberto na página, se há um. */
+function menuAberto() {
+  return document.querySelector('[role="menu"]');
+}
+
+/**
+ * Uma medida do cenário 9: o resumo (até o quadro seguinte ao último commit), quando a tela mostrou o
+ * efeito (o menu, o chat fora da barra) e as raízes de cada commit (de onde partiu cada atualização).
+ */
+function medidaMenu(lido, desde, viu) {
+  return {
+    ...resumo(lido, desde),
+    viuMs: viu === null ? null : arredonda(viu - desde),
+    raizes: lido.app.map((commit) => commit.roots),
+  };
+}
+
+/** O clique direito no chat `titulo` da barra: do clique ao menu à mostra, e até assentar. */
+async function abrirMenu(titulo) {
+  await assentar(performance.now());
+  const item = botao(titulo);
+  if (!item) throw new Error(`cenário: não achei o chat "${titulo}" na barra`);
+  leitor().reset();
+  const desde = performance.now();
+  item.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, button: 2 }));
+  const viu = await quandoValer(() => menuAberto() !== null);
+  return medidaMenu(await assentar(desde), desde, viu);
+}
+
+/** Arquivar, no menu aberto: do clique até o chat `titulo` sair da barra, e até assentar. */
+async function arquivar(titulo) {
+  const opcoes = [...(menuAberto()?.querySelectorAll('button') ?? [])];
+  const acao = opcoes.find((opcao) => opcao.textContent.trim() === 'Archive');
+  if (!acao) throw new Error('cenário: não achei "Archive" no menu');
+  leitor().reset();
+  const desde = performance.now();
+  acao.click();
+  const viu = await quandoValer(() => botao(titulo) === undefined);
+  return medidaMenu(await assentar(desde), desde, viu);
+}
+
+/** Fora da medida: desarquiva o chat `titulo` pelo servidor e espera ele voltar à barra e assentar. */
+async function desarquivar(titulo) {
+  const listados = await window.verbo.chats.list({});
+  const chat = listados.ok
+    ? listados.value.chats.find((one) => one.title === titulo)
+    : undefined;
+  if (!chat) throw new Error(`cenário: não achei o chat "${titulo}" no servidor`);
+  const feito = await window.verbo.chats.archive({ id: chat.id, archived: false });
+  if (!feito.ok) throw new Error(`cenário: o desarquivar falhou: ${feito.error.message}`);
+  if ((await quandoValer(() => botao(titulo) !== undefined)) === null)
+    throw new Error(`cenário: o chat "${titulo}" não voltou à barra`);
+  await assentar(performance.now());
+}
+
 /** O que a página expõe aos cenários (o cenarios.mjs chama cada um pelo nome). */
 const EXPOSTAS = [
   assentar,
@@ -386,6 +454,9 @@ const EXPOSTAS = [
   fecharShell,
   abertas,
   vivos,
+  abrirMenu,
+  arquivar,
+  desarquivar,
 ];
 const AUXILIARES = [
   espera,
@@ -406,6 +477,9 @@ const AUXILIARES = [
   medidaJanela,
   falhaDoShell,
   nosNoDocumento,
+  quandoValer,
+  menuAberto,
+  medidaMenu,
 ];
 
 /** O script injetado na página: as funções acima e o objeto dos cenários, num escopo só dele. */
