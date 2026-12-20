@@ -235,4 +235,23 @@ describe('ScopeService', () => {
       },
     });
   });
+
+  test('[SCOPE-BUS-U10] a path that starts with -, which the tool would read as an option, is refused; a - further on is not', () => {
+    const option = 'começa com -, e a ferramenta o leria como uma opção';
+    expect(scope(['--plugin=x.js'])).toStrictEqual({
+      ok: false,
+      error: {
+        code: 'invalid-paths',
+        message: `Caminho recusado: "--plugin=x.js" ${option}. ${RELATIVE}`,
+      },
+    });
+    expect(scope(['./-x/a.spec.ts'])).toStrictEqual({
+      ok: false,
+      error: {
+        code: 'invalid-paths',
+        message: `Caminho recusado: "./-x/a.spec.ts" ${option}. ${RELATIVE}`,
+      },
+    });
+    expect(scope(['src/-x/a-b.spec.ts'])).toStrictEqual(accepted(['src/-x/a-b.spec.ts']));
+  });
 });

@@ -15065,6 +15065,10 @@
       "spec": "src/server/modules/tests/services/scope.service.business.unit.spec.ts",
       "assertions": 3
     },
+    "SCOPE-BUS-U10": {
+      "spec": "src/server/modules/tests/services/scope.service.business.unit.spec.ts",
+      "assertions": 3
+    },
     "SCOREL-BUS-U01": {
       "spec": "src/renderer/src/design-system/primitives/score-line.primitive.business.unit.spec.tsx",
       "assertions": 6

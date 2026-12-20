@@ -67,7 +67,9 @@ function headOf(run: TestRun, log: string | null): string[] {
 /**
  * Numa execução com caminhos, as baterias que não rodaram sobre eles: as que ficaram de fora do
  * pedido (sem `paths` na receita) e as puladas porque a receita mudou antes da vez delas (a bateria
- * saiu, ou perdeu o `paths`). Numa cancelada, as puladas são do cancelamento: nada a dizer.
+ * saiu, ou perdeu o `paths`). Uma bateria pulada assim faz a execução falhar: as puladas só são
+ * explicadas na que falhou (numa cancelada, ou ainda rodando com um cancelamento a caminho, elas são
+ * do cancelamento).
  */
 function scopedOf(run: TestRun): string[] {
   if (run.paths === undefined) return [];
@@ -78,7 +80,7 @@ function scopedOf(run: TestRun): string[] {
   const skipped = run.results
     .filter((result) => result.status === 'skipped')
     .map((result) => result.suite);
-  return skipped.length === 0 || run.status === 'cancelled'
+  return skipped.length === 0 || run.status !== 'failed'
     ? pathless
     : [
         ...pathless,
@@ -95,7 +97,7 @@ function suiteOf(suite: Suite): string {
 /** O que a descrição da `run_tests` diz dos caminhos: quais baterias os aceitam e como pedir. */
 function pathsOf(suites: readonly Suite[]): string {
   return suites.some((suite) => suite.paths !== undefined)
-    ? 'Com paths (arquivos, pastas ou globs, relativos à raiz da cópia testada), só rodam as baterias que aceitam caminhos (as marcadas com [aceita caminhos]), e só sobre eles: sem suites, rodam todas essas (o relatório lista as que não rodaram), e pedir em suites uma que não aceita é recusado. Passe specs ou pastas de specs: um caminho que não casa com nada faz a bateria falhar.'
+    ? 'Com paths (arquivos, pastas ou globs com *, ? e **, relativos à raiz da cópia testada; chaves como {a,b} não são expandidas: passe um caminho por alternativa), só rodam as baterias que aceitam caminhos (as marcadas com [aceita caminhos]), e só sobre eles: sem suites, rodam todas essas (o relatório lista as que não rodaram), e pedir em suites uma que não aceita é recusado. Passe specs ou pastas de specs: um caminho que não casa com nada faz a bateria falhar.'
     : 'Nenhuma bateria deste projeto aceita caminhos: um pedido com paths é recusado.';
 }
 

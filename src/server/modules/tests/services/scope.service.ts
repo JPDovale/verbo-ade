@@ -32,13 +32,17 @@ function normalized(path: string): Result<string, string> {
   if (segments.includes('..')) return fail('sai da cópia (tem um segmento ..)');
   if (segments.length === 0)
     return fail('é a raiz da cópia; para o repositório inteiro, não passe caminhos');
+  // Um caminho que começa com `-` chegaria à ferramenta como uma opção dela.
+  if (segments[0]?.startsWith('-') === true)
+    return fail('começa com -, e a ferramenta o leria como uma opção');
   return ok(segments.join('/'));
 }
 
 /**
  * Os caminhos prontos para as baterias: com `/` no lugar de `\`, sem `./`, sem `/` repetida nem no
  * fim, sem repetidos e em ordem (os globs ficam como vieram). Recusa o caminho vazio, o absoluto, o
- * que tem quebra de linha ou NUL, o que sai da cópia com `..` e o que é a raiz, e mais de 100.
+ * que tem quebra de linha ou NUL, o que sai da cópia com `..`, o que é a raiz e o que começa com
+ * `-` (seria uma opção da ferramenta), e mais de 100.
  */
 function pathsOf(paths: readonly string[]): Result<string[], AppError> {
   if (paths.length > LIMIT)

@@ -53,8 +53,10 @@ env:
 # mensagens de commit não estão aqui: a foto da fila ganha um commit do Verbo, e elas rodam como script
 # na cópia da tarefa (.verbo/agents/rigel/evals/commits.sh).
 # Um pedido com caminhos (o paths da run_tests) roda só as baterias com paths, cada uma pelo comando
-# paths dela, com os caminhos em VERBO_PATHS (um por linha). O bash com globstar expande ** e {a,b}, que
-# o /bin/sh da fila não expande; sem nullglob, um glob que não casa chega literal e a ferramenta falha.
+# paths dela, com os caminhos em VERBO_PATHS (um por linha). O bash com globstar expande *, ?, [] e **
+# (o /bin/sh da fila não expande **); chaves ({a,b}) chegam literais, porque o shell as expande antes
+# das variáveis: passe um caminho por alternativa. Sem nullglob, um glob que não casa chega literal e a
+# ferramenta falha.
 # $VERBO_PATHS vai sem aspas: um caminho com espaço no nome quebra em dois. As outras baterias olham o
 # repositório inteiro por natureza e não aceitam caminhos.
 tests:

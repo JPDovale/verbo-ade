@@ -15,10 +15,11 @@ export interface Outcome {
 
 /**
  * Roda as baterias pedidas, uma depois da outra, na vaga pronta (com a base do código em
- * `VERBO_BASE`, quando a execução tem uma, os caminhos em `VERBO_PATHS`, quando ela os tem, e as aprovações da pessoa na branch em `VERBO_APPROVALS`,
- * quando ela tem): cada resultado vai para a execução assim que sai. Uma bateria que já passou com a
- * mesma foto, a mesma base e a mesma definição não roda: o resultado vem do cache (e o de cada uma
- * que roda vai para ele: a que passou entra, a que falhou sai). Um pedido de cancelar é atendido
+ * `VERBO_BASE`, quando a execução tem uma, os caminhos em `VERBO_PATHS`, quando ela os tem, e as
+ * aprovações da pessoa na branch em `VERBO_APPROVALS`, quando ela tem): cada resultado vai para a
+ * execução assim que sai. Uma bateria que já passou com a mesma foto, a mesma base e a mesma
+ * definição não roda: o resultado vem do cache (e o de cada uma que roda vai para ele: a que passou
+ * entra, a que falhou sai). Um pedido de cancelar é atendido
  * entre uma bateria e outra (as que faltam ficam puladas). No fim, os containers da vaga são
  * derrubados com os volumes: a próxima execução começa com banco e filas limpos.
  */
