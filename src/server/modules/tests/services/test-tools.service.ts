@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import type { AppTool, Chat } from '../../../../shared/schemas/chat.schema';
-import type { SuiteResult, TestRun } from '../../../../shared/schemas/sandbox.schema';
+import type { Suite, SuiteResult, TestRun } from '../../../../shared/schemas/sandbox.schema';
 import type { GitProvider } from '../../../shared/providers/git/git.provider';
 import type { Followed, FollowService } from './follow.service';
 import type { ListService } from './list.service';
@@ -29,6 +29,12 @@ const runInput = z.object({
     .describe(
       'Rodar de novo mesmo as baterias que já passaram neste mesmo código (para ver se uma é instável). O padrão reaproveita o que já passou.',
     ),
+  paths: z
+    .array(z.string())
+    .optional()
+    .describe(
+      'Os caminhos (arquivos, pastas ou globs, relativos à raiz da cópia testada) sobre os quais as baterias rodam; sem eles, o repositório inteiro.',
+    ),
 });
 
 /** A entrada da `test_run`. */
@@ -49,11 +55,48 @@ const TAIL = 3000;
 function headOf(run: TestRun, log: string | null): string[] {
   const full =
     log === null ? [] : [`Log completo: ${log} (abaixo vai só o fim de cada bateria que falhou).`];
+  const paths = run.paths === undefined ? [] : [`Caminhos: ${run.paths.join(', ')}`];
   return [
     `Execução ${run.id}: ${run.status}`,
     `Código: ${run.branch ?? 'HEAD solto'} (foto ${run.commit.slice(0, 10)}), em ${run.source}`,
+    ...paths,
     ...full,
   ];
+}
+
+/**
+ * Numa execução com caminhos, as baterias que não rodaram sobre eles: as que ficaram de fora do
+ * pedido (sem `paths` na receita) e as puladas porque a receita mudou antes da vez delas (a bateria
+ * saiu, ou perdeu o `paths`). Numa cancelada, as puladas são do cancelamento: nada a dizer.
+ */
+function scopedOf(run: TestRun): string[] {
+  if (run.paths === undefined) return [];
+  const pathless =
+    run.pathless === undefined
+      ? []
+      : [`Não rodaram (não aceitam caminhos; sem paths na receita): ${run.pathless.join(', ')}`];
+  const skipped = run.results
+    .filter((result) => result.status === 'skipped')
+    .map((result) => result.suite);
+  return skipped.length === 0 || run.status === 'cancelled'
+    ? pathless
+    : [
+        ...pathless,
+        `Puladas (a receita mudou: a bateria saiu ou não aceita mais caminhos): ${skipped.join(', ')}`,
+      ];
+}
+
+/** Uma bateria na lista da descrição: o id, o nome e se aceita caminhos. */
+function suiteOf(suite: Suite): string {
+  const name = suite.name === undefined ? '' : ` (${suite.name})`;
+  return `${suite.id}${name}${suite.paths === undefined ? '' : ' [aceita caminhos]'}`;
+}
+
+/** O que a descrição da `run_tests` diz dos caminhos: quais baterias os aceitam e como pedir. */
+function pathsOf(suites: readonly Suite[]): string {
+  return suites.some((suite) => suite.paths !== undefined)
+    ? 'Com paths (arquivos, pastas ou globs, relativos à raiz da cópia testada), só rodam as baterias que aceitam caminhos (as marcadas com [aceita caminhos]), e só sobre eles: sem suites, rodam todas essas (o relatório lista as que não rodaram), e pedir em suites uma que não aceita é recusado. Passe specs ou pastas de specs: um caminho que não casa com nada faz a bateria falhar.'
+    : 'Nenhuma bateria deste projeto aceita caminhos: um pedido com paths é recusado.';
 }
 
 /** Uma bateria no relatório: como terminou, em quanto tempo, de onde veio e o fim da saída se falhou. */
@@ -104,6 +147,7 @@ function report({ run, log, machine }: Followed): string {
   return [
     ...head,
     ...cachedOf(run),
+    ...scopedOf(run),
     ...(suites.length > 0 ? ['Baterias:', ...suites] : []),
     ...(waiting.length > 0 && run.status !== 'cancelled' && run.status !== 'error'
       ? [`Ainda vão rodar: ${waiting.join(', ')}`]
@@ -133,14 +177,12 @@ export class TestToolsService {
     if (!project.ok) return [];
     const board = this.board.execute(project.value);
     if (!board.ok || board.value.suites.length === 0) return [];
-    const suites = board.value.suites
-      .map((suite) => `${suite.id}${suite.name === undefined ? '' : ` (${suite.name})`}`)
-      .join(', ');
+    const suites = board.value.suites.map(suiteOf).join(', ');
     const agent = chat.subject?.kind === 'agent' ? chat.subject.slug : undefined;
     return [
       {
         name: 'run_tests',
-        description: `Põe na fila de testes do projeto o código desta pasta (ou de outra worktree do projeto, em path) como está agora, inclusive o que ainda não foi commitado, e espera o resultado. Cada execução roda numa cópia isolada, com portas e containers só dela: nada que outro agente rode atrapalha, e nada aqui o atrapalha. Até ${String(board.value.parallel)} execução(ões) roda(m) ao mesmo tempo; as outras esperam a vez na fila, e a espera conta. Baterias: ${suites}. Uma bateria que já passou com este mesmo código (o mesmo conteúdo, commitado ou não), a mesma base e a mesma receita não roda de novo: o resultado vem do cache, marcado como reaproveitado (com fresh: true, roda tudo). Devolve o resultado de cada bateria (com o fim da saída das que falharam) e o caminho do log completo. Com wait: false, só põe na fila e devolve o id, para acompanhar com test_run ou desistir com cancel_tests.`,
+        description: `Põe na fila de testes do projeto o código desta pasta (ou de outra worktree do projeto, em path) como está agora, inclusive o que ainda não foi commitado, e espera o resultado. Cada execução roda numa cópia isolada, com portas e containers só dela: nada que outro agente rode atrapalha, e nada aqui o atrapalha. Até ${String(board.value.parallel)} execução(ões) roda(m) ao mesmo tempo; as outras esperam a vez na fila, e a espera conta. Baterias: ${suites}. ${pathsOf(board.value.suites)} Uma bateria que já passou com este mesmo código (o mesmo conteúdo, commitado ou não), a mesma base e a mesma receita não roda de novo: o resultado vem do cache, marcado como reaproveitado (com fresh: true, roda tudo). O cache separa as execuções limitadas a caminhos das completas: uma só reaproveita outra do mesmo tipo, e com os mesmos caminhos. Devolve o resultado de cada bateria (com o fim da saída das que falharam) e o caminho do log completo. Com wait: false, só põe na fila e devolve o id, para acompanhar com test_run ou desistir com cancel_tests.`,
         input: runInput,
         start: async (input) => {
           const parsed = runInput.safeParse(input);
@@ -155,6 +197,7 @@ export class TestToolsService {
             requester: chat.id,
             agent,
             fresh: wanted.fresh,
+            paths: wanted.paths,
           });
           if (!queued.ok) return queued.error.message;
           return await this.followed(queued.value.id, wanted.wait !== false);

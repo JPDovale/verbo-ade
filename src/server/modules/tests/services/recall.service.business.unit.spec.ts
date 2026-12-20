@@ -138,4 +138,76 @@ describe('RecallService', () => {
     );
     expect(new RecallService(queue).execute(photo('t-2'), RECIPE, 'lint')).toBeUndefined();
   });
+
+  test('[RECALL-BUS-U04] a run limited to paths never recalls a full one, nor the other way round', () => {
+    const queue = fresh();
+    const scoped = changedSuite(0, (suite) => void (suite.paths = 'pnpm vitest run $VERBO_PATHS'));
+    new RememberService(queue).execute(photo('t-1'), scoped, result('unit'));
+    new RememberService(queue).execute(
+      photo('t-2', { paths: ['src/a.spec.ts'] }),
+      scoped,
+      result('unit', { seconds: 3 }),
+    );
+    expect(
+      new RecallService(queue).execute(photo('t-3', { paths: ['src/b.spec.ts'] }), scoped, 'unit'),
+    ).toBeUndefined();
+    expect(new RecallService(queue).execute(photo('t-3'), scoped, 'unit')).toStrictEqual(
+      result('unit', { reused: 't-1' }),
+    );
+    expect(
+      new RecallService(queue).execute(photo('t-4', { paths: ['src/a.spec.ts'] }), scoped, 'unit'),
+    ).toStrictEqual(result('unit', { seconds: 3, reused: 't-2' }));
+  });
+
+  test('[RECALL-BUS-U05] two runs limited to the same paths recall each other; other paths, or a suite without paths, nothing', () => {
+    const queue = fresh();
+    const scoped = changedSuite(0, (suite) => void (suite.paths = 'pnpm vitest run $VERBO_PATHS'));
+    new RememberService(queue).execute(
+      photo('t-1', { paths: ['src/a', 'src/b'] }),
+      scoped,
+      result('unit'),
+    );
+    new RememberService(queue).execute(
+      photo('t-1', { paths: ['src/a', 'src/b'] }),
+      scoped,
+      result('e2e'),
+    );
+    expect(
+      new RecallService(queue).execute(photo('t-2', { paths: ['src/a', 'src/b'] }), scoped, 'unit'),
+    ).toStrictEqual(result('unit', { reused: 't-1' }));
+    expect(
+      new RecallService(queue).execute(photo('t-2', { paths: ['src/a'] }), scoped, 'unit'),
+    ).toBeUndefined();
+    expect(
+      new RecallService(queue).execute(
+        photo('t-2', { paths: ['src/a', 'src/b', 'src/c'] }),
+        scoped,
+        'unit',
+      ),
+    ).toBeUndefined();
+    expect(
+      new RecallService(queue).execute(photo('t-2', { paths: ['src/a', 'src/b'] }), scoped, 'e2e'),
+    ).toBeUndefined();
+  });
+
+  test('[RECALL-BUS-U06] changing the paths command of a suite keeps the key of the full run, and changes the one of the limited run', () => {
+    const queue = fresh();
+    const scoped = changedSuite(0, (suite) => void (suite.paths = 'pnpm vitest run $VERBO_PATHS'));
+    const other = changedSuite(0, (suite) => void (suite.paths = 'pnpm vitest $VERBO_PATHS'));
+    new RememberService(queue).execute(photo('t-1'), RECIPE, result('unit'));
+    new RememberService(queue).execute(
+      photo('t-2', { paths: ['src/a'] }),
+      scoped,
+      result('unit', { seconds: 3 }),
+    );
+    expect(new RecallService(queue).execute(photo('t-3'), scoped, 'unit')).toStrictEqual(
+      result('unit', { reused: 't-1' }),
+    );
+    expect(new RecallService(queue).execute(photo('t-3'), other, 'unit')).toStrictEqual(
+      result('unit', { reused: 't-1' }),
+    );
+    expect(
+      new RecallService(queue).execute(photo('t-3', { paths: ['src/a'] }), other, 'unit'),
+    ).toBeUndefined();
+  });
 });

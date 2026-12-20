@@ -8,7 +8,8 @@ import type { RememberService } from './remember.service';
 import type { SuiteService } from './suite.service';
 
 /**
- * Uma bateria da execução, na vaga pronta: pulada (a execução foi cancelada, ou ela saiu da receita),
+ * Uma bateria da execução, na vaga pronta: pulada (a execução foi cancelada, ou ela saiu da receita,
+ * ou, numa execução com caminhos, não os aceita mais),
  * do cache (já passou com a mesma chave) ou rodada. O resultado vai para a execução assim que sai e,
  * quando diz algo do código (a execução não foi cancelada), para o cache.
  */
@@ -54,11 +55,15 @@ export class StepService {
     return result;
   }
 
-  /** O resultado sem rodar a bateria (pulada, ou do cache), ou a bateria a rodar. */
+  /**
+   * O resultado sem rodar a bateria (pulada, ou do cache), ou a bateria a rodar: numa execução com
+   * caminhos, com o comando `paths` dela (sem ele na receita, pulada).
+   */
   private next(run: TestRun, ready: Ready, id: string): SuiteResult | Suite {
     const suite = ready.suites.find((item) => item.id === id);
-    if (this.queue.cancelled(run.id) || suite === undefined)
+    const command = run.paths === undefined ? suite?.run : suite?.paths;
+    if (this.queue.cancelled(run.id) || suite === undefined || command === undefined)
       return { suite: id, status: 'skipped', code: null, seconds: 0, tail: '' };
-    return this.recall.execute(run, ready.recipe, id) ?? suite;
+    return this.recall.execute(run, ready.recipe, id) ?? { ...suite, run: command };
   }
 }

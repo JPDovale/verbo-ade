@@ -25,6 +25,7 @@ import { QueueRepository } from '../repositories/queue.repository';
 import { BatteryService } from './battery.service';
 import { CancelService } from './cancel.service';
 import { EnqueueService } from './enqueue.service';
+import { ScopeService } from './scope.service';
 import { ExecuteService } from './execute.service';
 import { FinishService } from './finish.service';
 import { ListService } from './list.service';
@@ -73,6 +74,13 @@ const RECIPE =
 
 /** A mesma receita, sem os testes. */
 const UNTESTED = 'version: 1\nsetup:\n  - pnpm install\nrun: pnpm dev\nports:\n  - env: PORT\n';
+
+/**
+ * A receita com três baterias, duas que aceitam caminhos (`unit` e `lint`, com `paths`) e a `e2e`,
+ * que não aceita.
+ */
+const SCOPED =
+  'version: 1\nsetup:\n  - pnpm install\nrun: pnpm dev\nports:\n  - env: PORT\ntests:\n  parallel: 2\n  suites:\n    - id: unit\n      name: Unitários\n      run: pnpm test\n      paths: pnpm vitest run $VERBO_PATHS\n      timeout: 60\n    - id: e2e\n      run: pnpm e2e\n    - id: lint\n      run: pnpm lint\n      paths: pnpm oxlint $VERBO_PATHS\n';
 
 /**
  * O projeto `loja` (com a receita dada), a pasta das cópias e a fila de testes montada como no
@@ -129,7 +137,7 @@ function world(
   const pump = new PumpService(queue, recipes, execute, clock);
   const enqueue = new EnqueueService(
     git,
-    recipes,
+    new ScopeService(recipes),
     new AdmitService(git, queue, new RecallService(queue)),
     clock,
   );
@@ -338,5 +346,150 @@ describe('EnqueueService', () => {
       undefined,
     ]);
     expect(fresh.ok && [fresh.value.tree, fresh.value.fresh]).toStrictEqual(['arvore-loja', true]);
+  });
+
+  test('[ENQUEU-BUS-U09] without paths, a recipe whose suites accept paths queues as today, without paths nor pathless', async () => {
+    const w = world(SCOPED);
+    expect(
+      await w.enqueue.execute({ source: w.project, suites: [], requester: null, base: null }),
+    ).toStrictEqual({
+      ok: true,
+      value: testRun(w, {
+        suites: ['unit', 'e2e', 'lint'],
+        status: 'queued',
+        slot: null,
+        started: null,
+      }),
+    });
+    expect(
+      await w.enqueue.execute({
+        source: w.project,
+        suites: ['e2e'],
+        requester: null,
+        base: null,
+        paths: [],
+      }),
+    ).toStrictEqual({
+      ok: true,
+      value: testRun(w, {
+        id: 't-t2',
+        commit: 'foto-2',
+        suites: ['e2e'],
+        status: 'queued',
+        slot: null,
+        ahead: 1,
+        started: null,
+      }),
+    });
+  });
+
+  test('[ENQUEU-BUS-U10] with paths and no suites, only the suites that accept paths run, the others go to pathless', async () => {
+    const w = world(SCOPED);
+    expect(
+      await w.enqueue.execute({
+        source: w.project,
+        suites: [],
+        requester: null,
+        base: null,
+        paths: ['src/b.spec.ts', './src/a//', 'src/b.spec.ts'],
+      }),
+    ).toStrictEqual({
+      ok: true,
+      value: testRun(w, {
+        suites: ['unit', 'lint'],
+        paths: ['src/a', 'src/b.spec.ts'],
+        pathless: ['e2e'],
+        status: 'queued',
+        slot: null,
+        started: null,
+      }),
+    });
+  });
+
+  test('[ENQUEU-BUS-U11] with paths and suites that all accept them, only those run, with nothing in pathless', async () => {
+    const w = world(SCOPED);
+    expect(
+      await w.enqueue.execute({
+        source: w.project,
+        suites: ['lint'],
+        requester: null,
+        base: null,
+        paths: ['src/**/*.spec.ts'],
+      }),
+    ).toStrictEqual({
+      ok: true,
+      value: testRun(w, {
+        suites: ['lint'],
+        paths: ['src/**/*.spec.ts'],
+        status: 'queued',
+        slot: null,
+        started: null,
+      }),
+    });
+  });
+
+  test('[ENQUEU-BUS-U12] with paths, asking a suite without paths in the recipe is refused, naming the ones that accept', async () => {
+    const w = world(SCOPED);
+    expect(
+      await w.enqueue.execute({
+        source: w.project,
+        suites: ['unit', 'e2e'],
+        requester: null,
+        base: null,
+        paths: ['src/a.spec.ts'],
+      }),
+    ).toStrictEqual({
+      ok: false,
+      error: {
+        code: 'paths-unsupported',
+        message:
+          'Baterias que não aceitam caminhos (sem `paths` na receita): e2e. As que aceitam: unit, lint.',
+      },
+    });
+    expect(w.git.refs).toStrictEqual([]);
+    expect(w.queue.all()).toStrictEqual([]);
+  });
+
+  test('[ENQUEU-BUS-U13] with paths, a project without a suite that accepts them is refused, saying how to accept', async () => {
+    const w = world();
+    expect(
+      await w.enqueue.execute({
+        source: w.project,
+        suites: [],
+        requester: null,
+        base: null,
+        paths: ['src/a.spec.ts'],
+      }),
+    ).toStrictEqual({
+      ok: false,
+      error: {
+        code: 'paths-unsupported',
+        message:
+          'Nenhuma bateria do projeto aceita caminhos: escreva `paths` (o comando que roda a bateria só sobre os caminhos, que chegam em VERBO_PATHS) na bateria, em .verbo/sandbox.yaml.',
+      },
+    });
+    expect(w.git.refs).toStrictEqual([]);
+  });
+
+  test('[ENQUEU-BUS-U14] an invalid path is refused before the snapshot, which is not taken', async () => {
+    const w = world(SCOPED);
+    expect(
+      await w.enqueue.execute({
+        source: w.project,
+        suites: [],
+        requester: null,
+        base: null,
+        paths: ['src/a.spec.ts', '../fora'],
+      }),
+    ).toStrictEqual({
+      ok: false,
+      error: {
+        code: 'invalid-paths',
+        message:
+          'Caminho recusado: "../fora" sai da cópia (tem um segmento ..). Os caminhos são relativos à raiz da cópia testada.',
+      },
+    });
+    expect(w.git.refs).toStrictEqual([]);
+    expect(w.queue.all()).toStrictEqual([]);
   });
 });

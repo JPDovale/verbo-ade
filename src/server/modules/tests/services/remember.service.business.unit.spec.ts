@@ -69,6 +69,20 @@ const RECIPE = recipeStored.schema.parse({
   },
 });
 
+/** A receita em que as duas baterias aceitam caminhos (com `paths`). */
+const SCOPED = recipeStored.schema.parse({
+  version: 1,
+  setup: ['pnpm install'],
+  run: 'pnpm dev',
+  ports: [{ env: 'PORT' }],
+  tests: {
+    suites: [
+      { id: 'unit', run: 'pnpm test', paths: 'pnpm vitest run $VERBO_PATHS', timeout: 60 },
+      { id: 'e2e', run: 'pnpm e2e', paths: 'pnpm playwright test $VERBO_PATHS' },
+    ],
+  },
+});
+
 /** Uma execução da foto com a árvore `arvore-a`, na base `main`. */
 function photo(id: string, fields: Partial<TestRun> = {}): TestRun {
   return queued(id, { tree: 'arvore-a', base: 'main', suites: ['unit', 'e2e'], ...fields });
@@ -168,5 +182,52 @@ describe('RememberService', () => {
     new RememberService(queue).execute(photo('t-1'), RECIPE, result('unit'));
     expect(new RecallService(queue).execute(photo('t-2'), RECIPE, 'unit')?.reused).toBe('t-1');
     expect(new RecallService(fresh(dir)).execute(photo('t-2'), RECIPE, 'unit')).toBeUndefined();
+  });
+
+  test('[REMEMB-BUS-U06] the pass of a run limited to paths is kept apart from the full one, with the same fields as today', () => {
+    const dir = root();
+    new RememberService(fresh(dir)).execute(photo('t-1'), SCOPED, result('unit'));
+    new RememberService(fresh(dir)).execute(
+      photo('t-2', { paths: ['src/a'] }),
+      SCOPED,
+      result('unit', { seconds: 3 }),
+    );
+    const fields = ['key', 'run', 'suite', 'code', 'seconds', 'tail'];
+    expect(
+      fresh(dir)
+        .cache()
+        .map((entry) => Object.keys(entry)),
+    ).toStrictEqual([fields, fields]);
+    // O resumo dos caminhos vai só dentro da chave: uma parte a mais.
+    expect(
+      fresh(dir)
+        .cache()
+        .map((entry) => entry.key.split(' ').length),
+    ).toStrictEqual([4, 5]);
+    expect(
+      new RecallService(fresh(dir)).execute(photo('t-3', { paths: ['src/a'] }), SCOPED, 'unit'),
+    ).toStrictEqual(result('unit', { seconds: 3, reused: 't-2' }));
+    expect(new RecallService(fresh(dir)).execute(photo('t-3'), SCOPED, 'unit')).toStrictEqual(
+      result('unit', { reused: 't-1' }),
+    );
+  });
+
+  test('[REMEMB-BUS-U07] a failure of a run limited to paths takes out only the pass with the same paths', () => {
+    const queue = fresh();
+    new RememberService(queue).execute(photo('t-1'), SCOPED, result('unit'));
+    new RememberService(queue).execute(photo('t-2', { paths: ['src/a'] }), SCOPED, result('unit'));
+    new RememberService(queue).execute(photo('t-2', { paths: ['src/b'] }), SCOPED, result('unit'));
+    new RememberService(queue).execute(
+      photo('t-3', { paths: ['src/a'] }),
+      SCOPED,
+      result('unit', { status: 'failed', code: 1 }),
+    );
+    expect(
+      new RecallService(queue).execute(photo('t-4', { paths: ['src/a'] }), SCOPED, 'unit'),
+    ).toBeUndefined();
+    expect(
+      new RecallService(queue).execute(photo('t-4', { paths: ['src/b'] }), SCOPED, 'unit')?.reused,
+    ).toBe('t-2');
+    expect(new RecallService(queue).execute(photo('t-4'), SCOPED, 'unit')?.reused).toBe('t-1');
   });
 });

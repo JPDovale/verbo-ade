@@ -48,11 +48,20 @@ const recipePortSchema = z.strictObject({
     .optional(),
 });
 
-/** Uma bateria de testes do projeto: o id (que os agentes pedem), o nome, o comando e o limite. */
+/**
+ * Uma bateria de testes do projeto: o id (que os agentes pedem), o nome, o comando, o comando sobre
+ * caminhos e o limite.
+ */
 export const suiteSchema = z.strictObject({
   id: z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, 'Use kebab-case no id da bateria.'),
   name: z.string().min(1).optional(),
+  /** O comando da execução completa (o repositório inteiro). */
   run: z.string().min(1),
+  /**
+   * O comando que roda a bateria só sobre os caminhos pedidos, que chegam a ele em `VERBO_PATHS`, um
+   * por linha. Sem ele, a bateria não aceita caminhos.
+   */
+  paths: z.string().min(1).optional(),
   /** Em segundos; passou disso, a bateria é parada e conta como falha. */
   timeout: z.number().int().min(1).max(86_400).default(1800),
 });
@@ -311,6 +320,13 @@ export const testRunSchema = z.strictObject({
    */
   base: branchSchema.nullable().default(null),
   suites: z.array(z.string().min(1)),
+  /**
+   * Os caminhos (normalizados, relativos à raiz da cópia) sobre os quais as baterias rodam, só quando
+   * o pedido os limita: elas os recebem em `VERBO_PATHS`, e rodam o comando `paths` da receita.
+   */
+  paths: z.array(z.string().min(1)).min(1).optional(),
+  /** Num pedido com caminhos e sem baterias, as do projeto que ficaram de fora por não aceitá-los. */
+  pathless: z.array(z.string().min(1)).min(1).optional(),
   /** Quem pediu: um chat (o id) ou a pessoa (`null`). */
   requester: z.string().nullable(),
   /** O agente do chat que pediu (o slug), quando é o chat de um. */
@@ -370,8 +386,11 @@ export type TestCacheEntry = z.infer<typeof testCacheEntrySchema>;
 /**
  * A chave de uma bateria numa execução, no cache dos testes: a árvore da foto (o código, com o que não
  * foi commitado), a base (`VERBO_BASE`), o id e o resumo do que a define na receita (o comando, o
- * limite, o setup, as variáveis e os arquivos que entram na cópia). Sem a árvore (uma execução
- * antiga) ou sem a bateria na receita, nenhuma.
+ * limite, o setup, as variáveis e os arquivos que entram na cópia). Numa execução limitada a
+ * caminhos, o comando é o `paths` da bateria, e a chave ganha o resumo dos caminhos: uma execução
+ * completa nunca serve a uma limitada, nem o contrário (e o `paths` não muda a chave da completa).
+ * Sem a árvore (uma execução antiga), sem a bateria na receita ou, com caminhos, sem o `paths` dela,
+ * nenhuma.
  */
 export function testCacheKey(
   run: Omit<TestRun, 'ahead'>,
@@ -380,8 +399,10 @@ export function testCacheKey(
 ): string | undefined {
   const suite = recipe.tests?.suites.find((one) => one.id === id);
   if (run.tree === undefined || suite === undefined) return undefined;
+  const command = run.paths === undefined ? suite.run : suite.paths;
+  if (command === undefined) return undefined;
   const definition = JSON.stringify([
-    suite.run,
+    command,
     suite.timeout,
     recipe.setup,
     recipe.env,
@@ -389,7 +410,8 @@ export function testCacheKey(
     recipe.compose,
     recipe.tests?.envFile ?? null,
   ]);
-  return [run.tree, run.base ?? '-', id, fingerprint(definition)].join(' ');
+  const key = [run.tree, run.base ?? '-', id, fingerprint(definition)];
+  return (run.paths === undefined ? key : [...key, fingerprint(run.paths.join('\n'))]).join(' ');
 }
 
 /** Os arquivos salvos deste domínio, cada um com as migrações das versões de antes (nenhuma ainda). */
