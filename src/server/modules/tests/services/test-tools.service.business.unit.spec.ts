@@ -26,6 +26,7 @@ import { QueueRepository } from '../repositories/queue.repository';
 import { BatteryService } from './battery.service';
 import { CancelService } from './cancel.service';
 import { EnqueueService } from './enqueue.service';
+import { ScopeService } from './scope.service';
 import { ExecuteService } from './execute.service';
 import { FinishService } from './finish.service';
 import { ListService } from './list.service';
@@ -80,6 +81,12 @@ const AT = '2026-11-26T12:00:00.000Z';
  */
 const RECIPE =
   'version: 1\nsetup:\n  - pnpm install\nrun: pnpm dev\nports:\n  - env: PORT\ntests:\n  parallel: 2\n  suites:\n    - id: unit\n      name: Unitários\n      run: pnpm test\n      timeout: 60\n    - id: e2e\n      run: pnpm e2e\n';
+
+/** A mesma receita, com a `unit` aceitando caminhos (com `paths`) e a `e2e`, não. */
+const SCOPED = RECIPE.replace(
+  '      run: pnpm test\n',
+  '      run: pnpm test\n      paths: pnpm vitest run $VERBO_PATHS\n',
+);
 
 /** A mesma receita, sem os testes. */
 const UNTESTED = 'version: 1\nsetup:\n  - pnpm install\nrun: pnpm dev\nports:\n  - env: PORT\n';
@@ -142,7 +149,7 @@ function world(
   queue.readMachine(() => machine);
   const enqueue = new EnqueueService(
     git,
-    recipes,
+    new ScopeService(recipes),
     new AdmitService(git, queue, new RecallService(queue)),
     clock,
   );
@@ -250,8 +257,8 @@ describe('TestToolsService', () => {
     ).toStrictEqual([
       [
         'run_tests',
-        'Põe na fila de testes do projeto o código desta pasta (ou de outra worktree do projeto, em path) como está agora, inclusive o que ainda não foi commitado, e espera o resultado. Cada execução roda numa cópia isolada, com portas e containers só dela: nada que outro agente rode atrapalha, e nada aqui o atrapalha. Até 2 execução(ões) roda(m) ao mesmo tempo; as outras esperam a vez na fila, e a espera conta. Baterias: unit (Unitários), e2e. Uma bateria que já passou com este mesmo código (o mesmo conteúdo, commitado ou não), a mesma base e a mesma receita não roda de novo: o resultado vem do cache, marcado como reaproveitado (com fresh: true, roda tudo). Devolve o resultado de cada bateria (com o fim da saída das que falharam) e o caminho do log completo. Com wait: false, só põe na fila e devolve o id, para acompanhar com test_run ou desistir com cancel_tests.',
-        ['path', 'suites', 'wait', 'fresh'],
+        'Põe na fila de testes do projeto o código desta pasta (ou de outra worktree do projeto, em path) como está agora, inclusive o que ainda não foi commitado, e espera o resultado. Cada execução roda numa cópia isolada, com portas e containers só dela: nada que outro agente rode atrapalha, e nada aqui o atrapalha. Até 2 execução(ões) roda(m) ao mesmo tempo; as outras esperam a vez na fila, e a espera conta. Baterias: unit (Unitários), e2e. Nenhuma bateria deste projeto aceita caminhos: um pedido com paths é recusado. Uma bateria que já passou com este mesmo código (o mesmo conteúdo, commitado ou não), a mesma base e a mesma receita não roda de novo: o resultado vem do cache, marcado como reaproveitado (com fresh: true, roda tudo). O cache separa as execuções limitadas a caminhos das completas: uma só reaproveita outra do mesmo tipo, e com os mesmos caminhos. Devolve o resultado de cada bateria (com o fim da saída das que falharam) e o caminho do log completo. Com wait: false, só põe na fila e devolve o id, para acompanhar com test_run ou desistir com cancel_tests.',
+        ['path', 'suites', 'wait', 'fresh', 'paths'],
       ],
       [
         'test_run',
@@ -450,6 +457,87 @@ describe('TestToolsService', () => {
     await run?.start({ wait: false });
     expect(await run?.start({ wait: false })).toBe(
       `Execução t-t3: queued\nCódigo: main (foto foto-2), em ${w.project}\nNa fila: 0 na frente.\nAinda vão rodar: unit, e2e`,
+    );
+  });
+
+  test('[TESTTO-BUS-U18] the description marks the suites that accept paths and says how to ask with them', async () => {
+    const w = world(SCOPED);
+    const [run] = await w.tools.execute(chatIn(w.project));
+    expect(run?.description).toBe(
+      'Põe na fila de testes do projeto o código desta pasta (ou de outra worktree do projeto, em path) como está agora, inclusive o que ainda não foi commitado, e espera o resultado. Cada execução roda numa cópia isolada, com portas e containers só dela: nada que outro agente rode atrapalha, e nada aqui o atrapalha. Até 2 execução(ões) roda(m) ao mesmo tempo; as outras esperam a vez na fila, e a espera conta. Baterias: unit (Unitários) [aceita caminhos], e2e. Com paths (arquivos, pastas ou globs com *, ? e **, relativos à raiz da cópia testada; chaves como {a,b} não são expandidas: passe um caminho por alternativa), só rodam as baterias que aceitam caminhos (as marcadas com [aceita caminhos]), e só sobre eles: sem suites, rodam todas essas (o relatório lista as que não rodaram), e pedir em suites uma que não aceita é recusado. Passe specs ou pastas de specs: um caminho que não casa com nada faz a bateria falhar. Uma bateria que já passou com este mesmo código (o mesmo conteúdo, commitado ou não), a mesma base e a mesma receita não roda de novo: o resultado vem do cache, marcado como reaproveitado (com fresh: true, roda tudo). O cache separa as execuções limitadas a caminhos das completas: uma só reaproveita outra do mesmo tipo, e com os mesmos caminhos. Devolve o resultado de cada bateria (com o fim da saída das que falharam) e o caminho do log completo. Com wait: false, só põe na fila e devolve o id, para acompanhar com test_run ou desistir com cancel_tests.',
+    );
+  });
+
+  test('[TESTTO-BUS-U19] run_tests with paths runs only the suites that accept them, over them, and the report says the paths and the suites left out', async () => {
+    const w = world(SCOPED);
+    const [run, look] = await w.tools.execute(chatIn(w.project));
+    const report = run?.start({ paths: ['src/b.spec.ts', './src/a/'] });
+    await settle();
+    await end(w, 1, 0);
+    const expected = `Execução t-t1: passed\nCódigo: main (foto foto-1), em ${w.project}\nCaminhos: src/a, src/b.spec.ts\n${logLine(w)}\nVaga: 1\nNão rodaram (não aceitam caminhos; sem paths na receita): e2e\nBaterias:\n- unit: passed (0s, código 0)`;
+    expect(await report).toBe(expected);
+    expect(await look?.start({ id: 't-t1' })).toBe(expected);
+    expect(w.queue.get('t-t1')?.paths).toStrictEqual(['src/a', 'src/b.spec.ts']);
+    expect(
+      w.supervisor.spawned.slice(1).map((spawned) => [spawned.script, spawned.env['VERBO_PATHS']]),
+    ).toStrictEqual([['pnpm vitest run $VERBO_PATHS', 'src/a\nsrc/b.spec.ts']]);
+  });
+
+  test('[TESTTO-BUS-U20] run_tests with paths a suite does not accept, or with an invalid path, answers why', async () => {
+    const w = world(SCOPED);
+    const [run] = await w.tools.execute(chatIn(w.project));
+    expect(await run?.start({ suites: ['e2e'], paths: ['src/a'], wait: false })).toBe(
+      'Baterias que não aceitam caminhos (sem `paths` na receita): e2e. As que aceitam: unit.',
+    );
+    expect(await run?.start({ paths: ['/src/a'], wait: false })).toBe(
+      'Caminho recusado: "/src/a" é absoluto; diga-o a partir da raiz da cópia testada. Os caminhos são relativos à raiz da cópia testada.',
+    );
+    expect(w.queue.all()).toStrictEqual([]);
+  });
+
+  test('[TESTTO-BUS-U21] a run limited to paths with suites skipped because the recipe changed says so; a cancelled one does not', async () => {
+    const w = world(SCOPED);
+    const [, look] = await w.tools.execute(chatIn(w.project));
+    const skipped = { suite: 'unit', status: 'skipped', code: null, seconds: 0, tail: '' } as const;
+    w.queue.add(
+      testRun(w, {
+        id: 't-x1',
+        status: 'failed',
+        suites: ['unit'],
+        paths: ['src/a'],
+        results: [skipped],
+      }),
+    );
+    w.queue.add(
+      testRun(w, {
+        id: 't-x2',
+        status: 'cancelled',
+        suites: ['unit'],
+        paths: ['src/a'],
+        results: [skipped],
+      }),
+    );
+    expect(await look?.start({ id: 't-x1' })).toBe(
+      `Execução t-x1: failed\nCódigo: main (foto foto-1), em ${w.project}\nCaminhos: src/a\nVaga: 1\nPuladas (a receita mudou: a bateria saiu ou não aceita mais caminhos): unit\nBaterias:\n- unit: skipped (0s)`,
+    );
+    expect(await look?.start({ id: 't-x2' })).toBe(
+      `Execução t-x2: cancelled\nCódigo: main (foto foto-1), em ${w.project}\nCaminhos: src/a\nVaga: 1\nBaterias:\n- unit: skipped (0s)`,
+    );
+  });
+
+  test('[TESTTO-BUS-U22] run_tests of the same paths in another order reuses the limited run, never the full one', async () => {
+    const w = world(SCOPED);
+    w.git.contents.set(w.project, 'arvore-loja');
+    const [run] = await w.tools.execute(chatIn(w.project));
+    const first = run?.start({ suites: ['unit'], paths: ['src/b', 'src/a'] });
+    await settle();
+    await end(w, 1, 0);
+    await first;
+    expect(await run?.start({ paths: ['src/a', 'src/b'] })).toBe(
+      `Execução t-t3: passed\nCódigo: main (foto foto-2), em ${w.project}\nCaminhos: src/a, src/b\n1 bateria(s) não rodaram: já tinham passado com este mesmo código, base e receita (o resultado veio do cache; fresh: true roda de novo).\nNão rodaram (não aceitam caminhos; sem paths na receita): e2e\nBaterias:\n- unit: passed (0s, código 0, reaproveitada da execução t-t1)`,
+    );
+    expect(await run?.start({ suites: ['unit'], wait: false })).toBe(
+      `Execução t-t4: running\nCódigo: main (foto foto-3), em ${w.project}\nVaga: 1\nAinda vão rodar: unit`,
     );
   });
 });

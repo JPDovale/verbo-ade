@@ -29,6 +29,7 @@ import { QueueRepository } from '../repositories/queue.repository';
 import { BatteryService } from './battery.service';
 import { CancelService } from './cancel.service';
 import { EnqueueService } from './enqueue.service';
+import { ScopeService } from './scope.service';
 import { ExecuteService } from './execute.service';
 import { FinishService } from './finish.service';
 import { ListService } from './list.service';
@@ -139,7 +140,7 @@ function world(
   const pump = new PumpService(queue, recipes, execute, clock);
   const enqueue = new EnqueueService(
     git,
-    recipes,
+    new ScopeService(recipes),
     new AdmitService(git, queue, new RecallService(queue)),
     clock,
   );
@@ -448,5 +449,61 @@ describe('BatteryService', () => {
     expect(
       w.supervisor.spawned.slice(2).map((spawned) => spawned.env['VERBO_APPROVALS']),
     ).toStrictEqual([undefined, undefined]);
+  });
+
+  test('[BATTER-BUS-U09] a run limited to paths runs the paths command of each suite, with the paths in VERBO_PATHS, one per line', async () => {
+    const w = world();
+    const slot = slotOf(w);
+    const run = testRun(w, { base: 'features', paths: ['src/a', 'src/b.spec.ts'] });
+    w.queue.add(run);
+    const outcome = w.battery.execute(run, {
+      slot,
+      env: { PORT: '20001' },
+      suites: [
+        { id: 'unit', run: 'pnpm test', paths: 'pnpm vitest run $VERBO_PATHS', timeout: 60 },
+        { id: 'e2e', run: 'pnpm e2e', paths: 'pnpm playwright test $VERBO_PATHS', timeout: 1800 },
+      ],
+      recipe: READY_RECIPE,
+    });
+    await end(w, 0, 0);
+    await end(w, 1, 0);
+    expect(await outcome).toStrictEqual({ status: 'passed' });
+    expect(scripts(w)).toStrictEqual([
+      'pnpm vitest run $VERBO_PATHS',
+      'pnpm playwright test $VERBO_PATHS',
+    ]);
+    expect(w.supervisor.spawned.map((spawned) => spawned.env)).toStrictEqual([
+      {
+        FORCE_COLOR: '1',
+        CLICOLOR_FORCE: '1',
+        COMPOSE_ANSI: 'always',
+        PORT: '20001',
+        VERBO_BASE: 'features',
+        VERBO_PATHS: 'src/a\nsrc/b.spec.ts',
+      },
+      {
+        FORCE_COLOR: '1',
+        CLICOLOR_FORCE: '1',
+        COMPOSE_ANSI: 'always',
+        PORT: '20001',
+        VERBO_BASE: 'features',
+        VERBO_PATHS: 'src/a\nsrc/b.spec.ts',
+      },
+    ]);
+  });
+
+  test('[BATTER-BUS-U10] a run limited to paths whose suites no longer accept them skips them all, and fails', async () => {
+    const w = world();
+    const slot = slotOf(w);
+    const run = testRun(w, { paths: ['src/a'] });
+    w.queue.add(run);
+    expect(
+      await w.battery.execute(run, { slot, env: {}, suites: SUITES, recipe: READY_RECIPE }),
+    ).toStrictEqual({ status: 'failed' });
+    expect(w.queue.get('t-t1')?.results).toStrictEqual([
+      { suite: 'unit', status: 'skipped', code: null, seconds: 0, tail: '' },
+      { suite: 'e2e', status: 'skipped', code: null, seconds: 0, tail: '' },
+    ]);
+    expect(scripts(w)).toStrictEqual([]);
   });
 });

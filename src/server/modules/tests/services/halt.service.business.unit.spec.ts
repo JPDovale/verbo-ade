@@ -23,6 +23,7 @@ import { StageService } from '../../sandboxes/services/stage.service';
 import { QueueRepository } from '../repositories/queue.repository';
 import { BatteryService } from './battery.service';
 import { EnqueueService } from './enqueue.service';
+import { ScopeService } from './scope.service';
 import { ExecuteService } from './execute.service';
 import { FinishService } from './finish.service';
 import { HaltService } from './halt.service';
@@ -144,7 +145,12 @@ function world(at: Place = place(), records = new RecordsRepository(new FsAdapte
   const execute = new ExecuteService(slots, provision, battery, finish);
   const pump = new PumpService(queue, recipes, execute, clock);
   const request = new RequestService(
-    new EnqueueService(git, recipes, new AdmitService(git, queue, new RecallService(queue)), clock),
+    new EnqueueService(
+      git,
+      new ScopeService(recipes),
+      new AdmitService(git, queue, new RecallService(queue)),
+      clock,
+    ),
     pump,
     queue,
     new LineageService(records, new ManifestsRepository(new FsAdapter('/')), git),

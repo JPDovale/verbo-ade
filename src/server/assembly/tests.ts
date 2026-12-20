@@ -32,6 +32,7 @@ import { RecallService } from '../modules/tests/services/recall.service';
 import { RecoverService } from '../modules/tests/services/recover.service';
 import { RememberService } from '../modules/tests/services/remember.service';
 import { RequestService } from '../modules/tests/services/request.service';
+import { ScopeService } from '../modules/tests/services/scope.service';
 import { SlotService } from '../modules/tests/services/slot.service';
 import { StepService } from '../modules/tests/services/step.service';
 import { SuiteService } from '../modules/tests/services/suite.service';
@@ -94,7 +95,7 @@ function batteries(base: Base, sandboxes: Sandboxes, queue: QueueRepository, nee
   const execute = new ExecuteService(slots, provision, battery, finish);
   const pump = new PumpService(queue, recipes, execute, clock);
   const request = new RequestService(
-    new EnqueueService(git, recipes, new AdmitService(git, queue, recall), clock),
+    new EnqueueService(git, new ScopeService(recipes), new AdmitService(git, queue, recall), clock),
     pump,
     queue,
     new LineageService(records, needs.manifests, git),

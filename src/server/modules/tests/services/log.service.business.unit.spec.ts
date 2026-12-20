@@ -24,6 +24,7 @@ import { QueueRepository } from '../repositories/queue.repository';
 import { BatteryService } from './battery.service';
 import { CancelService } from './cancel.service';
 import { EnqueueService } from './enqueue.service';
+import { ScopeService } from './scope.service';
 import { ExecuteService } from './execute.service';
 import { FinishService } from './finish.service';
 import { ListService } from './list.service';
@@ -134,7 +135,7 @@ function world(
   const pump = new PumpService(queue, recipes, execute, clock);
   const enqueue = new EnqueueService(
     git,
-    recipes,
+    new ScopeService(recipes),
     new AdmitService(git, queue, new RecallService(queue)),
     clock,
   );

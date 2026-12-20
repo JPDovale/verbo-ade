@@ -7609,6 +7609,15 @@
       },
       "level": "unit"
     },
+    "src/server/modules/tests/services/scope.service.ts": {
+      "code": "SCOPE",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
     "src/server/modules/tests/services/slot.service.ts": {
       "code": "SLOT",
       "categories": {
