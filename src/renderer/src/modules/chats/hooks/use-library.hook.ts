@@ -81,7 +81,7 @@ function treeOf(chats: readonly Chat[], id: string): ReadonlySet<string> {
 }
 
 /** O chat com o `archivedAt` dado; sem ele, desarquivado. */
-function stamped(chat: Chat, archivedAt: string | undefined): Chat {
+function stamped(chat: Chat, archivedAt?: string): Chat {
   const { archivedAt: _before, ...rest } = chat;
   return archivedAt === undefined ? rest : { ...rest, archivedAt };
 }
@@ -96,7 +96,7 @@ function changed(chats: readonly Chat[], change: Change): readonly Chat[] {
   const tree = treeOf(chats, change.id);
   return chats.map((chat) => {
     if (!tree.has(chat.id)) return chat;
-    if (!change.archived) return stamped(chat, undefined);
+    if (!change.archived) return stamped(chat);
     return chat.archivedAt === undefined ? stamped(chat, chat.lastAt ?? chat.createdAt) : chat;
   });
 }
@@ -199,15 +199,15 @@ export function useLibrary(): Library {
       const before = archivedBefore(latest.current, id);
       begin(change);
       const done = await bridge.chats.archive({ id, archived });
-      if (done.ok) {
-        await reload();
+      if (!done.ok) {
+        // Recusado: os chats da tarefa voltam a ser como eram, já; o resto da lista fica.
         pending.delete(change);
-        return undefined;
+        put(KEY, applied(restored(latest.current, before), pending));
       }
-      pending.delete(change);
-      put(KEY, applied(restored(latest.current, before), pending));
+      // Feito, a releitura ainda o mantém até acabar (uma leitura antiga não o desfaz no meio).
       await reload();
-      return done.error;
+      pending.delete(change);
+      return done.ok ? undefined : done.error;
     },
   };
 }

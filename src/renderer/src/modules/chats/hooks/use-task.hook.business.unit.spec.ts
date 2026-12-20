@@ -67,6 +67,10 @@ function mainDeferring(): {
   return { calls, answer: (index, value) => replies[index]?.(value) };
 }
 
+/** A leitura da lista e o apagar de um chat, como a ponte os chama. */
+const LIST: Call = { channel: 'chats:list', input: {} };
+const removal = (id: string): Call => ({ channel: 'chats:remove', input: { id } });
+
 /** A lista de chats de mentira, anotando o que foi pedido; arquivar responde `archived`. */
 function libraryOf(calls: string[], archived: Promise<AppError | undefined> = DONE): Library {
   return {
@@ -148,10 +152,10 @@ describe('useTask', () => {
   test('[USETSK-BUS-U05] deleting takes the whole task out of the list before the first answer, and the server deletes the delegated chats first, newest first, one after the other', async () => {
     const main = mainDeferring();
     const closed: string[] = [];
+    const close = (ids: readonly string[]): number => closed.push(ids.join(','));
     const { result } = renderHook(() => {
       const library = useLibrary();
-      const closeChats = (ids: readonly string[]): number => closed.push(ids.join(','));
-      return { library, taskOf: useTask({ statusOf: idle, library, closeChats }) };
+      return { library, taskOf: useTask({ statusOf: idle, library, closeChats: close }) };
     });
     await waitFor(() => expect(main.calls.length).toBe(1));
     act(() => main.answer(0, ok({ chats: [lead, first, second], invalid: [] })));
@@ -164,25 +168,23 @@ describe('useTask', () => {
     await act(() => result.current.taskOf(lead, [first, second]).onRemove());
     expect(result.current.library.state).toStrictEqual({ status: 'ready', chats: [] });
     expect(closed).toStrictEqual(['lider,um,dois']);
-    const list = { channel: 'chats:list', input: {} };
-    const remove = (id: string): Call => ({ channel: 'chats:remove', input: { id } });
-    expect(main.calls).toStrictEqual([list, remove('dois')]);
-    await act(async () => main.answer(1, ok({ id: 'dois' })));
-    expect(main.calls).toStrictEqual([list, remove('dois'), list, remove('um')]);
-    await act(async () => main.answer(2, ok({ chats: [lead, first], invalid: [] })));
+    expect(main.calls).toStrictEqual([LIST, removal('dois')]);
+    await act(() => main.answer(1, ok({ id: 'dois' })));
+    expect(main.calls).toStrictEqual([LIST, removal('dois'), LIST, removal('um')]);
+    await act(() => main.answer(2, ok({ chats: [lead, first], invalid: [] })));
     expect(result.current.library.state).toStrictEqual({ status: 'ready', chats: [] });
-    await act(async () => main.answer(3, ok({ id: 'um' })));
-    await act(async () => main.answer(4, ok({ chats: [lead], invalid: [] })));
-    await act(async () => main.answer(5, ok({ id: 'lider' })));
-    await act(async () => main.answer(6, ok({ chats: [], invalid: [] })));
+    await act(() => main.answer(3, ok({ id: 'um' })));
+    await act(() => main.answer(4, ok({ chats: [lead], invalid: [] })));
+    await act(() => main.answer(5, ok({ id: 'lider' })));
+    await act(() => main.answer(6, ok({ chats: [], invalid: [] })));
     expect(main.calls).toStrictEqual([
-      list,
-      remove('dois'),
-      list,
-      remove('um'),
-      list,
-      remove('lider'),
-      list,
+      LIST,
+      removal('dois'),
+      LIST,
+      removal('um'),
+      LIST,
+      removal('lider'),
+      LIST,
     ]);
     expect(result.current.library.state).toStrictEqual({ status: 'ready', chats: [] });
   });
