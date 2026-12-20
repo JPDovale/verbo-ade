@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef } from 'react';
+import { useCallback, useRef } from 'react';
 import { chatsEvents } from '../../../../../shared/contracts/chats.contract';
 import type { AppError } from '../../../../../shared/kernel/error';
 import { fail, ok, type Result } from '../../../../../shared/kernel/result';
@@ -63,6 +63,13 @@ type Bridge = typeof window.verbo;
  * `chats:changed` no meio), para o chat não voltar à barra e sair de novo.
  */
 const pendings = new WeakMap<Bridge, Set<Change>>();
+
+/**
+ * A lista que o recurso tem agora, por ponte: a última que uma leitura devolveu ou que uma mudança
+ * pôs. Uma mudança (e a recusa dela) parte desta, não da do último render de quem a pediu: a janela
+ * que pediu pode ter fechado, e uma leitura pode ter chegado antes do render.
+ */
+const shown = new WeakMap<Bridge, ChatsState>();
 
 function pendingOf(bridge: Bridge): Set<Change> {
   const known = pendings.get(bridge);
@@ -129,6 +136,16 @@ function restored(state: ChatsState, before: ReadonlyMap<string, string | undefi
   };
 }
 
+/** A resposta de uma leitura da lista. */
+type Listed = Awaited<ReturnType<Bridge['chats']['list']>>;
+
+/** A lista lida, com as mudanças sem resposta; sem o servidor, a que já se tinha (ou o esboço). */
+function listed(bridge: Bridge, answer: Listed, current: ChatsState | undefined): ChatsState {
+  if (answer.ok) return applied({ status: 'ready', chats: answer.value.chats }, pendingOf(bridge));
+  if (answer.error.code === 'server-offline') return current ?? LOADING;
+  return { status: 'failed', error: answer.error };
+}
+
 /**
  * A lista dos chats, relida a cada `chats:changed` (um título, uma branch, um arquivamento), com as
  * mudanças que ainda esperam resposta. Sem o servidor, fica o que já se tinha, ou o esboço: relida
@@ -137,11 +154,9 @@ function restored(state: ChatsState, before: ReadonlyMap<string, string | undefi
 const RESOURCE: Resource<ChatsState> = {
   load: async (current) => {
     const bridge = window.verbo;
-    const listed = await bridge.chats.list({});
-    if (listed.ok)
-      return applied({ status: 'ready', chats: listed.value.chats }, pendingOf(bridge));
-    if (listed.error.code === 'server-offline') return current ?? LOADING;
-    return { status: 'failed', error: listed.error };
+    const next = listed(bridge, await bridge.chats.list({}), current);
+    shown.set(bridge, next);
+    return next;
   },
   watch: [{ channel: chatsEvents.changed.channel }],
 };
@@ -157,18 +172,18 @@ export function useLibrary(): Library {
   const { values, reload: again, put } = useResources([KEY], () => RESOURCE);
   const state = values.get(KEY) ?? LOADING;
   const reload = useCallback(() => again(KEY), [again]);
-  // A lista que está na tela agora: uma mudança parte dela, não da que havia quando foi pedida.
-  const latest = useRef(state);
-  useEffect(() => {
-    latest.current = state;
-  });
   // O último apagar pedido: o seguinte vai ao servidor depois da resposta dele.
   const removing = useRef<Promise<unknown>>(Promise.resolve());
   const bridge = window.verbo;
   const pending = pendingOf(bridge);
+  const now = (): ChatsState => shown.get(bridge) ?? state;
+  const show = (next: ChatsState): void => {
+    shown.set(bridge, next);
+    put(KEY, next);
+  };
   const begin = (change: Change): void => {
     pending.add(change);
-    put(KEY, applied(latest.current, pending));
+    show(applied(now(), pending));
   };
   return {
     state,
@@ -196,13 +211,13 @@ export function useLibrary(): Library {
     },
     archive: async (id, archived) => {
       const change: Change = { kind: 'archive', id, archived };
-      const before = archivedBefore(latest.current, id);
+      const before = archivedBefore(now(), id);
       begin(change);
       const done = await bridge.chats.archive({ id, archived });
       if (!done.ok) {
         // Recusado: os chats da tarefa voltam a ser como eram, já; o resto da lista fica.
         pending.delete(change);
-        put(KEY, applied(restored(latest.current, before), pending));
+        show(applied(restored(now(), before), pending));
       }
       // Feito, a releitura ainda o mantém até acabar (uma leitura antiga não o desfaz no meio).
       await reload();

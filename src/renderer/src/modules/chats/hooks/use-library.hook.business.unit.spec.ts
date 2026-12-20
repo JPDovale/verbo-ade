@@ -473,4 +473,59 @@ describe('useLibrary (chats)', () => {
     expect(await done).toStrictEqual([undefined, undefined]);
     expect(result.current.state).toStrictEqual({ status: 'ready', chats: [hello] });
   });
+
+  test('[CHLSTK-BUS-U18] a refused unarchive gives the chat back the archivedAt it had and hands back the error', async () => {
+    const main = mainDeferring();
+    const { result } = renderHook(() => useLibrary());
+    await waitFor(() => expect(main.calls).toStrictEqual(['chats:list']));
+    const archived = { ...hello, archivedAt: ARCHIVED_AT };
+    act(() => main.answer(0, ok({ chats: [archived], invalid: [] })));
+    await waitFor(() =>
+      expect(result.current.state).toStrictEqual({ status: 'ready', chats: [archived] }),
+    );
+    const { done } = await act(() => ({ done: result.current.archive('ola-mundo', false) }));
+    expect(result.current.state).toStrictEqual({ status: 'ready', chats: [hello] });
+    act(() => main.answer(1, fail(refused)));
+    await waitFor(() =>
+      expect(result.current.state).toStrictEqual({ status: 'ready', chats: [archived] }),
+    );
+    await waitFor(() =>
+      expect(main.calls).toStrictEqual(['chats:list', 'chats:archive', 'chats:list']),
+    );
+    act(() => main.answer(2, ok({ chats: [archived], invalid: [] })));
+    expect(await done).toStrictEqual(refused);
+    expect(result.current.state).toStrictEqual({ status: 'ready', chats: [archived] });
+  });
+
+  test('[CHLSTK-BUS-U19] a refusal that arrives after the window that asked has closed puts the chat back in the list as it is now, with what a read brought in the meantime', async () => {
+    const main = mainDeferring();
+    const shelf = renderHook(() => useLibrary());
+    const panel = renderHook(() => useLibrary());
+    await waitFor(() => expect(main.calls).toStrictEqual(['chats:list']));
+    act(() => main.answer(0, ok({ chats: [hello], invalid: [] })));
+    await waitFor(() =>
+      expect(shelf.result.current.state).toStrictEqual({ status: 'ready', chats: [hello] }),
+    );
+    const { done } = await act(() => ({ done: panel.result.current.archive('ola-mundo', true) }));
+    panel.unmount();
+    act(() => bus.emit(chatsEvents.changed.channel, { id: hello.id }));
+    await waitFor(() =>
+      expect(main.calls).toStrictEqual(['chats:list', 'chats:archive', 'chats:list']),
+    );
+    const renamed = { ...hello, title: 'Olá de novo' };
+    act(() => main.answer(2, ok({ chats: [renamed], invalid: [] })));
+    await waitFor(() =>
+      expect(shelf.result.current.state).toStrictEqual({
+        status: 'ready',
+        chats: [{ ...renamed, archivedAt: '2026-11-26T10:00:00.000Z' }],
+      }),
+    );
+    act(() => main.answer(1, fail(busy)));
+    await waitFor(() =>
+      expect(main.calls).toStrictEqual(['chats:list', 'chats:archive', 'chats:list', 'chats:list']),
+    );
+    expect(shelf.result.current.state).toStrictEqual({ status: 'ready', chats: [renamed] });
+    act(() => main.answer(3, ok({ chats: [renamed], invalid: [] })));
+    expect(await done).toStrictEqual(busy);
+  });
 });

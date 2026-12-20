@@ -36,10 +36,9 @@ async function removeAll(library: Library, chat: Chat, members: readonly Chat[])
 
 /**
  * A tarefa de cada conversa (com os chats que ela delegou), lida da lista, que muda na hora a cada
- * pedido e relê depois da resposta. O servidor diz se ela pode ser arquivada (não enquanto ela ou alguém dela trabalha ou
- * espera a pessoa); aqui só se diz o motivo. Arquivada ou
- * apagada, as abas dela (a do chat e as dos delegados) se fecham. A mesma no cabeçalho da janela e
- * no menu da barra.
+ * pedido e relê depois da resposta. O servidor diz se ela pode ser arquivada (não enquanto ela ou
+ * alguém dela trabalha ou espera a pessoa); aqui só se diz o motivo. Arquivada ou apagada, as abas
+ * dela (a do chat e as dos delegados) se fecham. A mesma no cabeçalho da janela e no menu da barra.
  */
 export function useTask({
   statusOf,

@@ -3077,6 +3077,14 @@
       "spec": "src/renderer/src/modules/chats/hooks/use-library.hook.business.unit.spec.ts",
       "assertions": 9
     },
+    "CHLSTK-BUS-U18": {
+      "spec": "src/renderer/src/modules/chats/hooks/use-library.hook.business.unit.spec.ts",
+      "assertions": 7
+    },
+    "CHLSTK-BUS-U19": {
+      "spec": "src/renderer/src/modules/chats/hooks/use-library.hook.business.unit.spec.ts",
+      "assertions": 7
+    },
     "CHLSTS-BUS-U01": {
       "spec": "src/server/modules/chats/services/list.service.business.unit.spec.ts",
       "assertions": 1
