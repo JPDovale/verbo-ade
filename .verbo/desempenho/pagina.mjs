@@ -14,6 +14,13 @@ const SCENARIOS = '__cenario';
 const NOVOS_NOMES = '{ partida: new Set(), janela: new Set() }';
 const NOMES = { partida: new Set(), janela: new Set() };
 
+/**
+ * O clique do cenário 9 em andamento: o instante do `pointerdown` e a espera pelo efeito dele. O
+ * script injetado tem o seu, novo a cada carga.
+ */
+const NOVO_CLIQUE = '{ inicio: null, visto: null }';
+const CLIQUE = { inicio: null, visto: null };
+
 function espera(ms) {
   return new Promise((done) => {
     setTimeout(done, ms);
@@ -33,11 +40,13 @@ function leitor() {
 }
 
 /**
- * O relógio do próprio app: a barra de status relê o uso da máquina a cada 2 s (um hook de
- * app.timers). Um commit que só rendeu a partir dela não conta no "assentar".
+ * O relógio do próprio app: a barra de status e as máquinas dela (`MachinesComponent`) releem o uso
+ * da máquina a cada 2 s (um hook de app.timers). Um commit que só rendeu a partir delas não conta no
+ * "assentar".
  */
 function fundo(commit) {
-  return commit.roots.length > 0 && commit.roots.every((root) => root === 'StatusBarComponent');
+  const relogio = ['StatusBarComponent', 'MachinesComponent'];
+  return commit.roots.length > 0 && commit.roots.every((root) => relogio.includes(root));
 }
 
 /** Espera `quieto` ms sem commits do app (fora o fundo), contados a partir de `desde`. */
@@ -368,6 +377,103 @@ async function vivos(sandbox) {
   };
 }
 
+/**
+ * Espera, quadro a quadro, até `pronto()` valer: o instante do quadro em que valeu (passado o limite,
+ * nada).
+ */
+async function quandoValer(pronto, limite = 10000) {
+  const inicio = performance.now();
+  while (!pronto()) {
+    if (performance.now() - inicio > limite) return null;
+    await quadro();
+  }
+  return performance.now();
+}
+
+/** O menu aberto na página, se há um. */
+function menuAberto() {
+  return document.querySelector('[role="menu"]');
+}
+
+/**
+ * Uma medida do cenário 9: o resumo (até o quadro seguinte ao último commit), quando a tela mostrou o
+ * efeito (o menu, o chat fora da barra) e as raízes de cada commit (de onde partiu cada atualização).
+ */
+function medidaMenu(lido, desde, viu) {
+  return {
+    ...resumo(lido, desde),
+    viuMs: viu === null ? null : arredonda(viu - desde),
+    raizes: lido.app.map((commit) => commit.roots),
+  };
+}
+
+/** A opção `rotulo` do menu aberto. */
+function opcaoDoMenu(rotulo) {
+  const opcoes = [...(menuAberto()?.querySelectorAll('button') ?? [])];
+  return opcoes.find((opcao) => opcao.textContent.trim() === rotulo);
+}
+
+/**
+ * Prepara um clique do cenário 9, que o cenarios.mjs faz pelo DevTools, como um mouse (o ponteiro
+ * chega, aperta e solta): assenta, zera as leituras e, no próximo `pointerdown` (o começo do clique),
+ * guarda o instante dele e passa a esperar, quadro a quadro, o efeito (`pronto`). Devolve o centro do
+ * elemento, onde clicar.
+ */
+async function mirar(achar, descricao, pronto) {
+  await assentar(performance.now());
+  const elemento = achar();
+  if (!elemento) throw new Error(`cenário: não achei ${descricao}`);
+  elemento.scrollIntoView({ block: 'nearest' });
+  const caixa = elemento.getBoundingClientRect();
+  CLIQUE.inicio = null;
+  CLIQUE.visto = null;
+  const comecou = (event) => {
+    CLIQUE.inicio = event.timeStamp;
+    CLIQUE.visto = quandoValer(pronto);
+  };
+  window.addEventListener('pointerdown', comecou, { capture: true, once: true });
+  leitor().reset();
+  return { x: caixa.x + caixa.width / 2, y: caixa.y + caixa.height / 2 };
+}
+
+/** O chat `titulo` da barra, para o clique direito: o efeito é o menu à mostra. */
+function mirarChat(titulo) {
+  return mirar(
+    () => botao(titulo),
+    `o chat "${titulo}" na barra`,
+    () => menuAberto() !== null,
+  );
+}
+
+/** Arquivar, no menu aberto: o efeito é o chat `titulo` fora da barra. */
+function mirarArquivar(titulo) {
+  return mirar(
+    () => opcaoDoMenu('Archive'),
+    '"Archive" no menu',
+    () => botao(titulo) === undefined,
+  );
+}
+
+/** Depois do clique: a medida, desde o `pointerdown`, até o efeito na tela e até assentar. */
+async function clicou() {
+  const desde = CLIQUE.inicio;
+  if (desde === null) throw new Error('cenário: o clique não chegou à página');
+  const viu = await CLIQUE.visto;
+  return medidaMenu(await assentar(desde), desde, viu);
+}
+
+/** Fora da medida: desarquiva o chat `titulo` pelo servidor e espera ele voltar à barra e assentar. */
+async function desarquivar(titulo) {
+  const listados = await window.verbo.chats.list({});
+  const chat = listados.ok ? listados.value.chats.find((one) => one.title === titulo) : undefined;
+  if (!chat) throw new Error(`cenário: não achei o chat "${titulo}" no servidor`);
+  const feito = await window.verbo.chats.archive({ id: chat.id, archived: false });
+  if (!feito.ok) throw new Error(`cenário: o desarquivar falhou: ${feito.error.message}`);
+  if ((await quandoValer(() => botao(titulo) !== undefined)) === null)
+    throw new Error(`cenário: o chat "${titulo}" não voltou à barra`);
+  await assentar(performance.now());
+}
+
 /** O que a página expõe aos cenários (o cenarios.mjs chama cada um pelo nome). */
 const EXPOSTAS = [
   assentar,
@@ -386,6 +492,10 @@ const EXPOSTAS = [
   fecharShell,
   abertas,
   vivos,
+  mirarChat,
+  mirarArquivar,
+  clicou,
+  desarquivar,
 ];
 const AUXILIARES = [
   espera,
@@ -406,6 +516,11 @@ const AUXILIARES = [
   medidaJanela,
   falhaDoShell,
   nosNoDocumento,
+  quandoValer,
+  menuAberto,
+  medidaMenu,
+  opcaoDoMenu,
+  mirar,
 ];
 
 /** O script injetado na página: as funções acima e o objeto dos cenários, num escopo só dele. */
@@ -416,6 +531,7 @@ export function script() {
     '(() => {',
     `const PROBE = ${JSON.stringify(PROBE)};`,
     `const NOMES = ${NOVOS_NOMES};`,
+    `const CLIQUE = ${NOVO_CLIQUE};`,
     funcoes,
     `window[${JSON.stringify(SCENARIOS)}] = {`,
     `  ${nomes},`,
