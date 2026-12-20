@@ -223,7 +223,15 @@ async function cenarios(aba) {
   };
   const janelas = await abrirEFechar(aba);
   const menu = await menuDaBarra(aba);
-  return { carga, troca: { curtoCurto, curtoLongo, contexto }, teclas, longo, ocioso, janelas, menu };
+  return {
+    carga,
+    troca: { curtoCurto, curtoLongo, contexto },
+    teclas,
+    longo,
+    ocioso,
+    janelas,
+    menu,
+  };
 }
 
 /**
@@ -334,17 +342,28 @@ async function abrirEFechar(aba) {
   }
 }
 
+/** Um clique de mouse no ponto, pelo DevTools (o ponteiro chega, aperta e solta), como a pessoa. */
+async function clicar(aba, ponto, button) {
+  await aba.enviar('Input.dispatchMouseEvent', { type: 'mouseMoved', x: ponto.x, y: ponto.y });
+  const clique = { x: ponto.x, y: ponto.y, button, clickCount: 1 };
+  await aba.enviar('Input.dispatchMouseEvent', { type: 'mousePressed', ...clique });
+  await aba.enviar('Input.dispatchMouseEvent', { type: 'mouseReleased', ...clique });
+}
+
 /**
  * O cenário 9: o menu de um chat da barra lateral, na carga recém-carregada e assentada (o contexto
- * pessoal). Um ciclo: o clique direito no chat até o menu à mostra, Arquivar até o chat sair da barra
- * e, fora da medida, o desarquivar pelo servidor, até ele voltar. 1 ciclo de aquecimento e 10 medidos.
+ * pessoal). Um ciclo, com cliques de mouse de verdade (pelo DevTools), cada um medido desde o
+ * `pointerdown`: o clique direito no chat até o menu à mostra, Arquivar até o chat sair da barra e,
+ * fora da medida, o desarquivar pelo servidor, até ele voltar. 1 ciclo de aquecimento e 10 medidos.
  */
 async function menuDaBarra(aba) {
   await carregar(aba);
   await avaliar(aba, '__cenario.carga()');
   const ciclo = async () => {
-    const abrir = await avaliar(aba, em('abrirMenu', CHAT_A));
-    const arquivar = await avaliar(aba, em('arquivar', CHAT_A));
+    await clicar(aba, await avaliar(aba, em('mirarChat', CHAT_A)), 'right');
+    const abrir = await avaliar(aba, em('clicou'));
+    await clicar(aba, await avaliar(aba, em('mirarArquivar', CHAT_A)), 'left');
+    const arquivar = await avaliar(aba, em('clicou'));
     await avaliar(aba, em('desarquivar', CHAT_A));
     return { abrir, arquivar };
   };
