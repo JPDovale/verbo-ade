@@ -1,11 +1,13 @@
-import { fireEvent, render, within } from '@testing-library/react';
+import { act, fireEvent, render, waitFor, within } from '@testing-library/react';
+import { Profiler, type ReactElement } from 'react';
 import { beforeEach, describe, expect, test } from 'vitest';
 import { verboContracts } from '../../../../../shared/bridge/verbo.bridge';
 import { bridgeOf } from '../../../../../shared/kernel/bridge';
 import { ok } from '../../../../../shared/kernel/result';
 import type { Chat } from '../../../../../shared/schemas/chat.schema';
 import type { ChatPull } from '../../../../../shared/schemas/pull.schema';
-import type { Task } from '../hooks/use-task.hook';
+import { useLibrary } from '../hooks/use-library.hook';
+import { useTask, type Task } from '../hooks/use-task.hook';
 import type { Status, StatusOf } from '../hooks/use-status.hook';
 import { SidebarComponent } from './sidebar.component';
 
@@ -101,6 +103,50 @@ const ROOM = {
 /** Uma conversa com o Revisor. */
 function talk(id: string): Chat {
   return { ...hello, id, subject: { kind: 'agent', slug: 'revisor' } };
+}
+
+/** Uma tarefa parada, que não faz nada ao arquivar nem ao apagar. */
+const QUIET: Task = {
+  archived: false,
+  busy: false,
+  blocked: undefined,
+  onArchive: NOTHING,
+  onRemove: NOTHING,
+};
+
+/**
+ * A ponte de verdade com o servidor que responde cada chamada só quando a spec manda (pela ordem
+ * delas): os canais chamados.
+ */
+function deferring(): {
+  readonly calls: string[];
+  readonly answer: (index: number, value: unknown) => void;
+} {
+  const calls: string[] = [];
+  const replies: ((value: unknown) => void)[] = [];
+  window.verbo = bridgeOf(verboContracts, (channel) => {
+    calls.push(channel);
+    return new Promise((resolve) => {
+      replies.push(resolve);
+    });
+  });
+  return { calls, answer: (index, value) => replies[index]?.(value) };
+}
+
+/** A barra como o app a liga: a lista de verdade (relida pela ponte) e a tarefa de cada conversa. */
+function Wired(): ReactElement {
+  const library = useLibrary();
+  const taskOf = useTask({ statusOf: statuses(), library, closeChats: NOTHING });
+  return (
+    <SidebarComponent
+      statusOf={statuses()}
+      crew={NOBODY}
+      chats={('chats' in library.state && library.state.chats) || []}
+      onOpen={NOTHING}
+      opened={[]}
+      taskOf={taskOf}
+    />
+  );
 }
 
 /** As linhas da barra (as conversas e quem trabalha para elas), sem os botões com nome próprio. */
@@ -701,5 +747,77 @@ describe('SidebarComponent (chats)', () => {
     expect(view.getAllByRole('link')).toHaveLength(1);
     fireEvent.focus(link);
     expect((await within(document.body).findByText('Login com e-mail')).tagName).toBe('P');
+  });
+
+  test('[CHSIDC-BUS-U15] with 200 chats, the right click opens the menu of the chat in a single commit that renders only its item (the sidebar reads no status nor task again) and calls nothing on the bridge', () => {
+    document.documentElement.lang = 'en';
+    const calls: string[] = [];
+    window.verbo = bridgeOf(verboContracts, (channel) => {
+      calls.push(channel);
+      return Promise.resolve(ok({ pull: null }));
+    });
+    const commits: string[] = [];
+    // O que a barra lê ao render: o estado e a tarefa de cada conversa.
+    const read: string[] = [];
+    const statusOf: StatusOf = (chat) => {
+      read.push(`status:${chat.id}`);
+      return statuses()(chat);
+    };
+    const taskOf = (chat: Chat): Task => {
+      read.push(`task:${chat.id}`);
+      return QUIET;
+    };
+    const many = Array.from({ length: 200 }, (_, n): Chat => ({
+      ...hello,
+      id: `conversa-${String(n)}`,
+      title: `Conversa ${String(n)}`,
+    }));
+    const { container } = render(
+      <Profiler id="barra" onRender={(_id, phase) => commits.push(phase)}>
+        <SidebarComponent
+          statusOf={statusOf}
+          crew={NOBODY}
+          chats={many}
+          onOpen={NOTHING}
+          opened={[]}
+          taskOf={taskOf}
+        />
+      </Profiler>,
+    );
+    const view = within(container);
+    read.splice(0);
+    fireEvent.contextMenu(view.getByText('Conversa 137'));
+    const menu = within(view.getByRole('menu', { name: 'Conversa 137' }));
+    expect(menu.getAllByRole('menuitem').map((item) => item.textContent)).toStrictEqual([
+      'Archive',
+      'Delete chat',
+    ]);
+    expect(commits).toStrictEqual(['mount', 'update']);
+    expect(read).toStrictEqual([]);
+    expect(calls).toStrictEqual([]);
+  });
+
+  test('[CHSIDC-BUS-U16] choosing Archive closes the menu and takes the chat out of the sidebar in one commit, before the server answers: the sidebar no longer waits for chats:archive and the read of chats:list (the delay measured)', async () => {
+    document.documentElement.lang = 'en';
+    const main = deferring();
+    const commits: string[] = [];
+    const { container } = render(
+      <Profiler id="barra" onRender={(_id, phase) => commits.push(phase)}>
+        <Wired />
+      </Profiler>,
+    );
+    await waitFor(() => expect(main.calls).toStrictEqual(['chats:list']));
+    act(() => main.answer(0, ok({ chats: [hello, { ...blank, title: 'Outro' }], invalid: [] })));
+    const view = within(container);
+    fireEvent.contextMenu(await view.findByText('Olá'));
+    const menu = within(view.getByRole('menu', { name: 'Olá' }));
+    expect(commits).toStrictEqual(['mount', 'update', 'update']);
+    fireEvent.click(menu.getByRole('menuitem', { name: 'Archive' }));
+    expect(commits).toStrictEqual(['mount', 'update', 'update', 'update']);
+    expect(view.queryByRole('menu')).toBe(null);
+    expect(linesOf(container).map((button) => button.textContent)).toStrictEqual([
+      'Outrogpt-6.2-sol',
+    ]);
+    expect(main.calls).toStrictEqual(['chats:list', 'chats:archive']);
   });
 });

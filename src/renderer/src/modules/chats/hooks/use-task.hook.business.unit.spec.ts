@@ -1,8 +1,11 @@
-import { renderHook, waitFor } from '@testing-library/react';
+import { act, renderHook, waitFor } from '@testing-library/react';
 import { describe, expect, test } from 'vitest';
-import { fail } from '../../../../../shared/kernel/result';
+import { verboContracts } from '../../../../../shared/bridge/verbo.bridge';
+import { bridgeOf } from '../../../../../shared/kernel/bridge';
+import type { AppError } from '../../../../../shared/kernel/error';
+import { fail, ok } from '../../../../../shared/kernel/result';
 import type { Chat } from '../../../../../shared/schemas/chat.schema';
-import type { Library } from './use-library.hook';
+import { useLibrary, type Library } from './use-library.hook';
 import type { chatsContract } from '../../../../../shared/contracts/chats.contract';
 import type { OutputOf } from '../../../../../shared/kernel/contract';
 import { useTask } from './use-task.hook';
@@ -34,8 +37,38 @@ const closeChats = (): void => undefined;
 /** Uma mudança que deu certo (nenhum erro). */
 const DONE: Promise<undefined> = Promise.resolve(void 0);
 
-/** A lista de chats de mentira, anotando o que foi pedido. */
-function libraryOf(calls: string[]): Library {
+/** O servidor recusa: a tarefa ainda trabalha. */
+const REFUSED: Promise<AppError | undefined> = Promise.resolve({
+  code: 'busy',
+  message: 'A tarefa ainda está trabalhando.',
+});
+
+interface Call {
+  readonly channel: string;
+  readonly input: unknown;
+}
+
+/**
+ * A ponte de verdade, com o servidor que responde cada chamada só quando a spec manda (pela ordem
+ * delas), anotando cada uma.
+ */
+function mainDeferring(): {
+  readonly calls: Call[];
+  readonly answer: (index: number, value: unknown) => void;
+} {
+  const calls: Call[] = [];
+  const replies: ((value: unknown) => void)[] = [];
+  window.verbo = bridgeOf(verboContracts, (channel, input) => {
+    calls.push({ channel, input });
+    return new Promise((resolve) => {
+      replies.push(resolve);
+    });
+  });
+  return { calls, answer: (index, value) => replies[index]?.(value) };
+}
+
+/** A lista de chats de mentira, anotando o que foi pedido; arquivar responde `archived`. */
+function libraryOf(calls: string[], archived: Promise<AppError | undefined> = DONE): Library {
   return {
     state: { status: 'ready', chats: [lead, first, second] },
     reload: () => Promise.resolve(),
@@ -44,9 +77,9 @@ function libraryOf(calls: string[]): Library {
       calls.push(`remove:${id}`);
       return Promise.resolve();
     },
-    archive: (id, archived) => {
-      calls.push(`archive:${id}:${String(archived)}`);
-      return DONE;
+    archive: (id, asked) => {
+      calls.push(`archive:${id}:${String(asked)}`);
+      return archived;
     },
   };
 }
@@ -96,5 +129,61 @@ describe('useTask', () => {
       'remove:lider',
     ]);
     expect(task.archived).toBe(false);
+  });
+
+  test('[USETSK-BUS-U04] an archive the server refuses closes no tab', async () => {
+    const calls: string[] = [];
+    const taskOf = renderHook(() =>
+      useTask({
+        statusOf: idle,
+        library: libraryOf(calls, REFUSED),
+        closeChats: (ids) => calls.push(`close:${ids.join(',')}`),
+      }),
+    ).result.current;
+    taskOf(lead, [first, second]).onArchive(true);
+    await REFUSED;
+    expect(calls).toStrictEqual(['archive:lider:true']);
+  });
+
+  test('[USETSK-BUS-U05] deleting takes the whole task out of the list before the first answer, and the server deletes the delegated chats first, newest first, one after the other', async () => {
+    const main = mainDeferring();
+    const closed: string[] = [];
+    const { result } = renderHook(() => {
+      const library = useLibrary();
+      const closeChats = (ids: readonly string[]): number => closed.push(ids.join(','));
+      return { library, taskOf: useTask({ statusOf: idle, library, closeChats }) };
+    });
+    await waitFor(() => expect(main.calls.length).toBe(1));
+    act(() => main.answer(0, ok({ chats: [lead, first, second], invalid: [] })));
+    await waitFor(() =>
+      expect(result.current.library.state).toStrictEqual({
+        status: 'ready',
+        chats: [lead, first, second],
+      }),
+    );
+    await act(() => result.current.taskOf(lead, [first, second]).onRemove());
+    expect(result.current.library.state).toStrictEqual({ status: 'ready', chats: [] });
+    expect(closed).toStrictEqual(['lider,um,dois']);
+    const list = { channel: 'chats:list', input: {} };
+    const remove = (id: string): Call => ({ channel: 'chats:remove', input: { id } });
+    expect(main.calls).toStrictEqual([list, remove('dois')]);
+    await act(async () => main.answer(1, ok({ id: 'dois' })));
+    expect(main.calls).toStrictEqual([list, remove('dois'), list, remove('um')]);
+    await act(async () => main.answer(2, ok({ chats: [lead, first], invalid: [] })));
+    expect(result.current.library.state).toStrictEqual({ status: 'ready', chats: [] });
+    await act(async () => main.answer(3, ok({ id: 'um' })));
+    await act(async () => main.answer(4, ok({ chats: [lead], invalid: [] })));
+    await act(async () => main.answer(5, ok({ id: 'lider' })));
+    await act(async () => main.answer(6, ok({ chats: [], invalid: [] })));
+    expect(main.calls).toStrictEqual([
+      list,
+      remove('dois'),
+      list,
+      remove('um'),
+      list,
+      remove('lider'),
+      list,
+    ]);
+    expect(result.current.library.state).toStrictEqual({ status: 'ready', chats: [] });
   });
 });

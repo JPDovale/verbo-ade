@@ -76,6 +76,19 @@ const unreachable = {
   message: 'O servidor do Verbo não está respondendo.',
 };
 const list = { channel: 'chats:list', input: {} } as const;
+/** Uma conversa com um agente (que lidera a tarefa), com a última mensagem às 11h. */
+const lead: Chat = {
+  ...hello,
+  id: 'lider',
+  subject: { kind: 'agent', slug: 'revisor' },
+  lastAt: '2026-11-26T11:00:00.000Z',
+};
+/** O chat que ela delegou, sem mensagem ainda. */
+const member: Chat = { ...hello, id: 'membro', parent: 'lider' };
+/** A recusa do servidor: a tarefa ainda trabalha. */
+const busy = { code: 'busy', message: 'A tarefa ainda está trabalhando.' };
+/** O instante que o servidor grava ao arquivar. */
+const ARCHIVED_AT = '2026-11-26T12:00:00.000Z';
 
 describe('useLibrary (chats)', () => {
   test('[CHLSTK-BUS-U01] starts loading, then lists the chats', async () => {
@@ -247,5 +260,217 @@ describe('useLibrary (chats)', () => {
       expect(result.current.state).toStrictEqual({ status: 'failed', error: unreachable }),
     );
     expect(calls).toStrictEqual([list, list]);
+  });
+
+  test('[CHLSTK-BUS-U11] archiving takes the chat and the ones it delegated out of the list before the server answers (marked at their last message), and the answer keeps them out', async () => {
+    const main = mainDeferring();
+    const { result } = renderHook(() => useLibrary());
+    await waitFor(() => expect(main.calls).toStrictEqual(['chats:list']));
+    act(() => main.answer(0, ok({ chats: [lead, member, hello], invalid: [] })));
+    await waitFor(() =>
+      expect(result.current.state).toStrictEqual({
+        status: 'ready',
+        chats: [lead, member, hello],
+      }),
+    );
+    const { done } = await act(() => ({ done: result.current.archive('lider', true) }));
+    expect(result.current.state).toStrictEqual({
+      status: 'ready',
+      chats: [
+        { ...lead, archivedAt: '2026-11-26T11:00:00.000Z' },
+        { ...member, archivedAt: '2026-11-26T10:00:00.000Z' },
+        hello,
+      ],
+    });
+    expect(main.calls).toStrictEqual(['chats:list', 'chats:archive']);
+    act(() => main.answer(1, ok({ id: 'lider', archived: true })));
+    await waitFor(() =>
+      expect(main.calls).toStrictEqual(['chats:list', 'chats:archive', 'chats:list']),
+    );
+    const archived = [
+      { ...lead, archivedAt: ARCHIVED_AT },
+      { ...member, archivedAt: ARCHIVED_AT },
+      hello,
+    ];
+    act(() => main.answer(2, ok({ chats: archived, invalid: [] })));
+    expect(await done).toBe(undefined);
+    expect(result.current.state).toStrictEqual({ status: 'ready', chats: archived });
+  });
+
+  test('[CHLSTK-BUS-U12] a refused archive puts back only the chats of the task, keeping what a read in the middle brought, and hands back the error', async () => {
+    const main = mainDeferring();
+    const { result } = renderHook(() => useLibrary());
+    await waitFor(() => expect(main.calls).toStrictEqual(['chats:list']));
+    act(() => main.answer(0, ok({ chats: [lead, member, hello], invalid: [] })));
+    await waitFor(() =>
+      expect(result.current.state).toStrictEqual({
+        status: 'ready',
+        chats: [lead, member, hello],
+      }),
+    );
+    const { done } = await act(() => ({ done: result.current.archive('lider', true) }));
+    act(() => bus.emit(chatsEvents.changed.channel, { id: hello.id }));
+    await waitFor(() =>
+      expect(main.calls).toStrictEqual(['chats:list', 'chats:archive', 'chats:list']),
+    );
+    const renamed = { ...hello, title: 'Olá de novo' };
+    act(() => main.answer(2, ok({ chats: [lead, member, renamed], invalid: [] })));
+    await waitFor(() =>
+      expect(result.current.state).toStrictEqual({
+        status: 'ready',
+        chats: [
+          { ...lead, archivedAt: '2026-11-26T11:00:00.000Z' },
+          { ...member, archivedAt: '2026-11-26T10:00:00.000Z' },
+          renamed,
+        ],
+      }),
+    );
+    act(() => main.answer(1, fail(busy)));
+    await waitFor(() =>
+      expect(result.current.state).toStrictEqual({
+        status: 'ready',
+        chats: [lead, member, renamed],
+      }),
+    );
+    await waitFor(() =>
+      expect(main.calls).toStrictEqual(['chats:list', 'chats:archive', 'chats:list', 'chats:list']),
+    );
+    act(() => main.answer(3, ok({ chats: [lead, member, renamed], invalid: [] })));
+    expect(await done).toStrictEqual(busy);
+    expect(result.current.state).toStrictEqual({
+      status: 'ready',
+      chats: [lead, member, renamed],
+    });
+  });
+
+  test('[CHLSTK-BUS-U13] a read that started before the archive and arrives after it does not bring the chat back', async () => {
+    const main = mainDeferring();
+    const { result } = renderHook(() => useLibrary());
+    await waitFor(() => expect(main.calls).toStrictEqual(['chats:list']));
+    act(() => main.answer(0, ok({ chats: [hello], invalid: [] })));
+    await waitFor(() =>
+      expect(result.current.state).toStrictEqual({ status: 'ready', chats: [hello] }),
+    );
+    act(() => bus.emit(chatsEvents.changed.channel, { id: hello.id }));
+    await waitFor(() => expect(main.calls).toStrictEqual(['chats:list', 'chats:list']));
+    const { done } = await act(() => ({ done: result.current.archive('ola-mundo', true) }));
+    act(() => main.answer(1, ok({ chats: [hello], invalid: [] })));
+    await waitFor(() =>
+      expect(main.calls).toStrictEqual(['chats:list', 'chats:list', 'chats:archive']),
+    );
+    expect(result.current.state).toStrictEqual({
+      status: 'ready',
+      chats: [{ ...hello, archivedAt: '2026-11-26T10:00:00.000Z' }],
+    });
+    act(() => main.answer(2, ok({ id: 'ola-mundo', archived: true })));
+    await waitFor(() =>
+      expect(main.calls).toStrictEqual(['chats:list', 'chats:list', 'chats:archive', 'chats:list']),
+    );
+    act(() => main.answer(3, ok({ chats: [{ ...hello, archivedAt: ARCHIVED_AT }], invalid: [] })));
+    expect(await done).toBe(undefined);
+    expect(result.current.state).toStrictEqual({
+      status: 'ready',
+      chats: [{ ...hello, archivedAt: ARCHIVED_AT }],
+    });
+  });
+
+  test('[CHLSTK-BUS-U14] unarchiving puts the chat back in the list before the server answers', async () => {
+    const main = mainDeferring();
+    const { result } = renderHook(() => useLibrary());
+    await waitFor(() => expect(main.calls).toStrictEqual(['chats:list']));
+    act(() => main.answer(0, ok({ chats: [{ ...hello, archivedAt: ARCHIVED_AT }], invalid: [] })));
+    await waitFor(() =>
+      expect(result.current.state).toStrictEqual({
+        status: 'ready',
+        chats: [{ ...hello, archivedAt: ARCHIVED_AT }],
+      }),
+    );
+    const { done } = await act(() => ({ done: result.current.archive('ola-mundo', false) }));
+    expect(result.current.state).toStrictEqual({ status: 'ready', chats: [hello] });
+    expect(main.calls).toStrictEqual(['chats:list', 'chats:archive']);
+    act(() => main.answer(1, ok({ id: 'ola-mundo', archived: false })));
+    await waitFor(() =>
+      expect(main.calls).toStrictEqual(['chats:list', 'chats:archive', 'chats:list']),
+    );
+    act(() => main.answer(2, ok({ chats: [hello], invalid: [] })));
+    expect(await done).toBe(undefined);
+    expect(result.current.state).toStrictEqual({ status: 'ready', chats: [hello] });
+  });
+
+  test('[CHLSTK-BUS-U15] removing takes the chat out of the list before the server answers; one the server did not remove comes back on the next read', async () => {
+    const main = mainDeferring();
+    const { result } = renderHook(() => useLibrary());
+    await waitFor(() => expect(main.calls).toStrictEqual(['chats:list']));
+    act(() => main.answer(0, ok({ chats: [lead, hello], invalid: [] })));
+    await waitFor(() =>
+      expect(result.current.state).toStrictEqual({ status: 'ready', chats: [lead, hello] }),
+    );
+    const { done } = await act(() => ({ done: result.current.remove('ola-mundo') }));
+    expect(result.current.state).toStrictEqual({ status: 'ready', chats: [lead] });
+    expect(main.calls).toStrictEqual(['chats:list', 'chats:remove']);
+    act(() => main.answer(1, fail(refused)));
+    await waitFor(() =>
+      expect(main.calls).toStrictEqual(['chats:list', 'chats:remove', 'chats:list']),
+    );
+    act(() => main.answer(2, ok({ chats: [lead, hello], invalid: [] })));
+    expect(await done).toBe(undefined);
+    expect(result.current.state).toStrictEqual({ status: 'ready', chats: [lead, hello] });
+  });
+
+  test('[CHLSTK-BUS-U16] archiving a chat the list does not have leaves the list as it is', async () => {
+    const main = mainDeferring();
+    const { result } = renderHook(() => useLibrary());
+    await waitFor(() => expect(main.calls).toStrictEqual(['chats:list']));
+    act(() => main.answer(0, ok({ chats: [hello], invalid: [] })));
+    await waitFor(() =>
+      expect(result.current.state).toStrictEqual({ status: 'ready', chats: [hello] }),
+    );
+    await act(() => ({ done: result.current.archive('sumido', true) }));
+    expect(result.current.state).toStrictEqual({ status: 'ready', chats: [hello] });
+    expect(main.calls).toStrictEqual(['chats:list', 'chats:archive']);
+  });
+
+  test('[CHLSTK-BUS-U17] removals asked together leave the list at once and go to the server one after the other, in the order asked', async () => {
+    const main = mainDeferring();
+    const { result } = renderHook(() => useLibrary());
+    await waitFor(() => expect(main.calls).toStrictEqual(['chats:list']));
+    act(() => main.answer(0, ok({ chats: [lead, member, hello], invalid: [] })));
+    await waitFor(() =>
+      expect(result.current.state).toStrictEqual({
+        status: 'ready',
+        chats: [lead, member, hello],
+      }),
+    );
+    const { done } = await act(() => ({
+      done: Promise.all([result.current.remove('membro'), result.current.remove('lider')]),
+    }));
+    expect(result.current.state).toStrictEqual({ status: 'ready', chats: [hello] });
+    expect(main.calls).toStrictEqual(['chats:list', 'chats:remove']);
+    act(() => main.answer(1, ok({ id: 'membro' })));
+    await waitFor(() =>
+      expect(main.calls).toStrictEqual([
+        'chats:list',
+        'chats:remove',
+        'chats:list',
+        'chats:remove',
+      ]),
+    );
+    act(() => main.answer(2, ok({ chats: [lead, hello], invalid: [] })));
+    await waitFor(() =>
+      expect(result.current.state).toStrictEqual({ status: 'ready', chats: [hello] }),
+    );
+    act(() => main.answer(3, ok({ id: 'lider' })));
+    await waitFor(() =>
+      expect(main.calls).toStrictEqual([
+        'chats:list',
+        'chats:remove',
+        'chats:list',
+        'chats:remove',
+        'chats:list',
+      ]),
+    );
+    act(() => main.answer(4, ok({ chats: [hello], invalid: [] })));
+    expect(await done).toStrictEqual([undefined, undefined]);
+    expect(result.current.state).toStrictEqual({ status: 'ready', chats: [hello] });
   });
 });
