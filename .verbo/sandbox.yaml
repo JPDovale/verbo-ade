@@ -52,6 +52,11 @@ env:
 # compara com o ponto em que a branch saiu da base e passa só os achados HUMAN que a pessoa aprovou. As
 # mensagens de commit não estão aqui: a foto da fila ganha um commit do Verbo, e elas rodam como script
 # na cópia da tarefa (.verbo/agents/rigel/evals/commits.sh).
+# Um pedido com caminhos (o paths da run_tests) roda só as baterias com paths, cada uma pelo comando
+# paths dela, com os caminhos em VERBO_PATHS (um por linha). O bash com globstar expande ** e {a,b}, que
+# o /bin/sh da fila não expande; sem nullglob, um glob que não casa chega literal e a ferramenta falha.
+# $VERBO_PATHS vai sem aspas: um caminho com espaço no nome quebra em dois. As outras baterias olham o
+# repositório inteiro por natureza e não aceitam caminhos.
 tests:
   parallel: 1
   # As variáveis só das baterias: quantos workers o Vitest usa (o tests.env diz por quê).
@@ -72,10 +77,12 @@ tests:
     - id: lint
       name: Lint (Oxlint)
       run: pnpm check lint
+      paths: bash -O globstar -c 'tools/quality/node_modules/.bin/oxlint --format unix --deny-warnings $VERBO_PATHS'
       timeout: 600
     - id: formato
       name: Formato (Prettier)
       run: pnpm check format
+      paths: bash -O globstar -c 'tools/quality/node_modules/.bin/prettier --check $VERBO_PATHS'
       timeout: 600
     - id: codigo-morto
       name: Código morto (Knip)
@@ -90,4 +97,6 @@ tests:
     - id: testes
       name: Testes (todas as specs, VERBO-T e baseline)
       run: env -u FORCE_COLOR -u CLICOLOR_FORCE pnpm check tests --full
+      # Só as specs dos caminhos, pelo Vitest da raiz (que cobre só src/): um caminho sem spec falha.
+      paths: env -u FORCE_COLOR -u CLICOLOR_FORCE bash -O globstar -c 'pnpm exec vitest run $VERBO_PATHS'
       timeout: 1800
