@@ -1,0 +1,761 @@
+{
+  "url": "http://127.0.0.1:57283/",
+  "codigo": {
+    "commit": "12329bb8f050ca0d470b488baaf73de59c17f17d",
+    "limpa": false,
+    "alteracoes": [
+      " M docs/desempenho.md",
+      " M src/renderer/src/modules/chats/components/sidebar.component.business.unit.spec.tsx",
+      " M src/renderer/src/modules/chats/hooks/use-library.hook.business.unit.spec.ts",
+      " M src/renderer/src/modules/chats/hooks/use-task.hook.business.unit.spec.ts",
+      "?? .verbo/desempenho/resultados/menu-antes-210.json",
+      "?? .verbo/desempenho/resultados/menu-antes.json"
+    ]
+  },
+  "versao": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/160.0.0.0 Safari/537.36",
+  "maquina": {
+    "antes": {
+      "cpu": "Intel(R) Core(TM) i7-14700",
+      "nucleos": 28,
+      "memoriaGB": 31,
+      "carga": [0.38, 0.43, 1.48]
+    },
+    "depois": {
+      "cpu": "Intel(R) Core(TM) i7-14700",
+      "nucleos": 28,
+      "memoriaGB": 31,
+      "carga": [0.77, 0.63, 1.43]
+    }
+  },
+  "resumo": {
+    "menu": {
+      "chat": "Chat pessoal 09",
+      "abrir": {
+        "viuMs": 15,
+        "ms": 15,
+        "commits": 1,
+        "componentes": 9,
+        "longTasks": 0,
+        "longTasksMs": 0,
+        "chamadas": 1,
+        "renders": [
+          ["Text$1", 9],
+          ["Reserved", 6],
+          ["Stack", 6],
+          ["?", 5],
+          ["Icon", 5],
+          ["CountComponent", 3],
+          ["Gauge", 3],
+          ["Inline", 3],
+          ["LimitComponent", 3],
+          ["Mark", 3],
+          ["Meter", 3],
+          ["Plain", 3]
+        ],
+        "raizes": [["NavItem"]],
+        "porOperacao": {
+          "remotes:overview": 1
+        }
+      },
+      "arquivar": {
+        "viuMs": 17,
+        "ms": 49,
+        "commits": 3,
+        "componentes": 566,
+        "longTasks": 0,
+        "longTasksMs": 0,
+        "chamadas": 6,
+        "renders": [
+          ["?", 57],
+          ["Icon", 57],
+          ["Text$1", 33],
+          ["Stack", 28],
+          ["IconButton", 24],
+          ["Name", 24],
+          ["NavItem", 24],
+          ["Alone", 18],
+          ["Brand", 18],
+          ["FaceComponent", 18],
+          ["Item", 18],
+          ["Reserved", 18]
+        ],
+        "raizes": [["Frame"], ["Frame"], []],
+        "porOperacao": {
+          "chats:archive": 1,
+          "chats:list": 2,
+          "chats:activity": 1,
+          "chats:statuses": 1,
+          "remotes:overview": 1
+        }
+      }
+    }
+  },
+  "dados": {
+    "menu": {
+      "chat": "Chat pessoal 09",
+      "aquecimento": {
+        "abrir": {
+          "ms": 1649,
+          "commits": 3,
+          "componentes": 589,
+          "longTasks": 0,
+          "longTasksMs": 0,
+          "chamadas": 6,
+          "porOperacao": {
+            "connections:usage": 2,
+            "remotes:overview": 4
+          },
+          "renders": [
+            ["?", 70],
+            ["Icon", 70],
+            ["Text$1", 54],
+            ["Stack", 44],
+            ["Name", 27],
+            ["NavItem", 27],
+            ["Plain", 27],
+            ["Reserved", 27],
+            ["IconButton", 24],
+            ["Inline", 23],
+            ["Alone", 20],
+            ["Brand", 20]
+          ],
+          "viuMs": 20,
+          "raizes": [["Stage"], ["NavItem"], ["Stage"]]
+        },
+        "arquivar": {
+          "ms": 49,
+          "commits": 3,
+          "componentes": 566,
+          "longTasks": 0,
+          "longTasksMs": 0,
+          "chamadas": 6,
+          "porOperacao": {
+            "chats:archive": 1,
+            "chats:list": 2,
+            "chats:activity": 1,
+            "chats:statuses": 1,
+            "remotes:overview": 1
+          },
+          "renders": [
+            ["?", 57],
+            ["Icon", 57],
+            ["Text$1", 33],
+            ["Stack", 28],
+            ["IconButton", 24],
+            ["Name", 24],
+            ["NavItem", 24],
+            ["Alone", 18],
+            ["Brand", 18],
+            ["FaceComponent", 18],
+            ["Item", 18],
+            ["Reserved", 18]
+          ],
+          "viuMs": 16,
+          "raizes": [["Frame"], ["Frame"], []]
+        }
+      },
+      "ciclos": [
+        {
+          "abrir": {
+            "ms": 15,
+            "commits": 1,
+            "componentes": 9,
+            "longTasks": 0,
+            "longTasksMs": 0,
+            "chamadas": 1,
+            "porOperacao": {
+              "remotes:overview": 1
+            },
+            "renders": [
+              ["Text$1", 9],
+              ["Reserved", 6],
+              ["Stack", 6],
+              ["?", 5],
+              ["Icon", 5],
+              ["CountComponent", 3],
+              ["Gauge", 3],
+              ["Inline", 3],
+              ["LimitComponent", 3],
+              ["Mark", 3],
+              ["Meter", 3],
+              ["Plain", 3]
+            ],
+            "viuMs": 15,
+            "raizes": [["NavItem"]]
+          },
+          "arquivar": {
+            "ms": 49,
+            "commits": 3,
+            "componentes": 566,
+            "longTasks": 0,
+            "longTasksMs": 0,
+            "chamadas": 6,
+            "porOperacao": {
+              "chats:archive": 1,
+              "chats:list": 2,
+              "chats:activity": 1,
+              "chats:statuses": 1,
+              "remotes:overview": 1
+            },
+            "renders": [
+              ["?", 57],
+              ["Icon", 57],
+              ["Text$1", 33],
+              ["Stack", 28],
+              ["IconButton", 24],
+              ["Name", 24],
+              ["NavItem", 24],
+              ["Alone", 18],
+              ["Brand", 18],
+              ["FaceComponent", 18],
+              ["Item", 18],
+              ["Reserved", 18]
+            ],
+            "viuMs": 21,
+            "raizes": [["Frame"], ["Frame"], []]
+          }
+        },
+        {
+          "abrir": {
+            "ms": 11,
+            "commits": 1,
+            "componentes": 9,
+            "longTasks": 0,
+            "longTasksMs": 0,
+            "chamadas": 1,
+            "porOperacao": {
+              "remotes:overview": 1
+            },
+            "renders": [
+              ["Text$1", 9],
+              ["Reserved", 6],
+              ["Stack", 6],
+              ["?", 5],
+              ["Icon", 5],
+              ["CountComponent", 3],
+              ["Gauge", 3],
+              ["Inline", 3],
+              ["LimitComponent", 3],
+              ["Mark", 3],
+              ["Meter", 3],
+              ["Plain", 3]
+            ],
+            "viuMs": 11,
+            "raizes": [["NavItem"]]
+          },
+          "arquivar": {
+            "ms": 49,
+            "commits": 3,
+            "componentes": 566,
+            "longTasks": 0,
+            "longTasksMs": 0,
+            "chamadas": 6,
+            "porOperacao": {
+              "chats:archive": 1,
+              "chats:list": 2,
+              "chats:activity": 1,
+              "chats:statuses": 1,
+              "remotes:overview": 1
+            },
+            "renders": [
+              ["?", 57],
+              ["Icon", 57],
+              ["Text$1", 33],
+              ["Stack", 28],
+              ["IconButton", 24],
+              ["Name", 24],
+              ["NavItem", 24],
+              ["Alone", 18],
+              ["Brand", 18],
+              ["FaceComponent", 18],
+              ["Item", 18],
+              ["Reserved", 18]
+            ],
+            "viuMs": 16,
+            "raizes": [["Frame"], ["Frame"], []]
+          }
+        },
+        {
+          "abrir": {
+            "ms": 6,
+            "commits": 1,
+            "componentes": 9,
+            "longTasks": 0,
+            "longTasksMs": 0,
+            "chamadas": 1,
+            "porOperacao": {
+              "remotes:overview": 1
+            },
+            "renders": [
+              ["Text$1", 9],
+              ["Reserved", 6],
+              ["Stack", 6],
+              ["?", 5],
+              ["Icon", 5],
+              ["CountComponent", 3],
+              ["Gauge", 3],
+              ["Inline", 3],
+              ["LimitComponent", 3],
+              ["Mark", 3],
+              ["Meter", 3],
+              ["Plain", 3]
+            ],
+            "viuMs": 6,
+            "raizes": [["NavItem"]]
+          },
+          "arquivar": {
+            "ms": 30,
+            "commits": 3,
+            "componentes": 566,
+            "longTasks": 0,
+            "longTasksMs": 0,
+            "chamadas": 6,
+            "porOperacao": {
+              "chats:archive": 1,
+              "chats:list": 2,
+              "chats:activity": 1,
+              "chats:statuses": 1,
+              "remotes:overview": 1
+            },
+            "renders": [
+              ["?", 57],
+              ["Icon", 57],
+              ["Text$1", 33],
+              ["Stack", 28],
+              ["IconButton", 24],
+              ["Name", 24],
+              ["NavItem", 24],
+              ["Alone", 18],
+              ["Brand", 18],
+              ["FaceComponent", 18],
+              ["Item", 18],
+              ["Reserved", 18]
+            ],
+            "viuMs": 13,
+            "raizes": [["Frame"], ["Frame"], []]
+          }
+        },
+        {
+          "abrir": {
+            "ms": 18,
+            "commits": 1,
+            "componentes": 9,
+            "longTasks": 0,
+            "longTasksMs": 0,
+            "chamadas": 1,
+            "porOperacao": {
+              "remotes:overview": 1
+            },
+            "renders": [
+              ["Text$1", 9],
+              ["Reserved", 6],
+              ["Stack", 6],
+              ["?", 5],
+              ["Icon", 5],
+              ["CountComponent", 3],
+              ["Gauge", 3],
+              ["Inline", 3],
+              ["LimitComponent", 3],
+              ["Mark", 3],
+              ["Meter", 3],
+              ["Plain", 3]
+            ],
+            "viuMs": 18,
+            "raizes": [["NavItem"]]
+          },
+          "arquivar": {
+            "ms": 59,
+            "commits": 3,
+            "componentes": 566,
+            "longTasks": 0,
+            "longTasksMs": 0,
+            "chamadas": 6,
+            "porOperacao": {
+              "chats:archive": 1,
+              "chats:list": 2,
+              "chats:activity": 1,
+              "chats:statuses": 1,
+              "remotes:overview": 1
+            },
+            "renders": [
+              ["?", 57],
+              ["Icon", 57],
+              ["Text$1", 33],
+              ["Stack", 28],
+              ["IconButton", 24],
+              ["Name", 24],
+              ["NavItem", 24],
+              ["Alone", 18],
+              ["Brand", 18],
+              ["FaceComponent", 18],
+              ["Item", 18],
+              ["Reserved", 18]
+            ],
+            "viuMs": 19,
+            "raizes": [["Frame"], ["Frame"], []]
+          }
+        },
+        {
+          "abrir": {
+            "ms": 15,
+            "commits": 1,
+            "componentes": 9,
+            "longTasks": 0,
+            "longTasksMs": 0,
+            "chamadas": 1,
+            "porOperacao": {
+              "remotes:overview": 1
+            },
+            "renders": [
+              ["Text$1", 9],
+              ["Reserved", 6],
+              ["Stack", 6],
+              ["?", 5],
+              ["Icon", 5],
+              ["CountComponent", 3],
+              ["Gauge", 3],
+              ["Inline", 3],
+              ["LimitComponent", 3],
+              ["Mark", 3],
+              ["Meter", 3],
+              ["Plain", 3]
+            ],
+            "viuMs": 15,
+            "raizes": [["NavItem"]]
+          },
+          "arquivar": {
+            "ms": 64,
+            "commits": 3,
+            "componentes": 566,
+            "longTasks": 0,
+            "longTasksMs": 0,
+            "chamadas": 6,
+            "porOperacao": {
+              "chats:archive": 1,
+              "chats:list": 2,
+              "chats:activity": 1,
+              "chats:statuses": 1,
+              "remotes:overview": 1
+            },
+            "renders": [
+              ["?", 57],
+              ["Icon", 57],
+              ["Text$1", 33],
+              ["Stack", 28],
+              ["IconButton", 24],
+              ["Name", 24],
+              ["NavItem", 24],
+              ["Alone", 18],
+              ["Brand", 18],
+              ["FaceComponent", 18],
+              ["Item", 18],
+              ["Reserved", 18]
+            ],
+            "viuMs": 34,
+            "raizes": [["Frame"], ["Frame"], []]
+          }
+        },
+        {
+          "abrir": {
+            "ms": 14,
+            "commits": 1,
+            "componentes": 9,
+            "longTasks": 0,
+            "longTasksMs": 0,
+            "chamadas": 1,
+            "porOperacao": {
+              "remotes:overview": 1
+            },
+            "renders": [
+              ["Text$1", 9],
+              ["Reserved", 6],
+              ["Stack", 6],
+              ["?", 5],
+              ["Icon", 5],
+              ["CountComponent", 3],
+              ["Gauge", 3],
+              ["Inline", 3],
+              ["LimitComponent", 3],
+              ["Mark", 3],
+              ["Meter", 3],
+              ["Plain", 3]
+            ],
+            "viuMs": 13,
+            "raizes": [["NavItem"]]
+          },
+          "arquivar": {
+            "ms": 49,
+            "commits": 3,
+            "componentes": 566,
+            "longTasks": 0,
+            "longTasksMs": 0,
+            "chamadas": 6,
+            "porOperacao": {
+              "chats:archive": 1,
+              "chats:list": 2,
+              "chats:activity": 1,
+              "chats:statuses": 1,
+              "remotes:overview": 1
+            },
+            "renders": [
+              ["?", 57],
+              ["Icon", 57],
+              ["Text$1", 33],
+              ["Stack", 28],
+              ["IconButton", 24],
+              ["Name", 24],
+              ["NavItem", 24],
+              ["Alone", 18],
+              ["Brand", 18],
+              ["FaceComponent", 18],
+              ["Item", 18],
+              ["Reserved", 18]
+            ],
+            "viuMs": 22,
+            "raizes": [["Frame"], ["Frame"], []]
+          }
+        },
+        {
+          "abrir": {
+            "ms": 18,
+            "commits": 1,
+            "componentes": 9,
+            "longTasks": 0,
+            "longTasksMs": 0,
+            "chamadas": 1,
+            "porOperacao": {
+              "remotes:overview": 1
+            },
+            "renders": [
+              ["Text$1", 9],
+              ["Reserved", 6],
+              ["Stack", 6],
+              ["?", 5],
+              ["Icon", 5],
+              ["CountComponent", 3],
+              ["Gauge", 3],
+              ["Inline", 3],
+              ["LimitComponent", 3],
+              ["Mark", 3],
+              ["Meter", 3],
+              ["Plain", 3]
+            ],
+            "viuMs": 18,
+            "raizes": [["NavItem"]]
+          },
+          "arquivar": {
+            "ms": 51,
+            "commits": 3,
+            "componentes": 566,
+            "longTasks": 0,
+            "longTasksMs": 0,
+            "chamadas": 6,
+            "porOperacao": {
+              "chats:archive": 1,
+              "chats:list": 2,
+              "chats:activity": 1,
+              "chats:statuses": 1,
+              "remotes:overview": 1
+            },
+            "renders": [
+              ["?", 57],
+              ["Icon", 57],
+              ["Text$1", 33],
+              ["Stack", 28],
+              ["IconButton", 24],
+              ["Name", 24],
+              ["NavItem", 24],
+              ["Alone", 18],
+              ["Brand", 18],
+              ["FaceComponent", 18],
+              ["Item", 18],
+              ["Reserved", 18]
+            ],
+            "viuMs": 17,
+            "raizes": [["Frame"], ["Frame"], []]
+          }
+        },
+        {
+          "abrir": {
+            "ms": 12,
+            "commits": 1,
+            "componentes": 9,
+            "longTasks": 0,
+            "longTasksMs": 0,
+            "chamadas": 1,
+            "porOperacao": {
+              "remotes:overview": 1
+            },
+            "renders": [
+              ["Text$1", 18],
+              ["Reserved", 12],
+              ["Stack", 12],
+              ["?", 8],
+              ["Icon", 8],
+              ["CountComponent", 6],
+              ["Gauge", 6],
+              ["Inline", 6],
+              ["LimitComponent", 6],
+              ["Mark", 6],
+              ["Meter", 6],
+              ["Plain", 6]
+            ],
+            "viuMs": 12,
+            "raizes": [["NavItem"]]
+          },
+          "arquivar": {
+            "ms": 63,
+            "commits": 3,
+            "componentes": 566,
+            "longTasks": 0,
+            "longTasksMs": 0,
+            "chamadas": 6,
+            "porOperacao": {
+              "chats:archive": 1,
+              "chats:list": 2,
+              "chats:activity": 1,
+              "chats:statuses": 1,
+              "remotes:overview": 1
+            },
+            "renders": [
+              ["?", 57],
+              ["Icon", 57],
+              ["Text$1", 33],
+              ["Stack", 28],
+              ["IconButton", 24],
+              ["Name", 24],
+              ["NavItem", 24],
+              ["Alone", 18],
+              ["Brand", 18],
+              ["FaceComponent", 18],
+              ["Item", 18],
+              ["Reserved", 18]
+            ],
+            "viuMs": 34,
+            "raizes": [["Frame"], ["Frame"], []]
+          }
+        },
+        {
+          "abrir": {
+            "ms": 24,
+            "commits": 1,
+            "componentes": 9,
+            "longTasks": 0,
+            "longTasksMs": 0,
+            "chamadas": 1,
+            "porOperacao": {
+              "remotes:overview": 1
+            },
+            "renders": [
+              ["Text$1", 9],
+              ["Reserved", 6],
+              ["Stack", 6],
+              ["?", 5],
+              ["Icon", 5],
+              ["CountComponent", 3],
+              ["Gauge", 3],
+              ["Inline", 3],
+              ["LimitComponent", 3],
+              ["Mark", 3],
+              ["Meter", 3],
+              ["Plain", 3]
+            ],
+            "viuMs": 24,
+            "raizes": [["NavItem"]]
+          },
+          "arquivar": {
+            "ms": 36,
+            "commits": 3,
+            "componentes": 566,
+            "longTasks": 0,
+            "longTasksMs": 0,
+            "chamadas": 6,
+            "porOperacao": {
+              "chats:archive": 1,
+              "chats:list": 2,
+              "chats:activity": 1,
+              "chats:statuses": 1,
+              "remotes:overview": 1
+            },
+            "renders": [
+              ["?", 57],
+              ["Icon", 57],
+              ["Text$1", 33],
+              ["Stack", 28],
+              ["IconButton", 24],
+              ["Name", 24],
+              ["NavItem", 24],
+              ["Alone", 18],
+              ["Brand", 18],
+              ["FaceComponent", 18],
+              ["Item", 18],
+              ["Reserved", 18]
+            ],
+            "viuMs": 10,
+            "raizes": [["Frame"], ["Frame"], []]
+          }
+        },
+        {
+          "abrir": {
+            "ms": 17,
+            "commits": 1,
+            "componentes": 9,
+            "longTasks": 0,
+            "longTasksMs": 0,
+            "chamadas": 1,
+            "porOperacao": {
+              "remotes:overview": 1
+            },
+            "renders": [
+              ["Text$1", 9],
+              ["Reserved", 6],
+              ["Stack", 6],
+              ["?", 5],
+              ["Icon", 5],
+              ["CountComponent", 3],
+              ["Gauge", 3],
+              ["Inline", 3],
+              ["LimitComponent", 3],
+              ["Mark", 3],
+              ["Meter", 3],
+              ["Plain", 3]
+            ],
+            "viuMs": 17,
+            "raizes": [["NavItem"]]
+          },
+          "arquivar": {
+            "ms": 31,
+            "commits": 3,
+            "componentes": 566,
+            "longTasks": 0,
+            "longTasksMs": 0,
+            "chamadas": 6,
+            "porOperacao": {
+              "chats:archive": 1,
+              "chats:list": 2,
+              "chats:activity": 1,
+              "chats:statuses": 1,
+              "remotes:overview": 1
+            },
+            "renders": [
+              ["?", 57],
+              ["Icon", 57],
+              ["Text$1", 33],
+              ["Stack", 28],
+              ["IconButton", 24],
+              ["Name", 24],
+              ["NavItem", 24],
+              ["Alone", 18],
+              ["Brand", 18],
+              ["FaceComponent", 18],
+              ["Item", 18],
+              ["Reserved", 18]
+            ],
+            "viuMs": 14,
+            "raizes": [["Frame"], ["Frame"], []]
+          }
+        }
+      ]
+    }
+  }
+}

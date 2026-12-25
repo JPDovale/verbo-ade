@@ -74,6 +74,7 @@ import { StageService } from '../../sandboxes/services/stage.service';
 import { QueueRepository } from '../../tests/repositories/queue.repository';
 import { BatteryService } from '../../tests/services/battery.service';
 import { EnqueueService } from '../../tests/services/enqueue.service';
+import { ScopeService } from '../../tests/services/scope.service';
 import { ExecuteService } from '../../tests/services/execute.service';
 import { FinishService } from '../../tests/services/finish.service';
 import { ListService } from '../../tests/services/list.service';
@@ -441,12 +442,8 @@ function requesting(git: GitMock, copies: string) {
   );
   const finish = new FinishService(queue, git, clock, runs);
   const execute = new ExecuteService(slot, provision, battery, finish);
-  const enqueue = new EnqueueService(
-    git,
-    recipes,
-    new AdmitService(git, queue, new RecallService(queue)),
-    clock,
-  );
+  const admit = new AdmitService(git, queue, new RecallService(queue));
+  const enqueue = new EnqueueService(git, new ScopeService(recipes), admit, clock);
   const pump = new PumpService(queue, recipes, execute, clock);
   const lineage = new LineageService(records, new ManifestsRepository(new FsAdapter('/')), git);
   const request = new RequestService(enqueue, pump, queue, lineage);
@@ -721,7 +718,7 @@ describe('BriefService', () => {
       'sandbox_stop',
     ]);
     expect(tools && tools[0]?.description).toBe(
-      'Põe na fila de testes do projeto o código desta pasta (ou de outra worktree do projeto, em path) como está agora, inclusive o que ainda não foi commitado, e espera o resultado. Cada execução roda numa cópia isolada, com portas e containers só dela: nada que outro agente rode atrapalha, e nada aqui o atrapalha. Até 2 execução(ões) roda(m) ao mesmo tempo; as outras esperam a vez na fila, e a espera conta. Baterias: unit (Unitários), e2e. Uma bateria que já passou com este mesmo código (o mesmo conteúdo, commitado ou não), a mesma base e a mesma receita não roda de novo: o resultado vem do cache, marcado como reaproveitado (com fresh: true, roda tudo). Devolve o resultado de cada bateria (com o fim da saída das que falharam) e o caminho do log completo. Com wait: false, só põe na fila e devolve o id, para acompanhar com test_run ou desistir com cancel_tests.',
+      'Põe na fila de testes do projeto o código desta pasta (ou de outra worktree do projeto, em path) como está agora, inclusive o que ainda não foi commitado, e espera o resultado. Cada execução roda numa cópia isolada, com portas e containers só dela: nada que outro agente rode atrapalha, e nada aqui o atrapalha. Até 2 execução(ões) roda(m) ao mesmo tempo; as outras esperam a vez na fila, e a espera conta. Baterias: unit (Unitários), e2e. Nenhuma bateria deste projeto aceita caminhos: um pedido com paths é recusado. Uma bateria que já passou com este mesmo código (o mesmo conteúdo, commitado ou não), a mesma base e a mesma receita não roda de novo: o resultado vem do cache, marcado como reaproveitado (com fresh: true, roda tudo). O cache separa as execuções limitadas a caminhos das completas: uma só reaproveita outra do mesmo tipo, e com os mesmos caminhos. Devolve o resultado de cada bateria (com o fim da saída das que falharam) e o caminho do log completo. Com wait: false, só põe na fila e devolve o id, para acompanhar com test_run ou desistir com cancel_tests.',
     );
     expect(tools && tools[1]?.description).toBe(
       'Como está uma execução de testes (pelo id que a run_tests devolveu): na fila (e quantas na frente), rodando, ou o resultado, com o caminho do log completo. Com wait: true, espera ela terminar e devolve o resultado.',

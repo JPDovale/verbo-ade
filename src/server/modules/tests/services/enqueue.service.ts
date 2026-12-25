@@ -1,10 +1,10 @@
 import type { AppError } from '../../../../shared/kernel/error';
-import { fail, type Result } from '../../../../shared/kernel/result';
+import type { Result } from '../../../../shared/kernel/result';
 import type { TestRun } from '../../../../shared/schemas/sandbox.schema';
 import type { ClockProvider } from '../../../shared/providers/clock/clock.provider';
 import type { GitProvider } from '../../../shared/providers/git/git.provider';
-import type { RecipesPort } from '../../sandboxes/public.port';
 import type { AdmitService } from './admit.service';
+import type { ScopeService } from './scope.service';
 
 /** Um pedido de testes: a pasta de quem pede, as baterias (sem nenhuma, todas) e quem pede. */
 export interface Request {
@@ -16,6 +16,11 @@ export interface Request {
   readonly agent?: string | undefined;
   /** Rodar todas as baterias, mesmo as que já passaram nesta foto (para ver se uma é instável). */
   readonly fresh?: boolean | undefined;
+  /**
+   * Os caminhos (arquivos, pastas ou globs, relativos à raiz da pasta) sobre os quais as baterias
+   * rodam; sem nenhum, o repositório inteiro.
+   */
+  readonly paths?: readonly string[] | undefined;
 }
 
 /** O agente que pediu, na execução (nada quando não é o chat de um). */
@@ -28,17 +33,30 @@ function freshOf(fresh: boolean | undefined): Partial<Pick<TestRun, 'fresh'>> {
   return fresh === true ? { fresh } : {};
 }
 
+/** Os caminhos e as baterias que ficaram de fora, na execução, só quando há. */
+function scopeOf(
+  paths: string[],
+  pathless: string[],
+): Partial<Pick<TestRun, 'paths' | 'pathless'>> {
+  return {
+    ...(paths.length === 0 ? {} : { paths }),
+    ...(pathless.length === 0 ? {} : { pathless }),
+  };
+}
+
 /**
  * Põe um pedido de testes na fila do projeto da pasta: tira a foto do código dela como está agora
  * (o que quem pede ainda não commitou também vai), para o que ela mudar depois não entrar nessa
- * execução. O projeto precisa ter `tests` na receita, e as baterias pedidas, existir nela. A
- * execução leva a base do código que o pedido diz e a árvore da foto (a chave do cache das baterias);
- * se todas as baterias pedidas já passaram com essa chave, ela já entra terminada.
+ * execução. Antes da foto, o escopo do pedido (`ScopeService`): o projeto precisa ter `tests` na
+ * receita, as baterias pedidas, existir nela, e os caminhos, ser válidos; com eles, só rodam as
+ * baterias que os aceitam, e a execução os leva. A execução leva a base do código que o pedido diz e
+ * a árvore da foto (a chave do cache das baterias); se todas as baterias pedidas já passaram com
+ * essa chave, ela já entra terminada.
  */
 export class EnqueueService {
   constructor(
     private readonly git: GitProvider,
-    private readonly recipes: RecipesPort,
+    private readonly scope: ScopeService,
     private readonly admit: AdmitService,
     private readonly clock: ClockProvider,
   ) {}
@@ -49,22 +67,8 @@ export class EnqueueService {
   ): Promise<Result<TestRun, AppError>> {
     const project = await this.git.main(request.source);
     if (!project.ok) return project;
-    const recipe = this.recipes.read(project.value);
-    if (!recipe.ok) return recipe;
-    const tests = recipe.value?.tests;
-    if (tests === undefined)
-      return fail({
-        code: 'no-tests',
-        message:
-          'O projeto ainda não diz quais são os testes: escreva `tests` em .verbo/sandbox.yaml.',
-      });
-    const known = tests.suites.map((suite) => suite.id);
-    const unknown = request.suites.filter((suite) => !known.includes(suite));
-    if (unknown.length > 0)
-      return fail({
-        code: 'unknown-suite',
-        message: `Baterias que o projeto não tem: ${unknown.join(', ')}. As que tem: ${known.join(', ')}.`,
-      });
+    const scope = this.scope.execute(project.value, request.suites, request.paths ?? []);
+    if (!scope.ok) return scope;
     const token = this.clock.token();
     if (!token.ok) return token;
     const created = this.clock.now();
@@ -81,7 +85,8 @@ export class EnqueueService {
       tree: snapshot.value.tree,
       ...freshOf(request.fresh),
       base: request.base,
-      suites: request.suites.length === 0 ? known : [...request.suites],
+      suites: scope.value.suites,
+      ...scopeOf(scope.value.paths, scope.value.pathless),
       requester: request.requester,
       ...askedBy(request.agent),
       status: 'queued',
@@ -93,6 +98,6 @@ export class EnqueueService {
       results: [],
       error: null,
     };
-    return await this.admit.execute(run, recipe.value);
+    return await this.admit.execute(run, scope.value.recipe);
   }
 }

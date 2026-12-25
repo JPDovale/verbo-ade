@@ -25,18 +25,20 @@ interface TaskSource {
   readonly closeChats: (ids: readonly string[]) => void;
 }
 
-/** Apaga os delegados (do mais novo ao mais velho, para nenhum ficar solto) e depois a conversa. */
+/**
+ * Apaga os delegados (do mais novo ao mais velho, para nenhum ficar solto) e depois a conversa: todos
+ * pedidos já, para a tarefa inteira sair da lista na hora; a lista os manda ao servidor um depois do
+ * outro, nessa ordem.
+ */
 async function removeAll(library: Library, chat: Chat, members: readonly Chat[]): Promise<void> {
-  for (const member of members.toReversed()) await library.remove(member.id);
-  await library.remove(chat.id);
+  await Promise.all([...members.toReversed(), chat].map((one) => library.remove(one.id)));
 }
 
 /**
- * A tarefa de cada conversa (com os chats que ela delegou), lida da lista, que relê depois de cada
- * mudança. O servidor diz se ela pode ser arquivada (não enquanto ela ou alguém dela trabalha ou
- * espera a pessoa); aqui só se diz o motivo. Arquivada ou
- * apagada, as abas dela (a do chat e as dos delegados) se fecham. A mesma no cabeçalho da janela e
- * no menu da barra.
+ * A tarefa de cada conversa (com os chats que ela delegou), lida da lista, que muda na hora a cada
+ * pedido e relê depois da resposta. O servidor diz se ela pode ser arquivada (não enquanto ela ou
+ * alguém dela trabalha ou espera a pessoa); aqui só se diz o motivo. Arquivada ou apagada, as abas
+ * dela (a do chat e as dos delegados) se fecham. A mesma no cabeçalho da janela e no menu da barra.
  */
 export function useTask({
   statusOf,

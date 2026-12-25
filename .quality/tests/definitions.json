@@ -5620,6 +5620,15 @@
       },
       "level": "unit"
     },
+    "src/server/modules/connections/services/models.service.ts": {
+      "code": "CNMODS",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
     "src/server/modules/connections/services/remove.service.ts": {
       "code": "CNREMS",
       "categories": {
@@ -7602,6 +7611,15 @@
     },
     "src/server/modules/tests/services/round.service.ts": {
       "code": "ROUND",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
+    "src/server/modules/tests/services/scope.service.ts": {
+      "code": "SCOPE",
       "categories": {
         "business": true,
         "validation": false,

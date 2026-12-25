@@ -82,7 +82,7 @@ export const harnessDescriptorSchema = z.strictObject({
   autonomy: z.array(autonomyLevelSchema).min(1),
 });
 
-export type { HarnessDescriptor, HarnessSetting, Runtime } from '../kernel/harness';
+export type { HarnessDescriptor, HarnessModels, HarnessSetting, Runtime } from '../kernel/harness';
 export {
   autonomyOf,
   composerMisfit,

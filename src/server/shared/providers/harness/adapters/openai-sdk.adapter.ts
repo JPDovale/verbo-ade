@@ -44,8 +44,11 @@ import {
   codexItemSchema,
   codexMcpConfigSchema,
   codexMcpStatusSchema,
+  codexModelsOf,
   codexAccountSchema,
   codexRateLimitsSchema,
+  codexSpendDelta,
+  codexSpendSchema,
   codexThreadSchema,
   codexTokensSchema,
   codexPartsOf,
@@ -53,6 +56,7 @@ import {
   type CodexCommand,
   type CodexItem,
   type CodexMcpCall,
+  type CodexSpend,
   type CodexPrompt,
 } from '../../../../../shared/schemas/codex.schema';
 import type {
@@ -61,7 +65,10 @@ import type {
   Quota,
   SignInStatus,
 } from '../../../../../shared/schemas/connection.schema';
-import type { HarnessDescriptor } from '../../../../../shared/schemas/harness.schema';
+import type {
+  HarnessDescriptor,
+  HarnessModels,
+} from '../../../../../shared/schemas/harness.schema';
 import type { McpInventory, McpServer } from '../../../../../shared/schemas/mcp.schema';
 import type { Tokens } from '../../../../../shared/schemas/tokens.schema';
 import { HarnessProvider, type HostSystem } from '../harness.provider';
@@ -69,28 +76,6 @@ import { HarnessProvider, type HostSystem } from '../harness.provider';
 /** Quanto esperar cada resposta do app-server ao ler o uso e os MCPs, em milissegundos. */
 const TIMEOUT = 20_000;
 
-const tokenBreakdown = z.object({
-  inputTokens: z.number().int().nonnegative(),
-  cachedInputTokens: z.number().int().nonnegative(),
-  cacheWriteInputTokens: z.number().int().nonnegative().optional(),
-  outputTokens: z.number().int().nonnegative(),
-});
-type TokenBreakdown = z.infer<typeof tokenBreakdown>;
-const threadSpend = z.object({
-  tokenUsage: z.object({ total: tokenBreakdown, last: tokenBreakdown }),
-});
-
-function spendDelta(total: TokenBreakdown, before: TokenBreakdown): TokenBreakdown {
-  const cacheWrite = total.cacheWriteInputTokens;
-  return {
-    inputTokens: Math.max(0, total.inputTokens - before.inputTokens),
-    cachedInputTokens: Math.max(0, total.cachedInputTokens - before.cachedInputTokens),
-    outputTokens: Math.max(0, total.outputTokens - before.outputTokens),
-    ...(cacheWrite === undefined
-      ? {}
-      : { cacheWriteInputTokens: Math.max(0, cacheWrite - (before.cacheWriteInputTokens ?? 0)) }),
-  };
-}
 /** Roda `run` daqui a `ms` milissegundos (os timers da conversa com o app-server). */
 const later = (ms: number, run: () => void): void => {
   setTimeout(run, ms);
@@ -203,11 +188,15 @@ function choice(key: string, options: readonly string[], fallback: string, compo
   return { key, kind: 'choice' as const, options: [...options], default: fallback, composer };
 }
 
-/** O que o Codex declara ao app: os modelos, o esforço de raciocínio, as aprovações e a sandbox. */
+/**
+ * O que o Codex declara ao app: os modelos, o esforço de raciocínio, as aprovações e a sandbox. Os
+ * modelos daqui só valem até o Codex listar os dele (`models`).
+ */
 const DESCRIPTOR: HarnessDescriptor = {
   id: 'codex',
   label: 'Codex',
   models: [
+    { id: 'gpt-6.3-astra', name: 'GPT-6.3 Astra' },
     { id: 'gpt-6.2-sol', name: 'GPT-6.2 Sol' },
     { id: 'gpt-6.2-astra', name: 'GPT-6.2 Astra' },
     { id: 'gpt-6.1-terra', name: 'GPT-6.1 Terra' },
@@ -404,7 +393,7 @@ class Conversation {
   private stopped = false;
   private ended = false;
   private usage: TurnEvent | undefined;
-  private priorSpend: TokenBreakdown | undefined;
+  private priorSpend: CodexSpend | undefined;
   private spent: Tokens | undefined;
   /** O texto que chegou aos poucos de cada item (mensagem, raciocínio, saída de comando). */
   private readonly streamed = new Map<string, string>();
@@ -610,11 +599,11 @@ class Conversation {
   }
 
   private countSpend(params: unknown): void {
-    const spend = threadSpend.safeParse(params);
+    const spend = codexSpendSchema.safeParse(params);
     if (!spend.success) return;
     const { total, last } = spend.data.tokenUsage;
-    this.priorSpend ??= spendDelta(total, last);
-    const used = spendDelta(total, this.priorSpend);
+    this.priorSpend ??= codexSpendDelta(total, last);
+    const used = codexSpendDelta(total, this.priorSpend);
     this.spent = {
       input: {
         total: used.inputTokens,
@@ -733,10 +722,15 @@ function bundledBinary(system: HostSystem): Result<string, AppError> {
  * o login e o estado pelo CLI, e a pergunta do teste pelo SDK oficial.
  */
 export class OpenaiSdkAdapter extends HarnessProvider {
-  readonly descriptor = DESCRIPTOR;
-
   /** O binário do Codex, ou por que este sistema não tem um (cada operação devolve o motivo). */
   private readonly binary: Result<string, AppError>;
+
+  /** Os modelos que o Codex listou por último (nenhum, antes de perguntar). */
+  private listed: HarnessModels | undefined;
+
+  get descriptor(): HarnessDescriptor {
+    return this.listed === undefined ? DESCRIPTOR : { ...DESCRIPTOR, ...this.listed };
+  }
 
   constructor(private readonly options: OpenaiSdkOptions) {
     super();
@@ -786,6 +780,19 @@ export class OpenaiSdkAdapter extends HarnessProvider {
     const reply = hello.error ? hello : await rpc.request(method, params, TIMEOUT);
     started.value.kill();
     return ok(reply);
+  }
+
+  /** Os modelos que o Codex oferece à conta, pelo app-server (`model/list`). */
+  override async models(account: AccountEnvironment): Promise<Result<HarnessModels, AppError>> {
+    const reply = await this.read(account, 'model/list', {});
+    if (!reply.ok) return reply;
+    const models = codexModelsOf(reply.value.result, DESCRIPTOR.defaultModel);
+    if (!models) {
+      const why = reply.value.error?.message ?? 'nenhum modelo';
+      return fail({ code: 'models-unavailable', message: `O Codex não listou os modelos: ${why}` });
+    }
+    this.listed = models;
+    return ok(models);
   }
 
   /**

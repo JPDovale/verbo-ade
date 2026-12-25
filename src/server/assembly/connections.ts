@@ -28,6 +28,7 @@ import { HarnessesService } from '../modules/connections/services/harnesses.serv
 import { ListService } from '../modules/connections/services/list.service';
 import { LoginService } from '../modules/connections/services/login.service';
 import { McpsService } from '../modules/connections/services/mcps.service';
+import { ModelsService } from '../modules/connections/services/models.service';
 import { RemoveService } from '../modules/connections/services/remove.service';
 import { RuntimeService } from '../modules/connections/services/runtime.service';
 import { StatusService } from '../modules/connections/services/status.service';
@@ -63,7 +64,13 @@ export function connections(base: Base, headless: boolean): Assembled<Connection
   return {
     handlers: [
       new ListHandler(new ListService(registry)),
-      new HarnessesHandler(new HarnessesService(runtimes)),
+      new HarnessesHandler(
+        new HarnessesService(
+          runtimes,
+          new ModelsService(registry, accounts, runtimes, base.transport),
+          base.clock,
+        ),
+      ),
       new AddHandler(
         new JoinService(new AddService(registry, secrets, documents, runtimes), base.transport),
       ),

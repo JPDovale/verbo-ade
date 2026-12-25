@@ -98,6 +98,7 @@ import { BatteryService } from '../../tests/services/battery.service';
 import { CancelService } from '../../tests/services/cancel.service';
 import { CheckService } from '../../tests/services/check.service';
 import { EnqueueService } from '../../tests/services/enqueue.service';
+import { ScopeService } from '../../tests/services/scope.service';
 import { ExecuteService } from '../../tests/services/execute.service';
 import { FinishService } from '../../tests/services/finish.service';
 import { FollowService } from '../../tests/services/follow.service';
@@ -289,7 +290,7 @@ function queueing(copies: string) {
   const execute = new ExecuteService(slot, provision, battery, finish);
   const enqueue = new EnqueueService(
     git,
-    recipes,
+    new ScopeService(recipes),
     new AdmitService(git, queue, new RecallService(queue)),
     clock,
   );

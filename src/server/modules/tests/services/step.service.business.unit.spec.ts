@@ -143,4 +143,48 @@ describe('StepService', () => {
     });
     expect(queue.all()[0]?.results).toStrictEqual([result('unit', { reused: 't-1' })]);
   });
+
+  test('[STEP-BUS-U03] a run limited to paths runs the paths command of the suite, not the full one', async () => {
+    const queue = fresh();
+    const supervisor = new Supervisor();
+    const suite = new SuiteService(new RunsRepository(), supervisor, new FixedClock(AT));
+    const step = new StepService(
+      suite,
+      queue,
+      new RecallService(queue),
+      new RememberService(queue),
+    );
+    const scoped = recipeStored.schema.parse({
+      version: 1,
+      setup: ['pnpm install'],
+      run: 'pnpm dev',
+      ports: [{ env: 'PORT' }],
+      tests: { suites: [{ id: 'unit', run: 'pnpm test', paths: 'pnpm vitest run $VERBO_PATHS' }] },
+    });
+    const run = photo('t-1', { suites: ['unit'], paths: ['src/a'] });
+    queue.add(run);
+    const running = step.execute(run, ready(scoped), 'unit', { VERBO_PATHS: 'src/a' });
+    supervisor.spawned[0]?.finish(0);
+    expect(await running).toStrictEqual({
+      ok: true,
+      value: { suite: 'unit', status: 'passed', code: 0, seconds: 0, tail: '' },
+    });
+    expect(supervisor.spawned.map((spawned) => [spawned.script, spawned.env])).toStrictEqual([
+      ['pnpm vitest run $VERBO_PATHS', { VERBO_PATHS: 'src/a' }],
+    ]);
+  });
+
+  test('[STEP-BUS-U04] a run limited to paths skips a suite without paths in the recipe, without running it', async () => {
+    const queue = fresh();
+    queue.add(photo('t-1', { paths: ['src/a'] }));
+    expect(
+      await stepOf(queue).execute(photo('t-1', { paths: ['src/a'] }), ready(), 'unit', {}),
+    ).toStrictEqual({
+      ok: true,
+      value: { suite: 'unit', status: 'skipped', code: null, seconds: 0, tail: '' },
+    });
+    expect(queue.all()[0]?.results).toStrictEqual([
+      { suite: 'unit', status: 'skipped', code: null, seconds: 0, tail: '' },
+    ]);
+  });
 });

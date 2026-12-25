@@ -111,4 +111,33 @@ describe('AdmitService', () => {
       value: photo('t-3', { ahead: 1 }),
     });
   });
+
+  test('[ADMIT-BUS-U03] a run limited to paths does not enter finished with the cache of a full run, only with the one of the same paths', async () => {
+    const queue = fresh();
+    const scoped = recipeStored.schema.parse({
+      version: 1,
+      setup: ['pnpm install'],
+      run: 'pnpm dev',
+      ports: [{ env: 'PORT' }],
+      tests: { suites: [{ id: 'unit', run: 'pnpm test', paths: 'pnpm vitest run $VERBO_PATHS' }] },
+    });
+    const remember = new RememberService(queue);
+    remember.execute(photo('t-1', { suites: ['unit'] }), scoped, result('unit'));
+    const admit = new AdmitService(new FixedGit(['/loja']), queue, new RecallService(queue));
+    const limited = photo('t-2', { suites: ['unit'], paths: ['src/a'] });
+    expect(await admit.execute(limited, scoped)).toStrictEqual({ ok: true, value: limited });
+    remember.execute(limited, scoped, result('unit', { seconds: 3 }));
+    expect(
+      await admit.execute(photo('t-3', { suites: ['unit'], paths: ['src/a'] }), scoped),
+    ).toStrictEqual({
+      ok: true,
+      value: photo('t-3', {
+        suites: ['unit'],
+        paths: ['src/a'],
+        status: 'passed',
+        results: [result('unit', { seconds: 3, reused: 't-2' })],
+        finished: AT,
+      }),
+    });
+  });
 });
