@@ -7,14 +7,18 @@ import type { HarnessProvider } from '../../../shared/providers/harness/harness.
  * é cada um não importa aqui: um harness novo é mais um adapter na montagem e mais um lugar aqui.
  */
 export class RuntimeService {
-  /** O que cada harness declara, na ordem da montagem: o primeiro é o padrão de quem não escolhe. */
-  readonly descriptors: readonly HarnessDescriptor[];
-
   private readonly harnesses: ReadonlyMap<string, HarnessProvider>;
 
   constructor(first: HarnessProvider, second: HarnessProvider) {
     this.harnesses = new Map([first, second].map((harness) => [harness.descriptor.id, harness]));
-    this.descriptors = [...this.harnesses.values()].map((harness) => harness.descriptor);
+  }
+
+  /**
+   * O que cada harness declara agora (com os modelos que ele listou por último), na ordem da
+   * montagem: o primeiro é o padrão de quem não escolhe.
+   */
+  get descriptors(): readonly HarnessDescriptor[] {
+    return [...this.harnesses.values()].map((harness) => harness.descriptor);
   }
 
   /** O harness de um provedor; nenhum, quando a montagem não registrou um adapter com esse id. */
