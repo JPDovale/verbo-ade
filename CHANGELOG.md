@@ -2,6 +2,21 @@
 
 What changed in each version of Verbo ADE, newest first. It is the same text as the **What's new** page, in the app's Settings, and as the notes of each release on GitHub.
 
+## 0.0.11 — 2026-12-25
+
+### New
+
+- **New models show up on their own.** The model picker no longer has a fixed list: it shows the models Claude Code and Codex offer to your connected account, and their default. Codex now offers GPT-6.3 Astra, and Claude Code offers Opus 5.6 and Sonnet 5.6. The list is asked again every hour and when you connect an account; until the first answer (or with no account), the app shows the models it already knows.
+- **Agents can run tests on chosen paths.** The `run_tests` tool takes an optional list of files, folders or globs, so an agent can run the tests, the lint and the formatting check over only what it changed. The other suites say they did not run. Braces (`{a,b}`) are not expanded: pass one path per alternative.
+
+### Improvements
+
+- **Claude Code and Codex updated.** The app now comes with Claude Code 2.1.358 and Codex 0.180.0.
+
+### Fixes
+
+- **Archiving or deleting a chat changes the sidebar at once.** **Archive**, **Unarchive** and **Delete** in a chat's menu now change the sidebar in the same frame the menu closes, instead of waiting for the server; deleting removes the whole task (the chat and its delegated chats). If the server refuses, only those chats come back as they were.
+
 ## 0.0.10 — 2026-12-19
 
 ### New

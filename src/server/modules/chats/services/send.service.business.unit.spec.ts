@@ -84,6 +84,7 @@ import { StageService } from '../../sandboxes/services/stage.service';
 import { QueueRepository } from '../../tests/repositories/queue.repository';
 import { BatteryService } from '../../tests/services/battery.service';
 import { EnqueueService } from '../../tests/services/enqueue.service';
+import { ScopeService } from '../../tests/services/scope.service';
 import { ExecuteService } from '../../tests/services/execute.service';
 import { FinishService } from '../../tests/services/finish.service';
 import { ListService } from '../../tests/services/list.service';
@@ -371,7 +372,7 @@ function requesting(git: GitMock, copies: string) {
   const execute = new ExecuteService(slot, provision, battery, finish);
   const enqueue = new EnqueueService(
     git,
-    recipes,
+    new ScopeService(recipes),
     new AdmitService(git, queue, new RecallService(queue)),
     clock,
   );

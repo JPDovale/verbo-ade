@@ -53,6 +53,26 @@ export interface HarnessDescriptor {
   autonomy: AutonomyLevel[];
 }
 
+/** Os modelos que um harness oferece (cada um com o id e o nome) e o de quem não escolhe. */
+export type HarnessModels = Pick<HarnessDescriptor, 'models' | 'defaultModel'>;
+
+/**
+ * Os modelos como o harness os lista, sem repetir id (fica o primeiro), e o padrão: o primeiro dos
+ * preferidos que está na lista, ou o primeiro dela. Nenhum, numa lista vazia.
+ */
+export function offeredModels(
+  listed: readonly { readonly id: string; readonly name: string }[],
+  preferred: readonly (string | undefined)[],
+): HarnessModels | undefined {
+  const models = listed
+    .filter((model, index) => listed.findIndex((one) => one.id === model.id) === index)
+    .map(({ id, name }) => ({ id, name }));
+  const first = models[0];
+  if (!first) return undefined;
+  const fallback = preferred.find((id) => models.some((model) => model.id === id));
+  return { models, defaultModel: fallback ?? first.id };
+}
+
 /** O valor de uma escolha num runtime, como texto: `on`/`off` numa escolha ligada ou desligada. */
 export function settingOf(runtime: Runtime, setting: HarnessSetting): string {
   const value = runtime[setting.key];

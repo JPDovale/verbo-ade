@@ -83,6 +83,7 @@ import { StageService } from '../../sandboxes/services/stage.service';
 import { QueueRepository } from '../../tests/repositories/queue.repository';
 import { BatteryService } from '../../tests/services/battery.service';
 import { EnqueueService } from '../../tests/services/enqueue.service';
+import { ScopeService } from '../../tests/services/scope.service';
 import { ExecuteService } from '../../tests/services/execute.service';
 import { FinishService } from '../../tests/services/finish.service';
 import { ListService } from '../../tests/services/list.service';
@@ -439,7 +440,12 @@ function testTools(git: GitMock, copies: string): TestToolsService {
     new FinishService(queue, git, clock, runs),
   );
   const request = new RequestService(
-    new EnqueueService(git, recipes, new AdmitService(git, queue, new RecallService(queue)), clock),
+    new EnqueueService(
+      git,
+      new ScopeService(recipes),
+      new AdmitService(git, queue, new RecallService(queue)),
+      clock,
+    ),
     new PumpService(queue, recipes, execute, clock),
     queue,
     new LineageService(records, new ManifestsRepository(new FsAdapter('/')), git),
@@ -501,7 +507,12 @@ function checks(git: GitMock, copies: string): CheckService {
     new FinishService(queue, git, clock, runs),
   );
   const request = new RequestService(
-    new EnqueueService(git, recipes, new AdmitService(git, queue, new RecallService(queue)), clock),
+    new EnqueueService(
+      git,
+      new ScopeService(recipes),
+      new AdmitService(git, queue, new RecallService(queue)),
+      clock,
+    ),
     new PumpService(queue, recipes, execute, clock),
     queue,
     new LineageService(records, new ManifestsRepository(new FsAdapter('/')), git),

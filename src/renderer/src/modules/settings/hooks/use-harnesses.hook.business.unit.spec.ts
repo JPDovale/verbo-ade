@@ -2,6 +2,7 @@ import { act, renderHook, waitFor } from '@testing-library/react';
 import { describe, expect, test } from 'vitest';
 import { ScriptedMock } from '../../../../../server/shared/providers/harness/mocks/scripted.mock';
 import { verboContracts } from '../../../../../shared/bridge/verbo.bridge';
+import { connectionsEvents } from '../../../../../shared/contracts/connections.contract';
 import { hostEvents } from '../../../../../shared/contracts/host.contract';
 import { bridgeOf } from '../../../../../shared/kernel/bridge';
 import { Bus } from '../../../../../shared/kernel/bus';
@@ -68,5 +69,36 @@ describe('useHarnesses', () => {
     act(() => bus.emit(hostEvents.restored.channel, {}));
     await waitFor(() => expect(result.current).toStrictEqual(ScriptedMock.harnesses));
     expect(channels).toStrictEqual(['connections:harnesses', 'connections:harnesses']);
+  });
+
+  test('[STUHRN-BUS-U05] the models a harness lists arrive with its notice, and an account that comes in reads them again', async () => {
+    const bus = new Bus();
+    const channels: string[] = [];
+    const [claude, codex] = ScriptedMock.harnesses;
+    const newer = { ...ScriptedMock.claude, models: [{ id: 'claude-opus-5-6', name: 'Opus 5.6' }] };
+    const answers = [
+      ok({ harnesses: ScriptedMock.harnesses }),
+      ok({ harnesses: [newer, codex] }),
+      ok({ harnesses: [claude, codex] }),
+    ];
+    window.verbo = bridgeOf(
+      verboContracts,
+      (channel) => {
+        channels.push(channel);
+        return Promise.resolve(answers[channels.length - 1]);
+      },
+      bus.subscribe,
+    );
+    const { result } = renderHook(() => useHarnesses());
+    await waitFor(() => expect(result.current).toStrictEqual(ScriptedMock.harnesses));
+    act(() => bus.emit(connectionsEvents.harnesses.channel, {}));
+    await waitFor(() => expect(result.current).toStrictEqual([newer, codex]));
+    act(() => bus.emit(connectionsEvents.changed.channel, {}));
+    await waitFor(() => expect(result.current).toStrictEqual([claude, codex]));
+    expect(channels).toStrictEqual([
+      'connections:harnesses',
+      'connections:harnesses',
+      'connections:harnesses',
+    ]);
   });
 });

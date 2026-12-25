@@ -7,6 +7,7 @@ import { BatteryService } from '../../tests/services/battery.service';
 import { CheckService } from '../../tests/services/check.service';
 import { CopyService } from '../../sandboxes/services/copy.service';
 import { EnqueueService } from '../../tests/services/enqueue.service';
+import { ScopeService } from '../../tests/services/scope.service';
 import { ExecuteService } from '../../tests/services/execute.service';
 import { FinishService } from '../../tests/services/finish.service';
 import { FixedMock as GitMock } from '../../../shared/providers/git/mocks/fixed.mock';
@@ -185,7 +186,12 @@ function checks(git: GitMock, copies: string): CheckService {
     new FinishService(queue, git, clock, runs),
   );
   const request = new RequestService(
-    new EnqueueService(git, recipes, new AdmitService(git, queue, new RecallService(queue)), clock),
+    new EnqueueService(
+      git,
+      new ScopeService(recipes),
+      new AdmitService(git, queue, new RecallService(queue)),
+      clock,
+    ),
     new PumpService(queue, recipes, execute, clock),
     queue,
     new LineageService(records, new ManifestsRepository(new FsAdapter('/')), git),

@@ -18,7 +18,10 @@ import type {
   Quota,
   SignInStatus,
 } from '../../../../../shared/schemas/connection.schema';
-import type { HarnessDescriptor } from '../../../../../shared/schemas/harness.schema';
+import type {
+  HarnessDescriptor,
+  HarnessModels,
+} from '../../../../../shared/schemas/harness.schema';
 import type { McpInventory, McpServer } from '../../../../../shared/schemas/mcp.schema';
 import { HarnessProvider } from '../harness.provider';
 
@@ -195,10 +198,17 @@ export class ScriptedMock extends HarnessProvider {
         : invoke(channel, input);
   }
 
-  readonly descriptor: HarnessDescriptor;
+  /** O que o dublê declara: o descritor do harness, com os modelos que ele listou por último. */
+  get descriptor(): HarnessDescriptor {
+    return this.listed === undefined ? this.declared : { ...this.declared, ...this.listed };
+  }
+
+  private readonly declared: HarnessDescriptor;
+
+  private listed: HarnessModels | undefined;
 
   readonly calls: {
-    readonly method: 'status' | 'login' | 'ask' | 'converse' | 'usage' | 'tools';
+    readonly method: 'status' | 'login' | 'ask' | 'converse' | 'usage' | 'tools' | 'models';
     readonly account: AccountEnvironment;
     readonly remote?: boolean;
     readonly question?: Question;
@@ -230,6 +240,8 @@ export class ScriptedMock extends HarnessProvider {
       readonly commands?: readonly Parameters<CommandGate['before']>[0][];
       /** As tarefas que o turno delega (pela ferramenta de delegar); a resposta vira texto. */
       readonly opens?: readonly { agent: string; task: string; conversation?: string }[];
+      /** Os modelos que o harness lista (sem roteiro, os do descritor). */
+      readonly models?: Result<HarnessModels, AppError>;
       /** O uso do plano (sem roteiro, tudo bem e sem janelas). */
       readonly usage?: Result<Quota, AppError>;
       /** A sessão que o provedor conhece logo ao começar (avisada ao turno antes dos eventos). */
@@ -244,7 +256,15 @@ export class ScriptedMock extends HarnessProvider {
     } = {},
   ) {
     super();
-    this.descriptor = describedAs(script.harness ?? CLAUDE_LIKE.id);
+    this.declared = describedAs(script.harness ?? CLAUDE_LIKE.id);
+  }
+
+  override models(account: AccountEnvironment): Promise<Result<HarnessModels, AppError>> {
+    this.calls.push({ method: 'models', account });
+    const { models, defaultModel } = this.declared;
+    const listed = this.script.models ?? ok({ models, defaultModel });
+    if (listed.ok) this.listed = listed.value;
+    return Promise.resolve(listed);
   }
 
   override status(account: AccountEnvironment): Promise<Result<SignInStatus, AppError>> {

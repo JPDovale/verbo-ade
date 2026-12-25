@@ -1,4 +1,5 @@
 import type {
+  ModelInfo,
   PermissionUpdate,
   SDKMessage,
   SDKResultSuccess,
@@ -263,5 +264,102 @@ describe('AgentSdkAdapter.converse (permissions)', () => {
     const own = await permitOf(person.ask);
     await own('ExitPlanMode', { plan: 'x' }, context());
     expect(person.asked.map((request) => request.kind)).toStrictEqual(['permission']);
+  });
+});
+
+type QueryParams = Parameters<AgentSdkOptions['query']>[0];
+
+/** Um `query` cuja sessão tem o que é dado (`supportedModels`, ou nada); anota as opções. */
+function listing(session: { supportedModels?: () => Promise<ModelInfo[]> }): {
+  query: AgentSdkOptions['query'];
+  params: QueryParams[];
+} {
+  const params: QueryParams[] = [];
+  const query: AgentSdkOptions['query'] = (input) => {
+    params.push(input);
+    return Object.assign(stream([]), session);
+  };
+  return { query, params };
+}
+
+function claudeOn(query: AgentSdkOptions['query']): AgentSdkAdapter {
+  return new AgentSdkAdapter({
+    baseEnv: {},
+    longWait: 86_400_000,
+    runner: RUNNER,
+    query,
+    binary: '/bin/claude',
+  });
+}
+
+const ACCOUNT = { home: '/accounts/main', apiKey: undefined };
+
+/** Uma linha do seletor de modelos do Claude Code, que leva ao modelo dado. */
+function row(value: string, displayName: string, resolvedModel: string): ModelInfo {
+  return { value, displayName, description: '', resolvedModel };
+}
+
+describe('AgentSdkAdapter.models', () => {
+  test('[CLAUDE-VAL-U06] lists the models of a session that sends nothing, each by the model it leads to, and the descriptor declares them', async () => {
+    const { query, params } = listing({
+      supportedModels: () =>
+        Promise.resolve([
+          row('default', 'Default (recommended)', 'claude-opus-5-5'),
+          row('opus', 'Opus 5.6', 'claude-opus-5-6'),
+          row('claude-opus-5-5', 'Opus 5.5', 'claude-opus-5-5'),
+          { value: 'claude-opus-5-6', displayName: 'Opus 5.6 (again)', description: '' },
+          row('fable', 'Fable 5.2', 'claude-fable-5-2'),
+        ]),
+    });
+    const claude = claudeOn(query);
+    const models = {
+      models: [
+        { id: 'claude-opus-5-6', name: 'Opus 5.6' },
+        { id: 'claude-opus-5-5', name: 'Opus 5.5' },
+        { id: 'claude-fable-5-2', name: 'Fable 5.2' },
+      ],
+      defaultModel: 'claude-opus-5-5',
+    };
+    expect(await claude.models(ACCOUNT)).toStrictEqual({ ok: true, value: models });
+    expect([claude.descriptor.models, claude.descriptor.defaultModel]).toStrictEqual([
+      models.models,
+      models.defaultModel,
+    ]);
+    expect([params[0]?.options?.cwd, params[0]?.options?.settingSources]).toStrictEqual([
+      '/accounts/main',
+      [],
+    ]);
+    expect(params[0]?.options?.abortController?.signal.aborted).toBe(true);
+  });
+
+  test('[CLAUDE-VAL-U07] a session that cannot list, lists nothing or breaks fails, and the descriptor keeps the models it knew', async () => {
+    const silent = claudeOn(listing({}).query);
+    const known = silent.descriptor;
+    expect(await silent.models(ACCOUNT)).toStrictEqual({
+      ok: false,
+      error: {
+        code: 'models-unavailable',
+        message: 'O Claude Code não listou os modelos: nenhum.',
+      },
+    });
+    const only = listing({
+      supportedModels: () => Promise.resolve([row('default', 'Default', 'claude-opus-5-5')]),
+    });
+    expect(await claudeOn(only.query).models(ACCOUNT)).toStrictEqual({
+      ok: false,
+      error: {
+        code: 'models-unavailable',
+        message: 'O Claude Code não listou os modelos: nenhum.',
+      },
+    });
+    const broken = listing({ supportedModels: () => Promise.reject(new Error('CLI caiu')) });
+    expect(await claudeOn(broken.query).models(ACCOUNT)).toStrictEqual({
+      ok: false,
+      error: {
+        code: 'models-unavailable',
+        message: 'O Claude Code não listou os modelos: CLI caiu',
+      },
+    });
+    expect(silent.descriptor).toStrictEqual(known);
   });
 });

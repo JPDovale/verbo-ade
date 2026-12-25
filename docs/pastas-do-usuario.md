@@ -290,6 +290,8 @@ Com uma conta do GitHub conectada, todo chat num projeto (o da pessoa e o de cad
 
 Os CLIs são os que vêm com os SDKs oficiais (`@anthropic-ai/claude-agent-sdk` e `@openai/codex-sdk`), na mesma versão para todo mundo. As futuras sandboxes entram pelo `cwd` de cada execução.
 
+Os modelos que a interface oferece são os que o próprio CLI lista, pela primeira conta conectada do harness que responde: o Claude Code numa sessão que não manda nada (`supportedModels`, cada linha pelo modelo a que leva), o Codex pelo app-server (`model/list`, sem os escondidos). A lista vale uma hora; quando muda, o servidor avisa (`connections:harnesses`) e a interface relê os harnesses. Antes da primeira resposta (ou sem conta), valem os modelos que o adapter já conhece. Um modelo novo do provedor aparece sozinho quando o CLI da versão do app já o lista; um que só uma versão mais nova do CLI conhece pede subir a versão do SDK.
+
 ## Validação
 
 `settings:validate` (pela ponte, `window.verbo.settings.validate({})`) confere as duas pastas e a ligação entre elas: `config/appearance.yaml`, o que não pertence a `~/.verbo-ade`, cada agente, `connections.yaml`, `bindings.yaml`, e cada ligação (agente e conta existem, mesmo provedor).

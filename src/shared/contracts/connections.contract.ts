@@ -91,5 +91,11 @@ export const connectionsContract = defineContract('connections', {
   },
 });
 
-/** O que o servidor avisa das contas: `changed`, uma conta entrou, saiu ou terminou o login. */
-export const connectionsEvents = defineEvents('connections', { changed: z.strictObject({}) });
+/**
+ * O que o servidor avisa das contas: `changed`, uma conta entrou, saiu ou terminou o login;
+ * `harnesses`, um harness listou modelos diferentes dos que declarava.
+ */
+export const connectionsEvents = defineEvents('connections', {
+  changed: z.strictObject({}),
+  harnesses: z.strictObject({}),
+});
