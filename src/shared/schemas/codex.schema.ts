@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { isoOf } from '../kernel/calendar';
+import { offeredModels, type HarnessModels } from '../kernel/harness';
 import { delegateCallSchema, type Answer, type AppTool, type Ask, type Turn } from './chat.schema';
 import type { CommandGate } from './command.schema';
 import type { Quota, QuotaWindow, SignInStatus } from './connection.schema';
@@ -67,6 +68,64 @@ export const codexAccountSchema = z
     if (!account.email) return { signedIn: true, detail: 'Conectada.' };
     return { signedIn: true, detail: `Conectada (${account.email}).`, email: account.email };
   });
+
+/** O resultado do `model/list`: os modelos que o Codex oferece à conta. */
+const modelListSchema = z
+  .object({
+    data: z.array(
+      z.object({
+        model: z.string().min(1),
+        displayName: z.string().min(1),
+        hidden: z.boolean().optional(),
+        isDefault: z.boolean().optional(),
+      }),
+    ),
+  })
+  .transform(({ data }) => {
+    const shown = data.filter((model) => model.hidden !== true);
+    return {
+      models: shown.map((model) => ({ id: model.model, name: model.displayName })),
+      fallback: shown.find((model) => model.isDefault === true)?.model,
+    };
+  });
+
+/**
+ * Os modelos do `model/list` (fora os escondidos), cada um pelo id e o nome, e o padrão (o que o
+ * Codex marca, ou `fallback`). Nenhum, numa lista vazia ou fora da forma.
+ */
+export function codexModelsOf(result: unknown, fallback: string): HarnessModels | undefined {
+  const listed = modelListSchema.safeParse(result);
+  if (!listed.success) return undefined;
+  return offeredModels(listed.data.models, [listed.data.fallback, fallback]);
+}
+
+/** O consumo de uma thread do Codex, numa parte (o total ou o último turno). */
+const spendSchema = z.object({
+  inputTokens: z.number().int().nonnegative(),
+  cachedInputTokens: z.number().int().nonnegative(),
+  cacheWriteInputTokens: z.number().int().nonnegative().optional(),
+  outputTokens: z.number().int().nonnegative(),
+});
+
+export type CodexSpend = z.infer<typeof spendSchema>;
+
+/** O aviso do consumo da thread (`thread/tokenUsage/updated`): o total e o do último turno. */
+export const codexSpendSchema = z.object({
+  tokenUsage: z.object({ total: spendSchema, last: spendSchema }),
+});
+
+/** O consumo de agora menos o de antes, sem nada abaixo de zero. */
+export function codexSpendDelta(total: CodexSpend, before: CodexSpend): CodexSpend {
+  const cacheWrite = total.cacheWriteInputTokens;
+  return {
+    inputTokens: Math.max(0, total.inputTokens - before.inputTokens),
+    cachedInputTokens: Math.max(0, total.cachedInputTokens - before.cachedInputTokens),
+    outputTokens: Math.max(0, total.outputTokens - before.outputTokens),
+    ...(cacheWrite === undefined
+      ? {}
+      : { cacheWriteInputTokens: Math.max(0, cacheWrite - (before.cacheWriteInputTokens ?? 0)) }),
+  };
+}
 
 /** O resultado do `thread/start` e do `thread/resume`: a thread (a sessão do chat). */
 export const codexThreadSchema = z.object({ thread: z.object({ id: z.string() }) });

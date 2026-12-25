@@ -322,3 +322,69 @@ describe('OpenaiSdkAdapter.descriptor', () => {
     ).toBe('plan');
   });
 });
+
+/** O Codex sobre o app-server de mentira dado. */
+function codexOn(runner: CommandRunner): OpenaiSdkAdapter {
+  return new OpenaiSdkAdapter({
+    baseEnv: {},
+    longWait: 86_400_000,
+    runner,
+    codex: () => ({ startThread: () => ({ run: () => Promise.reject(new Error('nunca')) }) }),
+    binary: '/bin/codex',
+  });
+}
+
+const ACCOUNT = { home: '/accounts/main', apiKey: undefined };
+
+describe('OpenaiSdkAdapter.models', () => {
+  test('[CODEX-VAL-U08] lists the models the app-server offers, without the hidden ones, and the descriptor declares them', async () => {
+    const listed = {
+      data: [
+        { model: 'gpt-6.3-astra', displayName: 'GPT-6.3-Astra', hidden: false, isDefault: true },
+        { model: 'gpt-6-old', displayName: 'GPT-6 Old', hidden: true, isDefault: false },
+        { model: 'gpt-6.2-sol', displayName: 'GPT-6.2-Sol', hidden: false, isDefault: false },
+      ],
+      nextCursor: null,
+    };
+    const server = appServer({ initialize: [result(1, {})], 'model/list': [result(2, listed)] });
+    const codex = codexOn(server.runner);
+    const models = {
+      models: [
+        { id: 'gpt-6.3-astra', name: 'GPT-6.3-Astra' },
+        { id: 'gpt-6.2-sol', name: 'GPT-6.2-Sol' },
+      ],
+      defaultModel: 'gpt-6.3-astra',
+    };
+    expect(await codex.models(ACCOUNT)).toStrictEqual({ ok: true, value: models });
+    expect(server.written[2]).toStrictEqual({ method: 'model/list', id: 2, params: {} });
+    expect([codex.descriptor.models, codex.descriptor.defaultModel]).toStrictEqual([
+      models.models,
+      models.defaultModel,
+    ]);
+  });
+
+  test('[CODEX-VAL-U09] a refusal or an empty list fails, and the descriptor keeps the models it knew', async () => {
+    const refused = JSON.stringify({ id: 2, error: { message: 'sem login' } });
+    const codex = codexOn(
+      appServer({ initialize: [result(1, {})], 'model/list': [refused] }).runner,
+    );
+    const known = codex.descriptor;
+    expect(await codex.models(ACCOUNT)).toStrictEqual({
+      ok: false,
+      error: { code: 'models-unavailable', message: 'O Codex não listou os modelos: sem login' },
+    });
+    const empty = result(2, { data: [{ model: 'x', displayName: 'X', hidden: true }] });
+    expect(
+      await codexOn(
+        appServer({ initialize: [result(1, {})], 'model/list': [empty] }).runner,
+      ).models(ACCOUNT),
+    ).toStrictEqual({
+      ok: false,
+      error: {
+        code: 'models-unavailable',
+        message: 'O Codex não listou os modelos: nenhum modelo',
+      },
+    });
+    expect(codex.descriptor).toStrictEqual(known);
+  });
+});

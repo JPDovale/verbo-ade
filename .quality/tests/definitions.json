@@ -5620,6 +5620,15 @@
       },
       "level": "unit"
     },
+    "src/server/modules/connections/services/models.service.ts": {
+      "code": "CNMODS",
+      "categories": {
+        "business": true,
+        "validation": false,
+        "contract": false
+      },
+      "level": "unit"
+    },
     "src/server/modules/connections/services/remove.service.ts": {
       "code": "CNREMS",
       "categories": {

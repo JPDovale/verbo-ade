@@ -1,6 +1,8 @@
 import { z } from 'zod';
 import { CONTEXT_PARTS, type ContextPart } from './chat.schema';
 import type { Quota, QuotaWindow } from './connection.schema';
+import { offeredModels, type HarnessModels } from '../kernel/harness';
+import type { Tokens } from './tokens.schema';
 
 /** Uma janela do plano como o Claude Code a manda: o quanto foi usado e quando ela recomeça. */
 const limitSchema = z
@@ -116,3 +118,75 @@ export const claudeContextSchema = z
       }),
     };
   });
+
+/** A linha do seletor de modelos do Claude Code que não é um modelo: a do padrão dele. */
+const DEFAULT_ROW = 'default';
+
+/** As linhas do seletor de modelos do Claude Code (`supportedModels`). */
+const modelRowsSchema = z
+  .array(
+    z.object({
+      value: z.string().min(1),
+      resolvedModel: z.string().min(1).optional(),
+      displayName: z.string().min(1),
+    }),
+  )
+  .transform((rows) => ({
+    models: rows
+      .filter((row) => row.value !== DEFAULT_ROW)
+      .map((row) => ({ id: row.resolvedModel ?? row.value, name: row.displayName })),
+    fallback: rows.find((row) => row.value === DEFAULT_ROW)?.resolvedModel,
+  }));
+
+/**
+ * Os modelos como o Claude Code os lista: cada linha pelo id do modelo a que ela leva
+ * (`resolvedModel`; sem ele, o próprio valor) e o nome, e o padrão (o da linha `default`, ou
+ * `fallback`). Nenhum, numa lista vazia ou fora da forma.
+ */
+export function claudeModelsOf(rows: unknown, fallback: string): HarnessModels | undefined {
+  const listed = modelRowsSchema.safeParse(rows);
+  if (!listed.success) return undefined;
+  return offeredModels(listed.data.models, [listed.data.fallback, fallback]);
+}
+
+/** Os esforços que o Claude Code aceita. */
+export const CLAUDE_EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max'] as const;
+
+/** Os modos de permissão do Claude Code. */
+export const CLAUDE_PERMISSION_MODES = [
+  'default',
+  'acceptEdits',
+  'plan',
+  'dontAsk',
+  'auto',
+  'bypassPermissions',
+] as const;
+
+/** As ferramentas que a criação de um agente deixa liberar ou bloquear, com os nomes do SDK. */
+export const CLAUDE_RULED_TOOLS = [
+  'Read',
+  'Glob',
+  'Grep',
+  'Edit',
+  'Write',
+  'NotebookEdit',
+  'Bash',
+  'WebFetch',
+  'WebSearch',
+  'Agent',
+  'TodoWrite',
+] as const;
+
+/** O consumo somado de dois trechos de um turno do Claude Code (sem o anterior, só o novo). */
+export function claudeSpendAdded(before: Tokens | undefined, spent: Tokens): Tokens {
+  if (before === undefined) return spent;
+  const { input } = before;
+  return {
+    input: {
+      total: input.total + spent.input.total,
+      cacheRead: input.cacheRead + spent.input.cacheRead,
+      cacheWrite: (input.cacheWrite ?? 0) + (spent.input.cacheWrite ?? 0),
+    },
+    output: before.output + spent.output,
+  };
+}

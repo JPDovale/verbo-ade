@@ -5,6 +5,7 @@ import {
   composerMisfit,
   effortOf,
   harnessEffortOf,
+  offeredModels,
   retune,
   settingOf,
   stored,
@@ -142,5 +143,22 @@ describe('harness', () => {
     expect(composerMisfit(all, { approvalPolicy: 'always' })).toBe(
       'always não é uma opção de approvalPolicy.',
     );
+  });
+
+  test('[HRNSCH-BUS-U09] offeredModels keeps the first of each id and defaults to the first preferred one listed', () => {
+    const listed = [
+      { id: 'claude-opus-5-6', name: 'Opus 5.6' },
+      { id: 'claude-opus-5-5', name: 'Opus 5.5' },
+      { id: 'claude-opus-5-6', name: 'Opus (alias)' },
+    ];
+    expect(offeredModels(listed, [undefined, 'gone', 'claude-opus-5-5'])).toStrictEqual({
+      models: [
+        { id: 'claude-opus-5-6', name: 'Opus 5.6' },
+        { id: 'claude-opus-5-5', name: 'Opus 5.5' },
+      ],
+      defaultModel: 'claude-opus-5-5',
+    });
+    expect(offeredModels(listed, ['gone'])?.defaultModel).toBe('claude-opus-5-6');
+    expect(offeredModels([], ['claude-opus-5-5'])).toBe(undefined);
   });
 });

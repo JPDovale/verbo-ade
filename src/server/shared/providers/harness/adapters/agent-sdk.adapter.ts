@@ -47,11 +47,19 @@ import type {
   SignInStatus,
 } from '../../../../../shared/schemas/connection.schema';
 import {
+  CLAUDE_EFFORTS,
+  CLAUDE_PERMISSION_MODES,
+  CLAUDE_RULED_TOOLS,
   claudeContextSchema,
+  claudeModelsOf,
   claudeQuestionsSchema,
+  claudeSpendAdded,
   claudeUsageSchema,
 } from '../../../../../shared/schemas/claude.schema';
-import type { HarnessDescriptor } from '../../../../../shared/schemas/harness.schema';
+import type {
+  HarnessDescriptor,
+  HarnessModels,
+} from '../../../../../shared/schemas/harness.schema';
 import type { McpInventory, McpServer } from '../../../../../shared/schemas/mcp.schema';
 import type { Tokens } from '../../../../../shared/schemas/tokens.schema';
 import { HarnessProvider, type HostSystem } from '../harness.provider';
@@ -67,7 +75,7 @@ type ClaudeQuery = (params: {
   prompt: string | AsyncIterable<SDKUserMessage>;
   options?: Options;
 }) => AsyncIterable<SDKMessage> &
-  Partial<Pick<Query, typeof READ_USAGE | 'mcpServerStatus'>> & {
+  Partial<Pick<Query, typeof READ_USAGE | 'mcpServerStatus' | 'supportedModels'>> & {
     /** O `/context` da sessão (conferido antes de usar: a forma muda entre versões do CLI). */
     getContextUsage?: (options: { detail: 'summary' }) => Promise<unknown>;
   };
@@ -377,54 +385,33 @@ class Arrival {
   }
 }
 
-const EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max'] as const;
-
-const PERMISSION_MODES = [
-  'default',
-  'acceptEdits',
-  'plan',
-  'dontAsk',
-  'auto',
-  'bypassPermissions',
-] as const;
-
-/** As ferramentas que a criação de um agente deixa liberar ou bloquear, com os nomes do SDK. */
-const RULED_TOOLS = [
-  'Read',
-  'Glob',
-  'Grep',
-  'Edit',
-  'Write',
-  'NotebookEdit',
-  'Bash',
-  'WebFetch',
-  'WebSearch',
-  'Agent',
-  'TodoWrite',
-];
-
-/** O que o Claude Code declara ao app: os modelos, o esforço, o modo de permissão e as ferramentas. */
+/**
+ * O que o Claude Code declara ao app: os modelos, o esforço, o modo de permissão e as ferramentas.
+ * Os modelos daqui só valem até o Claude Code listar os dele (`models`).
+ */
 const DESCRIPTOR: HarnessDescriptor = {
   id: 'claude-code',
   label: 'Claude Code',
   models: [
-    { id: 'claude-fable-5-2', name: 'Fable 5.2' },
+    { id: 'claude-opus-5-6', name: 'Opus 5.6' },
     { id: 'claude-opus-5-5', name: 'Opus 5.5' },
+    { id: 'claude-fable-5-2', name: 'Fable 5.2' },
+    { id: 'claude-sonnet-5-6', name: 'Sonnet 5.6' },
     { id: 'claude-sonnet-5-5', name: 'Sonnet 5.5' },
     { id: 'claude-haiku-5-5', name: 'Haiku 5.5' },
   ],
   defaultModel: 'claude-opus-5-5',
-  effort: { key: 'effort', options: [...EFFORTS], default: 'medium' },
+  effort: { key: 'effort', options: [...CLAUDE_EFFORTS], default: 'medium' },
   settings: [
     {
       key: 'permissionMode',
       kind: 'choice',
-      options: [...PERMISSION_MODES],
+      options: [...CLAUDE_PERMISSION_MODES],
       default: 'default',
       composer: true,
     },
   ],
-  rules: { allow: 'allowedTools', deny: 'disallowedTools', tools: RULED_TOOLS },
+  rules: { allow: 'allowedTools', deny: 'disallowedTools', tools: [...CLAUDE_RULED_TOOLS] },
   shell: ['Bash'],
   crew: true,
   autonomy: [
@@ -441,27 +428,13 @@ const DESCRIPTOR: HarnessDescriptor = {
 const claudeRuntimeSchema = z.strictObject({
   provider: z.literal(DESCRIPTOR.id),
   model: z.string().min(1),
-  effort: z.enum(EFFORTS),
-  permissionMode: z.enum(PERMISSION_MODES),
+  effort: z.enum(CLAUDE_EFFORTS),
+  permissionMode: z.enum(CLAUDE_PERMISSION_MODES),
   allowedTools: z.array(z.string().min(1)).default([]),
   disallowedTools: z.array(z.string().min(1)).default([]),
 });
 
 type ClaudeRuntime = z.infer<typeof claudeRuntimeSchema>;
-
-/** O consumo somado de dois trechos do turno (sem o anterior, só o novo). */
-function added(before: Tokens | undefined, spent: Tokens): Tokens {
-  if (before === undefined) return spent;
-  const { input } = before;
-  return {
-    input: {
-      total: input.total + spent.input.total,
-      cacheRead: input.cacheRead + spent.input.cacheRead,
-      cacheWrite: (input.cacheWrite ?? 0) + (spent.input.cacheWrite ?? 0),
-    },
-    output: before.output + spent.output,
-  };
-}
 
 /**
  * O consumo do turno do chat até este resultado (somado ao dos resultados anteriores, quando uma
@@ -477,7 +450,10 @@ function recordSpend(
   const cacheRead = message.usage.cache_read_input_tokens ?? 0;
   const cacheWrite = message.usage.cache_creation_input_tokens ?? 0;
   const total = input_tokens + cacheRead + cacheWrite;
-  const spent = added(before, { input: { total, cacheRead, cacheWrite }, output: output_tokens });
+  const spent = claudeSpendAdded(before, {
+    input: { total, cacheRead, cacheWrite },
+    output: output_tokens,
+  });
   turn.onTokens?.(spent);
   return spent;
 }
@@ -763,6 +739,8 @@ const ACCOUNT_VARIABLES = /^(?:ANTHROPIC_|CLAUDE_)/;
 
 const TOOLS_FAILED = 'O Claude Code não listou os MCPs: ';
 
+const MODELS_FAILED = 'O Claude Code não listou os modelos: ';
+
 const API_KEY_DETAIL = 'Conectada com uma API key (guardada criptografada).';
 
 /** O binário nativo do pacote de plataforma do Agent SDK (`claude-agent-sdk-<os>-<arch>`). */
@@ -781,9 +759,14 @@ interface AuthStatus {
 
 /** O Claude Code do Agent SDK, isolado por conta com `CLAUDE_CONFIG_DIR`. */
 export class AgentSdkAdapter extends HarnessProvider {
-  readonly descriptor = DESCRIPTOR;
-
   private readonly binary: string;
+
+  /** Os modelos que o Claude Code listou por último (nenhum, antes de perguntar). */
+  private listed: HarnessModels | undefined;
+
+  get descriptor(): HarnessDescriptor {
+    return this.listed === undefined ? DESCRIPTOR : { ...DESCRIPTOR, ...this.listed };
+  }
 
   constructor(private readonly options: AgentSdkOptions) {
     super();
@@ -857,6 +840,24 @@ export class AgentSdkAdapter extends HarnessProvider {
     } catch (error) {
       const reason = error instanceof Error ? error.message : String(error);
       return fail({ code: 'usage-unavailable', message: `O Claude Code não deu o uso: ${reason}` });
+    } finally {
+      controller.abort();
+    }
+  }
+
+  /** Os modelos que este Claude Code oferece à conta, numa sessão que não manda nada. */
+  override async models(account: AccountEnvironment): Promise<Result<HarnessModels, AppError>> {
+    const controller = new AbortController();
+    const session = this.quiet(account, controller);
+    try {
+      const rows = await within(session.supportedModels?.() ?? Promise.resolve([]), USAGE_TIMEOUT);
+      const models = claudeModelsOf(rows, DESCRIPTOR.defaultModel);
+      if (!models) return fail({ code: 'models-unavailable', message: MODELS_FAILED + 'nenhum.' });
+      this.listed = models;
+      return ok(models);
+    } catch (error) {
+      const reason = error instanceof Error ? error.message : String(error);
+      return fail({ code: 'models-unavailable', message: MODELS_FAILED + reason });
     } finally {
       controller.abort();
     }

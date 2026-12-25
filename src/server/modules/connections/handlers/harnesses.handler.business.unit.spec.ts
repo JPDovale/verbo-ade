@@ -1,17 +1,42 @@
-import { describe, expect, test } from 'vitest';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, describe, expect, test } from 'vitest';
 import { ScriptedMock as HarnessMock } from '../../../shared/providers/harness/mocks/scripted.mock';
+import { FixedMock } from '../../../shared/providers/clock/mocks/fixed.mock';
+import { FsAdapter } from '../../../shared/providers/documents/adapters/fs.adapter';
+import { MemoryMock } from '../../../shared/providers/secrets/mocks/memory.mock';
+import { RecordedMock } from '../../../shared/providers/transport/mocks/recorded.mock';
+import { McpsRepository } from '../repositories/mcps.repository';
+import { RegistryRepository } from '../repositories/registry.repository';
+import { AccountService } from '../services/account.service';
+import { ModelsService } from '../services/models.service';
 import { HarnessesService } from '../services/harnesses.service';
 import { RuntimeService } from '../services/runtime.service';
 import { HarnessesHandler } from './harnesses.handler';
 
+const dirs: string[] = [];
+
+afterEach(() => {
+  dirs.splice(0).forEach((dir) => rmSync(dir, { recursive: true, force: true }));
+});
+
+/** O handler sobre os dois harnesses, numa máquina ainda sem conta. */
+function handler(): HarnessesHandler {
+  const dir = mkdtempSync(join(tmpdir(), 'verbo-harnesses-'));
+  dirs.push(dir);
+  const documents = new FsAdapter(dir);
+  const registry = new RegistryRepository(documents);
+  const mcps = new McpsRepository(new MemoryMock());
+  const accounts = new AccountService(registry, new MemoryMock({}), documents, mcps);
+  const runtimes = new RuntimeService(new HarnessMock(), new HarnessMock({ harness: 'codex' }));
+  const models = new ModelsService(registry, accounts, runtimes, new RecordedMock());
+  return new HarnessesHandler(new HarnessesService(runtimes, models, new FixedMock()));
+}
+
 describe('HarnessesHandler', () => {
   test('[CNHRNH-BUS-U01] answers the harnesses the service lists', async () => {
-    const handler = new HarnessesHandler(
-      new HarnessesService(
-        new RuntimeService(new HarnessMock(), new HarnessMock({ harness: 'codex' })),
-      ),
-    );
-    expect(await handler.handle({})).toStrictEqual({
+    expect(await handler().handle({})).toStrictEqual({
       ok: true,
       value: { harnesses: [...HarnessMock.harnesses] },
     });

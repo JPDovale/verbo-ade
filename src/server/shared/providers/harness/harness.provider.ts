@@ -8,7 +8,7 @@ import type {
   Quota,
   SignInStatus,
 } from '../../../../shared/schemas/connection.schema';
-import type { HarnessDescriptor } from '../../../../shared/schemas/harness.schema';
+import type { HarnessDescriptor, HarnessModels } from '../../../../shared/schemas/harness.schema';
 import type { McpInventory, McpServer } from '../../../../shared/schemas/mcp.schema';
 
 /**
@@ -28,8 +28,16 @@ export interface HostSystem {
  * mecanismo que o harness tiver.
  */
 export abstract class HarnessProvider {
-  /** O que o harness declara ao app: o id, o nome, os modelos, as escolhas e as ferramentas dele. */
+  /**
+   * O que o harness declara ao app: o id, o nome, os modelos, as escolhas e as ferramentas dele. Os
+   * modelos são os que `models` listou por último (antes disso, os que o adapter já conhece).
+   */
   abstract readonly descriptor: HarnessDescriptor;
+  /**
+   * Os modelos que o harness oferece à conta agora, como ele mesmo os lista (um modelo novo chega
+   * sem mudar o app): o descritor passa a declará-los.
+   */
+  abstract models(account: AccountEnvironment): Promise<Result<HarnessModels, AppError>>;
   abstract status(account: AccountEnvironment): Promise<Result<SignInStatus, AppError>>;
   /**
    * O login: o CLI mostra a URL do provedor e espera (ou volta sozinho pelo localhost). `remote`: a
